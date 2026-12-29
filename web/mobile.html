@@ -60,7 +60,30 @@
       border: 1px solid rgba(var(--accent-rgb), 0.24); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
     }
     .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .brand img { width: 34px; height: 34px; border-radius: 11px; border: 1.5px solid rgba(var(--accent-rgb), 0.65); }
+    .brand-logo {
+      width: 36px; height: 36px; flex-shrink: 0; border-radius: 11px;
+      border: 1.5px solid rgba(var(--accent-rgb), 0.7);
+      background: var(--bg);
+      box-shadow: 0 4px 14px rgba(var(--accent-rgb), 0.25);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .logo-preview-tile {
+      width: 54px; height: 54px; flex-shrink: 0; border-radius: 15px;
+      border: 1.8px solid rgba(var(--accent-rgb), 0.78);
+      background: var(--bg);
+      box-shadow: 0 8px 22px rgba(var(--accent-rgb), 0.30);
+    }
+    .watch-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 9px; border-radius: 999px; font-size: 10px; font-weight: 800;
+      background: rgba(var(--accent-rgb), 0.16); border: 1px solid rgba(var(--accent-rgb), 0.44); color: var(--accent-2);
+    }
+    .watch-badge.ok { background: rgba(34, 197, 94, 0.16); border-color: rgba(34, 197, 94, 0.5); color: #86efac; }
+    .btn.google {
+      background: linear-gradient(135deg, rgba(66, 133, 244, 0.28), rgba(52, 168, 83, 0.14));
+      border-color: rgba(66, 133, 244, 0.62); color: #dbeafe;
+    }
+    .grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
     .b-title { font-size: 15.5px; font-weight: 900; letter-spacing: -0.3px; }
     .b-title span { color: var(--accent); }
     .b-sub { font-size: 10.5px; color: var(--muted); }
@@ -196,12 +219,12 @@
 
     /* SUB-SEGMENTED TABS */
     .seg-tabs {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 5px; padding: 4px;
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px;
       border-radius: 15px; background: rgba(12, 9, 7, 0.85); border: 1px solid var(--border); margin-bottom: 11px;
     }
     .seg-t {
-      padding: 8px 6px; border-radius: 11px; border: 1px solid transparent;
-      background: transparent; color: var(--muted); font-size: 11.5px; font-weight: 800; cursor: pointer;
+      padding: 8px 4px; border-radius: 11px; border: 1px solid transparent;
+      background: transparent; color: var(--muted); font-size: 10.5px; font-weight: 800; cursor: pointer;
     }
     .seg-t.active {
       background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.26), rgba(255, 160, 72, 0.10));
@@ -231,7 +254,7 @@
     }
     input[type="checkbox"]:checked::before { content: "AÇIK"; justify-content: flex-end; padding-left: 0; padding-right: 11px; color: var(--amber); }
     input[type="checkbox"]:checked::after {
-      background: linear-gradient(135deg, #ffbe55, #ff6a00); box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.9);
+      background: linear-gradient(135deg, var(--amber), var(--accent)); box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.9);
       transform: translateX(-48px);
     }
 
@@ -341,10 +364,21 @@
 <body>
   <header class="top">
     <div class="brand">
-      <img src="plan-icon-192.png?v=3" onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/plan-icon-192.png'" alt="Meleven Plan" />
+      <svg class="brand-logo" viewBox="0 0 108 108" aria-label="Meleven Plan Logo #03">
+        <rect width="108" height="108" rx="22" fill="var(--bg)" />
+        <circle cx="54" cy="54" r="42" fill="var(--accent)" opacity="0.14" />
+        <path d="M76 34 H26 Q23 34 23 37 V71 Q23 74 26 74 H54" fill="none" stroke="var(--accent)" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M25 72 L42 55" fill="none" stroke="var(--accent)" stroke-width="4.2" stroke-linecap="round" />
+        <path d="M26 36.5 L50.5 55.5 L74 36.5" fill="none" stroke="var(--accent-2)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M24.5 39.2 L50.5 59.2 L76 37" fill="none" stroke="var(--accent)" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M56 62 L63 56.5 V75.5 H56 Z" fill="var(--accent)" />
+        <path d="M66 54 L73 60 V75.5 H66 Z" fill="var(--accent)" />
+        <path d="M76 60 L83 54 V75.5 H76 Z" fill="var(--accent)" />
+        <path d="M66.5 46 L73 52.5 L87 38.5" fill="none" stroke="var(--accent)" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
       <div>
         <div class="b-title">Meleven <span>Plan</span></div>
-        <div id="topDateSub" class="b-sub">Planlama · E-Posta · Bildirim Kasası</div>
+        <div id="topDateSub" class="b-sub">Planlama · E-Posta · Watch 6 · Google</div>
       </div>
     </div>
     <span id="topActiveCount" class="pill">0 Aktif</span>
@@ -352,11 +386,11 @@
 
   <div id="toast" class="toast"></div>
 
-  <!-- NATIVE APK UPGRADE BANNER (shown ONLY if older v14 APK needs 1-tap upgrade for IMAP & 7-day Notification Listener!) -->
+  <!-- NATIVE APK UPGRADE BANNER -->
   <div id="apkUpgradeBanner" class="banner hidden">
     <div class="banner-txt">
-      ⚡ E-Posta &amp; 7 Günlük Bildirim Kasası Hazır!
-      <span>Tek dokunuşla yeni v15 APK'yı kur (verilerin silinmez)</span>
+      <div id="apkBannerTitle">⚡ Yeni v18.0 APK Hazır!</div>
+      <span id="apkBannerSub">Renk Değiştiren Logo #03 · Samsung Watch 6 · Direkt Google Hesabı (verilerin silinmez)</span>
     </div>
     <button class="btn primary" style="padding:7px 11px;font-size:11px;white-space:nowrap;" onclick="installNativeApk()">⬆ Yükle</button>
   </div>
@@ -430,38 +464,99 @@
     </div>
   </section>
 
-  <!-- ==================== TAB 3: ÇOKLU E-POSTA MERKEZİ (2-3+ HESAP AYNI ANDA!) ==================== -->
+  <!-- ==================== TAB 3: GOOGLE HESABI & ÇOKLU E-POSTA MERKEZİ ==================== -->
   <section id="pane-mail" class="hidden">
     <div class="card glow">
       <div class="kicker">
-        <span>📧 ÇOKLU E-POSTA KUTUSU</span>
+        <span>🔵 DİREKT GOOGLE HESABI (MOBİL)</span>
+        <div style="display:flex;gap:5px;">
+          <button class="btn" style="padding:4px 8px;font-size:10.5px;" onclick="syncGoogleNow()">🔄</button>
+          <button class="btn google" style="padding:4px 9px;font-size:10.5px;" onclick="connectGoogleAccount()">+ Google Bağla</button>
+        </div>
+      </div>
+      <div id="googleAccountsMailBox" style="font-size:11.5px;color:var(--sec);margin-bottom:8px;">
+        Telefondaki Google hesabını şifre girmeden tek dokunuşla bağla; Gmail, Takvim ve Google bildirimleri anında buraya ve saatine gelsin.
+      </div>
+      <div class="grid2">
+        <button class="btn google" style="padding:8px 10px;font-size:11px;" onclick="connectGoogleAccount()">🔵 Google Hesabı Seç</button>
+        <button class="btn" style="padding:8px 10px;font-size:11px;" onclick="syncGoogleCalendarNow()">📅 Google Takvim Çek</button>
+      </div>
+    </div>
+
+    <div class="card glow">
+      <div class="kicker">
+        <span>📧 E-POSTA &amp; GMAIL GELEN KUTUSU</span>
         <div style="display:flex;gap:5px;">
           <button class="btn" style="padding:4px 9px;font-size:10.5px;" onclick="syncEmailsNow(false)">🔄 Yenile</button>
-          <button class="btn primary" style="padding:4px 9px;font-size:10.5px;" onclick="openMailAddModal()">+ Hesap</button>
+          <button class="btn primary" style="padding:4px 9px;font-size:10.5px;" onclick="openMailAddModal()">+ IMAP</button>
         </div>
       </div>
 
       <div id="mailAccBar" class="chip-bar"></div>
-      <input id="inpMailSearch" class="inp" type="search" placeholder="E-postalarda gönderen veya konu ara..." oninput="renderEmails()" style="margin-bottom:9px;" />
-      <div id="mailSyncInfo" style="font-size:11px;color:var(--sec);margin-bottom:8px;">Bağlı e-posta hesapların anlık olarak buraya düşer.</div>
+      <input id="inpMailSearch" class="inp" type="search" placeholder="E-posta veya Gmail bildirimlerinde ara..." oninput="renderEmails()" style="margin-bottom:9px;" />
+      <div id="mailSyncInfo" style="font-size:11px;color:var(--sec);margin-bottom:8px;">Bağlı Google ve IMAP e-posta hesapların anlık olarak buraya düşer.</div>
       <div id="mailList"></div>
     </div>
 
     <div class="card">
-      <div class="kicker">🔗 BAĞLI HESAPLARIN (SINIRSIZ)</div>
-      <div id="mailAccountsList" style="font-size:12px;color:var(--muted);">Henüz e-posta hesabı eklenmedi. Yukarıdaki <strong>+ Hesap</strong> butonundan 2-3 farklı e-posta hesabını aynı anda bağlayabilirsin!</div>
+      <div class="kicker">🔗 BAĞLI IMAP HESAPLARIN</div>
+      <div id="mailAccountsList" style="font-size:12px;color:var(--muted);">Tam arşiv okumak için yukarıdan <strong>+ IMAP</strong> ekleyebilir veya Google hesabını tek dokunuşla bağlayabilirsin.</div>
     </div>
   </section>
 
-  <!-- ==================== TAB 4: 7 GÜNLÜK TELEFON BİLDİRİM KASASI & ALARMLAR ==================== -->
+  <!-- ==================== TAB 4: GOOGLE, 7 GÜNLÜK BİLDİRİM KASASI & ALARMLAR ==================== -->
   <section id="pane-notifs" class="hidden">
     <div class="seg-tabs">
-      <button id="segNotifVault" class="seg-t active" onclick="switchNotifSub('vault')">📥 Telefon Bildirimleri (7 Gün)</button>
-      <button id="segNotifAlarms" class="seg-t" onclick="switchNotifSub('alarms')">⏰ Plan Alarmları</button>
+      <button id="segNotifGoogle" class="seg-t active" onclick="switchNotifSub('google')">🔵 Google</button>
+      <button id="segNotifVault" class="seg-t" onclick="switchNotifSub('vault')">📥 Telefon (7G)</button>
+      <button id="segNotifAlarms" class="seg-t" onclick="switchNotifSub('alarms')">⏰ Alarmlar</button>
+    </div>
+
+    <!-- SUB-VIEW 0: DIRECT CONNECTED GOOGLE ACCOUNT NOTIFICATIONS & CALENDAR -->
+    <div id="sub-google">
+      <div id="googleListenerBanner" class="banner hidden">
+        <div class="banner-txt">
+          🔔 Google Bildirim Akışı İçin İzin Gerekli
+          <span>Bağlı Google hesabından gelen Gmail, Takvim ve Güvenlik bildirimlerini anlık yakalamak için Bildirim Erişimi'ni aç</span>
+        </div>
+        <button class="btn primary" style="padding:7px 11px;font-size:11px;white-space:nowrap;" onclick="openListenerPerm()">İzni Aç</button>
+      </div>
+
+      <div class="card glow">
+        <div class="kicker">
+          <span>🔵 BAĞLI GOOGLE HESAPLARI</span>
+          <div style="display:flex;gap:5px;">
+            <button class="btn" style="padding:4px 8px;font-size:10.5px;" onclick="syncGoogleNow()">🔄</button>
+            <button class="btn google" style="padding:4px 9px;font-size:10.5px;" onclick="connectGoogleAccount()">+ Bağla</button>
+          </div>
+        </div>
+        <div id="googleAccListNotifs" style="margin-bottom:8px;"></div>
+        <div class="row" style="margin-bottom:0;">
+          <span style="font-size:11.5px;">⌚ Google Bildirimlerini Watch 6'ya İlet</span>
+          <input id="chkWatchGoogleQuick" type="checkbox" checked onchange="toggleWatchGoogle(this.checked)" />
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="kicker">
+          <span>📅 GOOGLE TAKVİM (7 GÜN)</span>
+          <button class="btn" style="padding:4px 9px;font-size:10.5px;" onclick="syncGoogleCalendarNow()">🔄 Takvim Çek</button>
+        </div>
+        <div id="googleCalList" style="font-size:12px;color:var(--muted);">Google Takvim etkinliklerini görmek için <strong>Takvim Çek</strong> butonuna dokun.</div>
+      </div>
+
+      <div class="card glow">
+        <div class="kicker">
+          <span>🔔 GOOGLE HESABI BİLDİRİMLERİ (7G)</span>
+          <button class="btn danger" style="padding:4px 8px;font-size:10.5px;" onclick="clearGoogleNotifs()">Temizle</button>
+        </div>
+        <div id="googleAccChips" class="chip-bar"></div>
+        <div id="googleNotifList"></div>
+      </div>
     </div>
 
     <!-- SUB-VIEW A: 7-DAY CAPTURED PHONE NOTIFICATIONS VAULT -->
-    <div id="sub-vault">
+    <div id="sub-vault" class="hidden">
       <div id="notifListenerBanner" class="banner hidden">
         <div class="banner-txt">
           🔔 Telefon Bildirim Kasası Kapalı
@@ -489,7 +584,10 @@
       <div class="card glow">
         <div class="kicker">
           <span>⏰ YAKLAŞAN PLAN ALARMLARI</span>
-          <button class="btn" style="padding:4px 9px;font-size:10.5px;" onclick="sendTestNotif()">🔊 Test Et</button>
+          <div style="display:flex;gap:5px;">
+            <button class="btn" style="padding:4px 9px;font-size:10.5px;" onclick="sendWatchTest()">⌚ Saat Testi</button>
+            <button class="btn" style="padding:4px 9px;font-size:10.5px;" onclick="sendTestNotif()">🔊 Test Et</button>
+          </div>
         </div>
         <div id="upcomingNotifList" style="font-size:12px;color:var(--muted);">Zamanlanmış alarm yok.</div>
       </div>
@@ -505,30 +603,56 @@
       <div class="card">
         <div class="grid2">
           <button class="btn primary" onclick="openSysNotifSettings()">⚙️ Bildirim İzni</button>
-          <button class="btn" onclick="resyncAllAlarms()">🔄 Alarmları Yenile</button>
+          <button class="btn" onclick="openGalaxyWearable()">⌚ Galaxy Wearable</button>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- ==================== TAB 5: TEMA & AYARLAR ==================== -->
+  <!-- ==================== TAB 5: TEMA, SAAT 6 & AYARLAR ==================== -->
   <section id="pane-settings" class="hidden">
     <div class="card glow">
-      <div class="kicker">🎨 TEMA &amp; RENK STÜDYOSU</div>
-      <div class="grid3" style="margin-bottom:10px;">
-        <button class="btn" onclick="applyPlanPreset('#ff6a00','#ffa048','#ffbe55','#070606','#0f0b09')">🟠 Turuncu</button>
-        <button class="btn" onclick="applyPlanPreset('#f59e0b','#fbbf24','#fde68a','#080705','#120e07')">🟡 Amber</button>
-        <button class="btn" onclick="applyPlanPreset('#00e664','#5ef7a0','#86efac','#050907','#08120c')">🟢 Zümrüt</button>
-        <button class="btn" onclick="applyPlanPreset('#4ef2c8','#98ffe6','#22d3ee','#050c10','#08151b')">🩵 Aqua Cam</button>
-        <button class="btn" onclick="applyPlanPreset('#a855f7','#d8b4fe','#e9d5ff','#08050f','#110a1d')">🟣 Mor</button>
-        <button class="btn" onclick="applyPlanPreset('#f43f5e','#fda4af','#fecdd3','#0c0507','#16090c')">🔴 Kızıl</button>
+      <div class="kicker">🎨 TEMA &amp; DİNAMİK LOGO STÜDYOSU</div>
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;padding:10px;border-radius:16px;background:rgba(10,7,5,0.75);border:1px solid var(--border);">
+        <svg class="logo-preview-tile" viewBox="0 0 108 108" aria-label="Canlı Logo Önizleme">
+          <rect width="108" height="108" rx="24" fill="var(--bg)" />
+          <circle cx="54" cy="54" r="42" fill="var(--accent)" opacity="0.16" />
+          <path d="M76 34 H26 Q23 34 23 37 V71 Q23 74 26 74 H54" fill="none" stroke="var(--accent)" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M25 72 L42 55" fill="none" stroke="var(--accent)" stroke-width="4.2" stroke-linecap="round" />
+          <path d="M26 36.5 L50.5 55.5 L74 36.5" fill="none" stroke="var(--accent-2)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M24.5 39.2 L50.5 59.2 L76 37" fill="none" stroke="var(--accent)" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M56 62 L63 56.5 V75.5 H56 Z" fill="var(--accent)" />
+          <path d="M66 54 L73 60 V75.5 H66 Z" fill="var(--accent)" />
+          <path d="M76 60 L83 54 V75.5 H76 Z" fill="var(--accent)" />
+          <path d="M66.5 46 L73 52.5 L87 38.5" fill="none" stroke="var(--accent)" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:12.5px;font-weight:900;color:var(--text);">Canlı Logo #03 Senkronu</div>
+          <div id="dynIconStatusTxt" style="font-size:10.5px;color:var(--sec);margin-top:2px;line-height:1.35;">Ana ekran logosu: Turuncu (tema değişince otomatik renk değiştirir)</div>
+        </div>
+        <button class="btn" style="padding:6px 9px;font-size:10.5px;white-space:nowrap;" onclick="applyLauncherIconImmediate()">Uygula</button>
+      </div>
+
+      <div class="grid4" style="margin-bottom:10px;">
+        <button class="btn" style="padding:8px 4px;font-size:11px;" onclick="applyPlanPreset('#ff6a00','#ffa048','#ffbe55','#070606','#0f0b09')">🟠 Turuncu</button>
+        <button class="btn" style="padding:8px 4px;font-size:11px;" onclick="applyPlanPreset('#f59e0b','#fbbf24','#fde68a','#080705','#120e07')">🟡 Amber</button>
+        <button class="btn" style="padding:8px 4px;font-size:11px;" onclick="applyPlanPreset('#00e664','#5ef7a0','#86efac','#050907','#08120c')">🟢 Zümrüt</button>
+        <button class="btn" style="padding:8px 4px;font-size:11px;" onclick="applyPlanPreset('#22d3ee','#98ffe6','#67e8f9','#050c10','#08151b')">🩵 Aqua</button>
+        <button class="btn" style="padding:8px 4px;font-size:11px;" onclick="applyPlanPreset('#3b82f6','#93c5fd','#bfdbfe','#050812','#0a1226')">🔵 Mavi</button>
+        <button class="btn" style="padding:8px 4px;font-size:11px;" onclick="applyPlanPreset('#a855f7','#d8b4fe','#e9d5ff','#08050f','#110a1d')">🟣 Mor</button>
+        <button class="btn" style="padding:8px 4px;font-size:11px;" onclick="applyPlanPreset('#f43f5e','#fda4af','#fecdd3','#0c0507','#16090c')">🔴 Kızıl</button>
+        <button class="btn" style="padding:8px 4px;font-size:11px;" onclick="applyPlanPreset('#e2e8f0','#ffffff','#cbd5e1','#08090c','#111318')">⚪ Gümüş</button>
       </div>
       <div class="row">
         <span>Özel Vurgu Rengi</span>
         <div style="display:flex;align-items:center;gap:6px;">
-          <input id="inpThemeCol" type="color" value="#ff6a00" oninput="setTheme(this.value)" style="width:42px;height:32px;border-radius:10px;background:none;border:1px solid var(--border-hi);" />
+          <input id="inpThemeCol" type="color" value="#ff6a00" oninput="setTheme(this.value, false)" onchange="setTheme(this.value, true)" style="width:42px;height:32px;border-radius:10px;background:none;border:1px solid var(--border-hi);" />
           <button class="btn" style="padding:6px 10px;" onclick="resetPlanTheme()">↺ Varsayılan</button>
         </div>
+      </div>
+      <div class="row">
+        <span>📱 Ana Ekran Logosunu da Renklendir</span>
+        <input id="chkDynIcon" type="checkbox" checked onchange="toggleDynLauncherIcon(this.checked)" />
       </div>
       <div class="row" style="margin-bottom:0;">
         <span>Arka Plan Tonu</span>
@@ -537,6 +661,30 @@
           <button class="btn" style="padding:6px 9px;" onclick="setPlanBg('#050914','#0a1224')">Gece</button>
           <button class="btn" style="padding:6px 9px;" onclick="setPlanBg('#000000','#040404')">OLED</button>
         </div>
+      </div>
+    </div>
+
+    <!-- SAMSUNG GALAXY WATCH 6 / WEAR OS NOTIFICATION BRIDGE -->
+    <div class="card glow">
+      <div class="kicker">
+        <span>⌚ SAMSUNG WATCH 6 / SAAT BİLDİRİMLERİ</span>
+        <span id="watchStatusBadge" class="watch-badge">⌚ Hazır</span>
+      </div>
+      <div class="row">
+        <span>⌚ Saate Bildirim Gönder (Watch 6)</span>
+        <input id="chkWatchBridge" type="checkbox" checked onchange="toggleWatchBridge(this.checked)" />
+      </div>
+      <div class="row">
+        <span>🔵 Google Bildirimlerini Saate İlet</span>
+        <input id="chkWatchGoogle" type="checkbox" checked onchange="toggleWatchGoogle(this.checked)" />
+      </div>
+      <div class="grid3" style="margin-bottom:8px;">
+        <button class="btn primary" style="padding:8px 5px;font-size:11px;" onclick="sendWatchTest()">⌚ Test Gönder</button>
+        <button class="btn" style="padding:8px 5px;font-size:11px;" onclick="detectWatchNow()">📡 Saati Algıla</button>
+        <button class="btn" style="padding:8px 5px;font-size:11px;" onclick="openGalaxyWearable()">⚙️ Wearable</button>
+      </div>
+      <div id="watchStatusDetail" style="font-size:10.5px;color:var(--sec);line-height:1.4;">
+        Samsung Galaxy Watch 6 bağlıyken plan, e-posta ve Google bildirimleri saate titreşimli iletilir (+15 dk Ertele / Tamam destekli). İlk seferde Galaxy Wearable → Bildirimler → Uygulama bildirimleri içinden <strong>Meleven Plan</strong>'ı açık tut.
       </div>
     </div>
 
@@ -560,8 +708,8 @@
       </div>
       <div id="otaStatusTxt" style="font-size:11px;color:var(--amber);margin-top:10px;min-height:15px;"></div>
       <div style="font-size:10.5px;color:var(--muted);margin-top:8px;display:flex;justify-content:space-between;">
-        <span>Meleven Plan · Turuncu-Siyah</span>
-        <strong id="verLabel" style="color:var(--amber);">v17.0</strong>
+        <span>Meleven Plan · Dinamik Logo #03 · Watch 6</span>
+        <strong id="verLabel" style="color:var(--amber);">v18.0</strong>
       </div>
     </div>
   </section>
@@ -671,9 +819,10 @@
         <button class="btn" style="padding:4px 9px;font-size:11px;" onclick="closeMailAddModal()">✕</button>
       </div>
       <div style="font-size:11.5px;color:var(--sec);margin-bottom:10px;line-height:1.45;">
-        Gmail, Outlook, Hotmail, Yahoo, iCloud veya Yandex hesabını bağlayabilirsin (2–3+ hesap aynı anda!).<br/>
-        <strong style="color:var(--amber);">Gmail için:</strong> Google Hesabı → Güvenlik → <em>Uygulama Şifreleri</em>'nden 16 haneli şifre oluşturup aşağıya yaz.
+        Tam gelen kutusu arşivi için Gmail, Outlook, Yahoo, iCloud veya Yandex bağlayabilirsin.<br/>
+        <strong style="color:var(--amber);">Gmail için:</strong> Aşağıdaki butondan 16 haneli Google Uygulama Şifreni alabilir veya şifresiz bildirim akışı için <em>Direkt Google Bağla</em>'yı kullanabilirsin.
       </div>
+      <button class="btn google" type="button" style="width:100%;margin-bottom:9px;padding:8px;font-size:11.5px;" onclick="openGoogleAppPw()">🔑 Google Uygulama Şifresi Sayfasını Aç</button>
       <input id="mAccEmail" class="inp" type="email" placeholder="E-posta adresi (örn: adin@gmail.com)" style="margin-bottom:8px;" />
       <input id="mAccPass" class="inp" type="password" placeholder="Uygulama Şifresi (16 haneli veya IMAP şifresi)" style="margin-bottom:8px;" />
       <input id="mAccLabel" class="inp" placeholder="Etiket (örn: Kişisel, İş, Okul)" style="margin-bottom:8px;" />
@@ -698,7 +847,10 @@
       <h3 id="mrSubj" style="font-size:15px;font-weight:900;margin-bottom:5px;line-height:1.3;"></h3>
       <div id="mrMeta" style="font-size:11px;color:var(--sec);margin-bottom:12px;"></div>
       <div id="mrBody" style="font-size:12.5px;line-height:1.55;color:var(--text);white-space:pre-wrap;word-break:break-word;padding:12px;border-radius:14px;background:rgba(10,7,5,0.85);border:1px solid var(--border);max-height:52vh;overflow-y:auto;">Yükleniyor...</div>
-      <button class="btn primary" style="width:100%;margin-top:10px;" onclick="turnEmailIntoPlan()">📌 Bu E-Postayı Plana Dönüştür</button>
+      <div class="grid2" style="margin-top:10px;">
+        <button class="btn primary" onclick="turnEmailIntoPlan()">📌 Plana Dönüştür</button>
+        <button class="btn google" onclick="openGmailNative()">📧 Gmail'de Aç</button>
+      </div>
     </div>
   </div>
 
@@ -758,9 +910,11 @@
 
     let selectedDate = todayIso();
     let activeFilter = "all";
-    let notifSubTab = "vault";
+    let notifSubTab = "google";
     let mailAccounts = [], allEmails = [], activeMailAcc = "all", readingMail = null;
     let vaultItems = [], activeVaultApp = "all";
+    let googleAccounts = [], googleNotifs = [], googleCalEvents = [], activeGoogleAcc = "all";
+    let watchStatus = { enabled: true, googleForward: true };
 
     let editId = null, draftCat = "personal", draftRepeat = "once", draftTone = "chime", draftTimes = [];
     let tpHour = 18, tpMin = 0, toastTmr = null, firedSlots = new Set();
@@ -785,8 +939,9 @@
       const target = valid.includes(tab) ? tab : "today";
       valid.forEach(k => $("pane-" + k).classList.toggle("hidden", k !== target));
       document.querySelectorAll(".dock-btn").forEach(b => b.classList.toggle("active", b.dataset.t === target));
-      if (target === "mail") { loadNativeEmailsFromCache(); syncEmailsNow(false); }
-      if (target === "notifs") refreshCapturedNotifs();
+      if (target === "mail") { refreshGoogleData(); loadNativeEmailsFromCache(); syncEmailsNow(false); }
+      if (target === "notifs") { refreshGoogleData(); refreshCapturedNotifs(); }
+      if (target === "settings") { refreshWatchStatus(); refreshLauncherIconStatus(); }
       renderEverything();
     }
 
@@ -802,6 +957,11 @@
       if (state === "apk_needed") $("apkUpgradeBanner")?.classList.remove("hidden");
       if (msg) say(msg);
     };
+    window.onAndroidUpdateBadge = function(kind, remoteVer, notes) {
+      if ($("apkBannerTitle") && remoteVer) $("apkBannerTitle").textContent = `⚡ Yeni v${remoteVer} APK Hazır!`;
+      if ($("apkBannerSub") && notes) $("apkBannerSub").textContent = notes;
+      $("apkUpgradeBanner")?.classList.remove("hidden");
+    };
     window.onAndroidApkProgress = function(pct, msg) {
       if ($("otaStatusTxt")) $("otaStatusTxt").textContent = msg || "";
       if (msg) say(msg);
@@ -816,14 +976,400 @@
       }
     }
 
+    // ===== DIRECT MOBILE GOOGLE ACCOUNT & LIVE NOTIFICATIONS / CALENDAR =====
+    function refreshGoogleData() {
+      if (window.M11Android && window.M11Android.getGoogleAccountsJson) {
+        try { googleAccounts = JSON.parse(window.M11Android.getGoogleAccountsJson() || "[]"); } catch { googleAccounts = []; }
+        try { googleNotifs = JSON.parse(window.M11Android.getGoogleNotificationsJson() || "[]"); } catch { googleNotifs = []; }
+        try { googleCalEvents = JSON.parse(window.M11Android.getGoogleCalendarEventsJson() || "[]"); } catch { googleCalEvents = []; }
+        const enabled = window.M11Android.isNotificationListenerEnabled && window.M11Android.isNotificationListenerEnabled();
+        $("googleListenerBanner")?.classList.toggle("hidden", !!enabled || !googleAccounts.length);
+      } else {
+        $("googleListenerBanner")?.classList.add("hidden");
+      }
+      renderGoogleHub();
+    }
+
+    function connectGoogleAccount() {
+      if (window.M11Android && window.M11Android.pickGoogleAccount) {
+        window.M11Android.pickGoogleAccount();
+      } else {
+        $("apkUpgradeBanner")?.classList.remove("hidden");
+        say("Direkt Google hesabı bağlantısı için üstten yeni v18.0 APK'yı yükle!");
+      }
+    }
+
+    window.onNativeGooglePickerFallback = function() {
+      const em = prompt("Bağlamak istediğin Google (Gmail) adresini yaz:");
+      if (em && em.includes("@") && window.M11Android && window.M11Android.addGoogleAccountManual) {
+        try {
+          const res = JSON.parse(window.M11Android.addGoogleAccountManual(em.trim()) || "{}");
+          window.onNativeGoogleAccountAdded(res);
+        } catch {}
+      }
+    };
+
+    window.onNativeGoogleAccountAdded = function(res) {
+      if (!res || !res.ok) {
+        say(`⚠️ ${(res && res.error) || "Google hesabı bağlanamadı"}`);
+        return;
+      }
+      refreshGoogleData();
+      renderEmails();
+      renderTodayStats();
+      say(`🔵 ${res.email} bağlandı!`);
+      if (window.M11Android && window.M11Android.isNotificationListenerEnabled && !window.M11Android.isNotificationListenerEnabled()) {
+        setTimeout(() => say("🔔 Bildirim akışı için 'İzni Aç' butonuna dokun!"), 1600);
+      }
+    };
+
+    window.onNativeGoogleUpdated = function() {
+      refreshGoogleData();
+      renderEmails();
+      renderTodayStats();
+    };
+
+    window.onNativeGoogleCalendarSynced = function(res) {
+      if (res && res.ok && Array.isArray(res.events)) {
+        googleCalEvents = res.events;
+        renderGoogleHub();
+        say(`📅 ${res.events.length} Google Takvim etkinliği senkronize edildi!`);
+      } else if (res && res.error) {
+        say(`⚠️ ${res.error}`);
+      }
+    };
+
+    function disconnectGoogleAccount(email) {
+      if (!confirm(`${email} Google bağlantısı kaldırılsın mı?`)) return;
+      if (window.M11Android && window.M11Android.removeGoogleAccount) {
+        window.M11Android.removeGoogleAccount(email);
+      }
+      if (activeGoogleAcc === email) activeGoogleAcc = "all";
+      refreshGoogleData();
+      renderEmails();
+      renderTodayStats();
+      say("Google hesabı kaldırıldı");
+    }
+
+    function syncGoogleNow() {
+      if (window.M11Android && window.M11Android.syncActiveGoogleNotificationsNow) {
+        window.M11Android.syncActiveGoogleNotificationsNow();
+        refreshGoogleData();
+        renderEmails();
+        say("🔄 Google bildirimleri güncellendi ✓");
+      } else {
+        say("Önce Google hesabını bağla.");
+      }
+    }
+
+    function syncGoogleCalendarNow() {
+      if (!googleAccounts.length) {
+        connectGoogleAccount();
+        return;
+      }
+      if (window.M11Android && window.M11Android.requestGoogleCalendarSync) {
+        window.M11Android.requestGoogleCalendarSync();
+        say("📅 Google Takvim okunuyor...");
+      } else {
+        $("apkUpgradeBanner")?.classList.remove("hidden");
+        say("Bu özellik için v18.0 APK gerekli!");
+      }
+    }
+
+    function deleteGoogleNotifItem(id) {
+      googleNotifs = googleNotifs.filter(x => x.id !== id);
+      if (window.M11Android && window.M11Android.deleteGoogleNotification) {
+        try { window.M11Android.deleteGoogleNotification(id); } catch {}
+      }
+      renderGoogleHub();
+      renderEmails();
+    }
+
+    function clearGoogleNotifs() {
+      googleNotifs = [];
+      if (window.M11Android && window.M11Android.clearGoogleNotifications) {
+        try { window.M11Android.clearGoogleNotifications(); } catch {}
+      }
+      renderGoogleHub();
+      renderEmails();
+      say("Google bildirimleri temizlendi ✓");
+    }
+
+    function setGoogleAccFilter(acc) {
+      activeGoogleAcc = acc;
+      renderGoogleHub();
+    }
+
+    function openImapForGoogle(email) {
+      openMailAddModal();
+      $("mAccEmail").value = email || "";
+      $("mAccLabel").value = (email || "").split("@")[0];
+      $("mAccColor").value = "#4285f4";
+    }
+
+    function openGoogleAppPw() {
+      if (window.M11Android && window.M11Android.openGoogleAppPasswordsPage) {
+        window.M11Android.openGoogleAppPasswordsPage();
+      } else {
+        window.open("https://myaccount.google.com/apppasswords", "_blank");
+      }
+    }
+
+    function openGmailNative() {
+      if (window.M11Android && window.M11Android.openGmailApp) {
+        if (!window.M11Android.openGmailApp()) say("Gmail uygulaması bulunamadı.");
+      }
+    }
+
+    function importGcalToPlan(idx) {
+      const ev = googleCalEvents[idx];
+      if (!ev) return;
+      const item = {
+        id: "pl_gcal_" + Date.now() + "_" + idx,
+        title: `📅 ${ev.title}`,
+        note: `Google Takvim (${ev.accountEmail})${ev.location ? " · " + ev.location : ""}`,
+        cat: "work",
+        hasAlarm: true,
+        times: [ev.timeHm || "09:00"],
+        repeat: "once",
+        weekdays: [],
+        date: ev.dateIso || todayIso(),
+        tone: "chime",
+        autoDelete: false,
+        done: false,
+        createdAt: Date.now()
+      };
+      plans.unshift(item);
+      persist();
+      syncNativeAlarm(item);
+      renderEverything();
+      say(`✓ Plana & Saat 6 alarmına eklendi (${item.date} ${item.times[0]})`);
+    }
+
+    function turnGoogleNotifToPlan(id) {
+      const n = googleNotifs.find(x => x.id === id);
+      if (!n) return;
+      openComposer(null);
+      $("fTitle").value = `${n.service === "Gmail" ? "📧" : "🔵"} ${n.title || n.service}`;
+      $("fNote").value = `${n.body || ""} (${n.accountEmail || ""})`.trim();
+      draftCat = "work";
+      document.querySelectorAll("#catChips .chip").forEach(c => c.classList.toggle("active", c.dataset.c === "work"));
+    }
+
+    function renderGoogleHub() {
+      const accHtml = googleAccounts.length
+        ? googleAccounts.map(a => {
+            const cnt = googleNotifs.filter(n => (n.accountEmail || "").toLowerCase() === (a.email || "").toLowerCase()).length;
+            return `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:7px;padding:8px 10px;border-radius:13px;background:rgba(66,133,244,0.10);border:1px solid rgba(66,133,244,0.34);margin-bottom:6px;">
+                <div style="min-width:0;flex:1;">
+                  <div style="font-size:12px;font-weight:900;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                    <span class="acc-dot" style="background:${esc(a.color||"#4285f4")};"></span>${esc(a.email)}
+                  </div>
+                  <div style="font-size:10px;color:var(--sec);margin-top:1px;">🔵 Canlı bildirim aktif · ${cnt} bildirim yakalandı</div>
+                </div>
+                <button class="btn" style="padding:5px 7px;font-size:10px;white-space:nowrap;" onclick="openImapForGoogle('${esc(a.email).replace(/'/g,"\\'")}')">🔑 IMAP</button>
+                <button class="btn danger" style="padding:5px 7px;font-size:10px;" onclick="disconnectGoogleAccount('${esc(a.email).replace(/'/g,"\\'")}')">✕</button>
+              </div>`;
+          }).join("")
+        : `<div style="font-size:11.5px;color:var(--sec);line-height:1.45;padding:4px 0;">Henüz bağlı Google hesabı yok. <strong>+ Google Bağla</strong> ile telefondaki Google hesabını şifresiz, tek dokunuşla bağla!</div>`;
+
+      if ($("googleAccountsMailBox")) $("googleAccountsMailBox").innerHTML = accHtml;
+      if ($("googleAccListNotifs")) $("googleAccListNotifs").innerHTML = accHtml;
+
+      // Render upcoming Google Calendar events
+      if ($("googleCalList")) {
+        $("googleCalList").innerHTML = googleCalEvents.length
+          ? googleCalEvents.slice(0, 12).map((ev, idx) => `
+              <div class="plan-card prio-work" style="align-items:center;">
+                <div class="p-body">
+                  <div class="p-title">${esc(ev.title)}</div>
+                  <div class="p-tags">
+                    <span class="tag time">📅 ${esc(ev.dateIso)} · ${esc(ev.timeHm)}</span>
+                    <span class="tag">${esc(ev.accountEmail)}</span>
+                    ${ev.location ? `<span class="tag">📍 ${esc(ev.location)}</span>` : ""}
+                  </div>
+                </div>
+                <button class="btn primary" style="padding:6px 8px;font-size:10px;white-space:nowrap;" onclick="importGcalToPlan(${idx})">+ Planla</button>
+              </div>`).join("")
+          : `<div style="text-align:center;padding:12px;color:var(--muted);font-size:11.5px;">${googleAccounts.length ? "Yaklaşan Google Takvim etkinliği yok veya henüz senkronize edilmedi." : "Google hesabını bağlayınca Takvim etkinliklerin burada görünür."}</div>`;
+      }
+
+      // Render Google Account filter chips & notifications
+      const alive = googleNotifs.filter(x => (Date.now() - (x.ts || 0)) <= SEVEN_DAYS_MS);
+      if ($("googleAccChips")) {
+        $("googleAccChips").innerHTML = [
+          `<button class="chip ${activeGoogleAcc === "all" ? "active" : ""}" onclick="setGoogleAccFilter('all')">Tümü (${alive.length})</button>`,
+          ...googleAccounts.map(a => `<button class="chip ${activeGoogleAcc === a.email ? "active" : ""}" onclick="setGoogleAccFilter('${esc(a.email).replace(/'/g,"\\'")}')"><span class="acc-dot" style="background:${esc(a.color||"#4285f4")};"></span>${esc(a.label || a.email)}</button>`)
+        ].join("");
+      }
+
+      const shown = alive.filter(n => activeGoogleAcc === "all" || (n.accountEmail || "").toLowerCase() === activeGoogleAcc.toLowerCase());
+      if ($("googleNotifList")) {
+        $("googleNotifList").innerHTML = shown.length
+          ? shown.map(n => `
+              <div class="plan-card" style="border-left-color:#4285f4;">
+                <div class="p-body">
+                  <div class="p-title">${esc(n.title || n.service)}</div>
+                  ${n.body ? `<div class="p-note">${esc(n.body)}</div>` : ""}
+                  <div class="p-tags">
+                    <span class="tag time">🔵 ${esc(n.service || "Google")}</span>
+                    <span class="tag">${esc(n.accountEmail || "")}</span>
+                    <span class="tag">${fmtRelTime(n.ts)}</span>
+                  </div>
+                </div>
+                <div class="p-acts">
+                  <button class="mini-btn" onclick="turnGoogleNotifToPlan('${esc(n.id)}')" title="Plana dönüştür">📌</button>
+                  <button class="mini-btn del" onclick="deleteGoogleNotifItem('${esc(n.id)}')" title="Sil">✕</button>
+                </div>
+              </div>`).join("")
+          : `<div style="text-align:center;padding:20px 10px;color:var(--muted);font-size:12px;">${googleAccounts.length ? "Bağlı Google hesabından henüz yeni bildirim düşmedi.<br/>Gmail, Takvim veya Google Güvenlik bildirimi gelince anında burada ve saatinde görünür." : "Önce yukarıdan <strong>+ Bağla</strong> ile Google hesabını seç!"}</div>`;
+      }
+    }
+
+    // ===== SAMSUNG GALAXY WATCH 6 / WEAR OS CONTROLS =====
+    function refreshWatchStatus() {
+      if (window.M11Android && window.M11Android.getWatchStatusJson) {
+        try {
+          watchStatus = JSON.parse(window.M11Android.getWatchStatusJson() || "{}");
+        } catch {}
+      }
+      renderWatchStatus();
+    }
+
+    window.onNativeWatchStatus = function(st) {
+      if (st) watchStatus = st;
+      renderWatchStatus();
+      if (st && st.isWatchConnected && st.connectedWatchName) {
+        say(`⌚ ${st.connectedWatchName} bağlı!`);
+      } else if (st && Array.isArray(st.pairedWatches) && st.pairedWatches.length) {
+        say(`⌚ Eşleşmiş saat bulundu: ${st.pairedWatches[0]}`);
+      } else {
+        say("⌚ Galaxy Wearable üzerinden saat bağlantısını kontrol et.");
+      }
+    };
+
+    function renderWatchStatus() {
+      const enabled = watchStatus.enabled !== false;
+      const gFwd = watchStatus.googleForward !== false;
+      if ($("chkWatchBridge")) $("chkWatchBridge").checked = enabled;
+      if ($("chkWatchGoogle")) $("chkWatchGoogle").checked = gFwd;
+      if ($("chkWatchGoogleQuick")) $("chkWatchGoogleQuick").checked = gFwd;
+
+      const badge = $("watchStatusBadge");
+      const detail = $("watchStatusDetail");
+      if (!badge) return;
+      if (!enabled) {
+        badge.className = "watch-badge";
+        badge.textContent = "⌚ Kapalı";
+      } else if (watchStatus.isWatchConnected && watchStatus.connectedWatchName) {
+        badge.className = "watch-badge ok";
+        badge.textContent = `⌚ ${watchStatus.connectedWatchName} Bağlı`;
+      } else if (Array.isArray(watchStatus.pairedWatches) && watchStatus.pairedWatches.length) {
+        badge.className = "watch-badge ok";
+        badge.textContent = `⌚ ${watchStatus.pairedWatches[0]}`;
+      } else if (watchStatus.galaxyWearableInstalled || watchStatus.watchPluginInstalled) {
+        badge.className = "watch-badge ok";
+        badge.textContent = "⌚ Galaxy Wearable Hazır";
+      } else {
+        badge.className = "watch-badge";
+        badge.textContent = "⌚ Wear OS Hazır";
+      }
+      if (detail) {
+        const pairedTxt = (Array.isArray(watchStatus.pairedWatches) && watchStatus.pairedWatches.length)
+          ? `Eşleşmiş saat: <strong>${esc(watchStatus.pairedWatches.join(", "))}</strong>. `
+          : "";
+        detail.innerHTML = `${pairedTxt}Samsung Galaxy Watch 6 bağlıyken plan, e-posta ve Google bildirimleri saate titreşimli iletilir (+15 dk Ertele / Tamam destekli). İlk seferde Galaxy Wearable → Bildirimler → Uygulama bildirimleri içinden <strong>Meleven Plan</strong>'ı açık tut.`;
+      }
+    }
+
+    function toggleWatchBridge(on) {
+      watchStatus.enabled = !!on;
+      if (window.M11Android && window.M11Android.setWatchBridgeEnabled) {
+        window.M11Android.setWatchBridgeEnabled(!!on);
+      }
+      renderWatchStatus();
+      say(on ? "⌚ Watch 6 bildirim aktarımı AÇILDI!" : "⌚ Saat aktarımı kapatıldı (yalnız telefon)");
+    }
+
+    function toggleWatchGoogle(on) {
+      watchStatus.googleForward = !!on;
+      if (window.M11Android && window.M11Android.setGoogleWatchForwardEnabled) {
+        window.M11Android.setGoogleWatchForwardEnabled(!!on);
+      }
+      renderWatchStatus();
+      say(on ? "⌚ Google bildirimleri Watch 6'ya iletilecek ✓" : "Google bildirim saat aktarımı kapatıldı");
+    }
+
+    function detectWatchNow() {
+      if (window.M11Android && window.M11Android.requestBluetoothWatchPermission) {
+        window.M11Android.requestBluetoothWatchPermission();
+      } else {
+        say("Saat algılama yalnızca Android uygulamasında çalışır.");
+      }
+    }
+
+    function openGalaxyWearable() {
+      if (window.M11Android && window.M11Android.openGalaxyWearableApp) {
+        window.M11Android.openGalaxyWearableApp();
+      } else {
+        say("Galaxy Wearable uygulaması yalnızca telefonda açılır.");
+      }
+    }
+
+    function sendWatchTest() {
+      if (window.M11Android && window.M11Android.sendWatchTestNotification) {
+        window.M11Android.sendWatchTestNotification();
+        say("⌚ Galaxy Watch 6 test bildirimi gönderildi!");
+      } else {
+        sendTestNotif();
+      }
+    }
+
+    // ===== DYNAMIC LAUNCHER ICON (HOME SCREEN LOGO COLOR SYNC) =====
+    function refreshLauncherIconStatus() {
+      if (window.M11Android && window.M11Android.getLauncherIconStatus) {
+        try {
+          const st = JSON.parse(window.M11Android.getLauncherIconStatus() || "{}");
+          if ($("chkDynIcon")) $("chkDynIcon").checked = st.dynamicEnabled !== false;
+          if ($("dynIconStatusTxt")) {
+            $("dynIconStatusTxt").textContent = st.dynamicEnabled !== false
+              ? `Ana ekran logosu: ${st.label || "Turuncu"} (uygulamadan çıkınca otomatik güncellenir)`
+              : "Ana ekran logosu sabit Turuncu (yalnız uygulama içi logo renklenir)";
+          }
+        } catch {}
+      }
+    }
+
+    function toggleDynLauncherIcon(on) {
+      if (window.M11Android && window.M11Android.setDynamicLauncherIconEnabled) {
+        window.M11Android.setDynamicLauncherIconEnabled(!!on);
+        refreshLauncherIconStatus();
+      }
+      say(on ? "🎨 Ana ekran logosu tema rengine göre değişecek ✓" : "Ana ekran logosu varsayılan Turuncu'da sabitlendi");
+    }
+
+    function applyLauncherIconImmediate() {
+      if (window.M11Android && window.M11Android.applyLauncherIconNow) {
+        window.M11Android.applyLauncherIconNow();
+        refreshLauncherIconStatus();
+        say("✨ Ana ekran logosu güncellendi! Ana ekranda 1-2 sn içinde yenilenir.");
+      } else {
+        say("Ana ekran logosu Android uygulamasında güncellenir.");
+      }
+    }
+
     // ===== 7-DAY CAPTURED PHONE NOTIFICATIONS VAULT =====
     function switchNotifSub(sub) {
       notifSubTab = sub;
+      $("segNotifGoogle")?.classList.toggle("active", sub === "google");
       $("segNotifVault").classList.toggle("active", sub === "vault");
       $("segNotifAlarms").classList.toggle("active", sub === "alarms");
+      $("sub-google")?.classList.toggle("hidden", sub !== "google");
       $("sub-vault").classList.toggle("hidden", sub !== "vault");
       $("sub-alarms").classList.toggle("hidden", sub !== "alarms");
-      if (sub === "vault") refreshCapturedNotifs();
+      if (sub === "google") refreshGoogleData();
+      else if (sub === "vault") refreshCapturedNotifs();
       else renderAlarms();
     }
 
@@ -1009,9 +1555,16 @@
       const m = window._renderedEmails && window._renderedEmails[idx];
       if (!m) return;
       readingMail = m;
-      $("mrAccLbl").textContent = `📧 ${m.accountLabel || m.accountEmail || "E-Posta"}`;
+      $("mrAccLbl").textContent = m.isGoogleNotif
+        ? `🔵 Google · ${m.accountEmail || "Gmail"}`
+        : `📧 ${m.accountLabel || m.accountEmail || "E-Posta"}`;
       $("mrSubj").textContent = m.subject || "(Konusuz)";
       $("mrMeta").textContent = `${m.from || ""} · ${m.dateText || ""}`;
+      if (m.isGoogleNotif) {
+        $("mrBody").textContent = m.bodyPreview || m.subject || "(Gmail bildirimi)";
+        $("mailReadBg").classList.remove("hidden");
+        return;
+      }
       $("mrBody").textContent = "E-posta içeriği indiriliyor...";
       $("mailReadBg").classList.remove("hidden");
       if (window.M11Android && window.M11Android.fetchEmailBodyAsync) {
@@ -1036,8 +1589,29 @@
     }
 
     function renderEmails() {
+      // Merge directly-captured Gmail notifications from connected mobile Google accounts + IMAP emails!
+      const googleGmailItems = googleNotifs
+        .filter(n => n.serviceKey === "gmail")
+        .map(n => ({
+          isGoogleNotif: true,
+          accountId: "g_" + (n.accountEmail || ""),
+          accountEmail: n.accountEmail || "",
+          accountLabel: "Google · " + ((n.accountEmail || "").split("@")[0] || "Gmail"),
+          accountColor: "#4285f4",
+          fromName: n.title || "Gmail",
+          from: n.title || "Gmail",
+          subject: (n.body || n.title || "(Yeni Gmail)").split("\n")[0],
+          bodyPreview: n.body || "",
+          dateText: fmtRelTime(n.ts),
+          unread: (Date.now() - (n.ts || 0)) < 3600_000,
+          sortTs: n.ts || 0
+        }));
+
+      const combined = [...googleGmailItems, ...allEmails].sort((a, b) => (b.sortTs || 0) - (a.sortTs || 0));
+
       $("mailAccBar").innerHTML = [
-        `<button class="chip ${activeMailAcc === "all" ? "active" : ""}" onclick="pickMailAcc('all')">Tümü (${allEmails.length})</button>`,
+        `<button class="chip ${activeMailAcc === "all" ? "active" : ""}" onclick="pickMailAcc('all')">Tümü (${combined.length})</button>`,
+        ...googleAccounts.map(g => `<button class="chip ${activeMailAcc === ("g_" + g.email) ? "active" : ""}" onclick="pickMailAcc('g_${esc(g.email).replace(/'/g,"\\'")}')"><span class="acc-dot" style="background:${esc(g.color||"#4285f4")};"></span>🔵 ${esc(g.label || g.email)}</button>`),
         ...mailAccounts.map(a => `<button class="chip ${activeMailAcc === a.id ? "active" : ""}" onclick="pickMailAcc('${esc(a.id)}')"><span class="acc-dot" style="background:${esc(a.color||"#ff6a00")};"></span>${esc(a.label || a.email)}</button>`)
       ].join("");
 
@@ -1050,12 +1624,12 @@
               </div>
               <button class="btn danger" style="padding:5px 8px;font-size:10.5px;" onclick="removeMailAcc('${esc(a.id)}')">Kaldır</button>
             </div>`).join("")
-        : `Henüz e-posta hesabı bağlanmadı. <strong>+ Hesap</strong> tuşundan 2–3 e-postanı aynı anda ekle!`;
+        : `Tam arşiv için <strong>+ IMAP</strong> ekleyebilir veya yukarıdan <strong>+ Google Bağla</strong> ile şifresiz canlı Gmail akışı alabilirsin.`;
 
       const q = ($("inpMailSearch")?.value || "").trim().toLowerCase();
-      const filtered = allEmails.filter(m => {
+      const filtered = combined.filter(m => {
         if (activeMailAcc !== "all" && m.accountId !== activeMailAcc) return false;
-        if (q && !(m.subject||"").toLowerCase().includes(q) && !(m.from||"").toLowerCase().includes(q)) return false;
+        if (q && !(m.subject||"").toLowerCase().includes(q) && !(m.from||"").toLowerCase().includes(q) && !(m.bodyPreview||"").toLowerCase().includes(q)) return false;
         return true;
       });
       window._renderedEmails = filtered;
@@ -1069,10 +1643,10 @@
               <div class="mail-subj">${esc(m.subject)}</div>
               <div class="p-tags">
                 <span class="tag"><span class="acc-dot" style="background:${esc(m.accountColor||"#ff6a00")};"></span>${esc(m.accountLabel || m.accountEmail)}</span>
-                ${m.unread ? `<span class="tag time">Yeni</span>` : ""}
+                ${m.isGoogleNotif ? `<span class="tag time">🔵 Canlı Google</span>` : (m.unread ? `<span class="tag time">Yeni</span>` : "")}
               </div>
             </div>`).join("")
-        : `<div style="text-align:center;padding:20px;color:var(--muted);font-size:12px;">${mailAccounts.length ? "Eşleşen e-posta bulunamadı." : "E-posta hesaplarını eklediğinde tüm gelen kutuların burada anlık birleşir."}</div>`;
+        : `<div style="text-align:center;padding:20px;color:var(--muted);font-size:12px;">${(mailAccounts.length || googleAccounts.length) ? "Henüz gelen e-posta veya Gmail bildirimi yok." : "Yukarıdan Google hesabını tek dokunuşla bağla veya + IMAP ekle!"}</div>`;
     }
 
     // ===== PLANS & ALARMS =====
@@ -1176,8 +1750,9 @@
     }
     function renderTodayStats() {
       const dayItems = plans.filter(p => planOccursOn(p, selectedDate));
+      const gmailCnt = googleNotifs.filter(n => n.serviceKey === "gmail").length;
       $("stTodayRem").textContent = String(dayItems.filter(x => !x.done).length);
-      $("stMailUnread").textContent = String(allEmails.filter(m => m.unread).length || allEmails.length);
+      $("stMailUnread").textContent = String((allEmails.filter(m => m.unread).length || allEmails.length) + gmailCnt);
       $("stVaultCnt").textContent = String(vaultItems.length);
     }
     function renderToday() {
@@ -1241,6 +1816,7 @@
       renderAll();
       renderAlarms();
       renderVault();
+      renderGoogleHub();
       renderEmails();
     }
 
@@ -1380,7 +1956,7 @@
       const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || "#ff6a00");
       return m ? `${parseInt(m[1],16)}, ${parseInt(m[2],16)}, ${parseInt(m[3],16)}` : "255, 106, 0";
     }
-    function applyPlanPreset(accent, accent2, amber, bg, bg2, notify = true) {
+    function applyPlanPreset(accent, accent2, amber, bg, bg2, notify = true, syncNativeIcon = true) {
       prefs.accent = accent;
       prefs.accent2 = accent2 || accent;
       prefs.amber = amber || accent2 || accent;
@@ -1397,19 +1973,29 @@
       if (tc && prefs.bg) tc.setAttribute("content", prefs.bg);
       if ($("inpThemeCol")) $("inpThemeCol").value = prefs.accent;
       try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {}
-      if (notify) say("🎨 Tema güncellendi!");
+      if (syncNativeIcon && window.M11Android && window.M11Android.setThemeLauncherColor) {
+        try {
+          const res = JSON.parse(window.M11Android.setThemeLauncherColor(prefs.accent, prefs.bg || "#070606") || "{}");
+          if ($("dynIconStatusTxt") && res.label) {
+            $("dynIconStatusTxt").textContent = res.dynamicEnabled !== false
+              ? `Ana ekran logosu: ${res.label} (uygulamadan çıkınca otomatik güncellenir)`
+              : "Ana ekran logosu sabit Turuncu (yalnız uygulama içi logo renklenir)";
+          }
+        } catch {}
+      }
+      if (notify) say("🎨 Tema ve Logo rengi güncellendi!");
     }
-    function setTheme(hex) {
-      applyPlanPreset(hex, hex, hex, prefs.bg || "#070606", prefs.bg2 || "#0f0b09", false);
+    function setTheme(hex, commitNative = false) {
+      applyPlanPreset(hex, hex, hex, prefs.bg || "#070606", prefs.bg2 || "#0f0b09", commitNative, commitNative);
     }
     function setPlanBg(bg, bg2) {
-      applyPlanPreset(prefs.accent || "#ff6a00", prefs.accent2 || "#ffa048", prefs.amber || "#ffbe55", bg, bg2, true);
+      applyPlanPreset(prefs.accent || "#ff6a00", prefs.accent2 || "#ffa048", prefs.amber || "#ffbe55", bg, bg2, true, true);
     }
     function resetPlanTheme() {
-      applyPlanPreset("#ff6a00", "#ffa048", "#ffbe55", "#070606", "#0f0b09", true);
+      applyPlanPreset("#ff6a00", "#ffa048", "#ffbe55", "#070606", "#0f0b09", true, true);
     }
     function savePrefs() { prefs.vibrate = $("chkDefVib").checked; prefs.sound = $("chkDefSound").checked; try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {} resyncAllAlarms(); }
-    function checkOta() { if (window.M11Android && window.M11Android.checkOtaNow) { window.M11Android.checkOtaNow(); say("🔄 Güncelleme kontrol ediliyor..."); } else say("Meleven Plan v17.0 güncel ✓"); }
+    function checkOta() { if (window.M11Android && window.M11Android.checkOtaNow) { window.M11Android.checkOtaNow(); say("🔄 Güncelleme kontrol ediliyor..."); } else say("Meleven Plan v18.0 güncel ✓"); }
 
     // BOOT
     if (window.M11Android) {
@@ -1417,17 +2003,20 @@
         if (window.M11Android.setAutoConnect) window.M11Android.setAutoConnect(false);
         if (window.M11Android.setBgServiceEnabled) window.M11Android.setBgServiceEnabled(false);
         if (location.protocol !== "file:" && window.M11Android.disconnectToOffline) window.M11Android.disconnectToOffline();
-        // If running on older v14 APK (lacks native IMAP & NotificationListener), show 1-click in-app APK upgrade pill!
-        if (!window.M11Android.getEmailAccountsJson || !window.M11Android.getCapturedNotificationsJson) {
+        // If running on older v14/v15 APK (lacks Watch 6, Dynamic Logo or Google Account native bridge), show 1-tap APK upgrade pill!
+        if (!window.M11Android.pickGoogleAccount || !window.M11Android.setThemeLauncherColor || !window.M11Android.getWatchStatusJson) {
           $("apkUpgradeBanner")?.classList.remove("hidden");
         }
         if (window.M11Android.getOtaVersion && $("verLabel")) $("verLabel").textContent = "v" + window.M11Android.getOtaVersion();
       } catch {}
     }
 
-    applyPlanPreset(prefs.accent || "#ff6a00", prefs.accent2 || "#ffa048", prefs.amber || "#ffbe55", prefs.bg || "#070606", prefs.bg2 || "#0f0b09", false);
+    applyPlanPreset(prefs.accent || "#ff6a00", prefs.accent2 || "#ffa048", prefs.amber || "#ffbe55", prefs.bg || "#070606", prefs.bg2 || "#0f0b09", false, true);
     $("chkDefVib").checked = prefs.vibrate !== false;
     $("chkDefSound").checked = prefs.sound !== false;
+    refreshWatchStatus();
+    refreshLauncherIconStatus();
+    refreshGoogleData();
     loadNativeEmailsFromCache();
     refreshCapturedNotifs();
     renderEverything();

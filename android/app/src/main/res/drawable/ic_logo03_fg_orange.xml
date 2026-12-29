@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Main Envelope Outer Frame (open at bottom-right for timeline bars) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M73.5,37.5 L29.5,37.5 Q27.5,37.5 27.5,39.5 L27.5,68.5 Q27.5,70.5 29.5,70.5 L54.5,70.5"
+        android:strokeWidth="4.0"
+        android:strokeColor="#FF6A00"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Envelope Lower-Left Fold Line -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M29.0,69.0 L42.5,55.5"
+        android:strokeWidth="3.2"
+        android:strokeColor="#FF6A00"
+        android:strokeLineCap="round" />
+
+    <!-- Envelope Inner V-Flap Highlight Ribbon -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M29.5,39.2 L51.0,55.2 L71.5,39.2"
+        android:strokeWidth="2.8"
+        android:strokeColor="#FFB067"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Envelope Main V-Flap Stroke -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M28.5,41.2 L51.0,58.0 L73.5,39.5"
+        android:strokeWidth="3.8"
+        android:strokeColor="#FF6A00"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Rising 3-Bar Timeline Chart (tucked into bottom-right) -->
+    <path
+        android:fillColor="#FF6A00"
+        android:pathData="M56.0,61.0 L61.2,56.5 L61.2,72.0 L56.0,72.0 Z" />
+    <path
+        android:fillColor="#FF6A00"
+        android:pathData="M64.0,54.5 L69.2,59.2 L69.2,72.0 L64.0,72.0 Z" />
+    <path
+        android:fillColor="#FF6A00"
+        android:pathData="M72.0,59.2 L77.2,54.5 L77.2,72.0 L72.0,72.0 Z" />
+
+    <!-- Checkmark above the 3 rising bars -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M64.5,47.5 L69.8,52.8 L81.8,40.8"
+        android:strokeWidth="4.2"
+        android:strokeColor="#FF6A00"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

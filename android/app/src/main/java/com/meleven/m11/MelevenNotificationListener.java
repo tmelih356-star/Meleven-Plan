@@ -4,6 +4,7 @@ import android.app.Notification;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.service.notification.NotificationListenerService;
@@ -18,8 +19,9 @@ import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Captures incoming Android phone notifications (WhatsApp, Instagram, SMS, Bank, Mail, etc.)
- * into a private on-device JSON vault and automatically deletes entries older than 7 days.
+ * Captures incoming Android phone notifications (WhatsApp, Instagram, SMS, Bank, Mail, Google, etc.)
+ * into a private 7-day on-device JSON vault, attributes connected mobile Google account notifications
+ * (Gmail, Calendar, Tasks, Security, Drive, Meet, etc.), and optionally relays Google alerts to Watch 6.
  */
 public class MelevenNotificationListener extends NotificationListenerService {
 
@@ -27,6 +29,8 @@ public class MelevenNotificationListener extends NotificationListenerService {
     private static final long SEVEN_DAYS_MS = 7L * 24L * 3600L * 1000L;
     private static final int MAX_ITEMS = 400;
     private static final Object LOCK = new Object();
+
+    private static volatile MelevenNotificationListener activeInstance = null;
 
     public static boolean isEnabled(Context ctx) {
         try {
@@ -38,48 +42,123 @@ public class MelevenNotificationListener extends NotificationListenerService {
     }
 
     @Override
+    public void onListenerConnected() {
+        super.onListenerConnected();
+        activeInstance = this;
+        try {
+            syncActiveGoogleNotifications(this);
+        } catch (Exception ignored) {}
+    }
+
+    @Override
+    public void onListenerDisconnected() {
+        if (activeInstance == this) activeInstance = null;
+        super.onListenerDisconnected();
+    }
+
+    /**
+     * Pulls any currently-active status-bar notifications from Gmail / Google Calendar / Google apps
+     * immediately when the user connects a Google account or taps Sync!
+     */
+    public static int syncActiveGoogleNotifications(Context ctx) {
+        MelevenNotificationListener inst = activeInstance;
+        if (inst == null) return 0;
+        int captured = 0;
+        try {
+            StatusBarNotification[] active = inst.getActiveNotifications();
+            if (active == null) return 0;
+            for (StatusBarNotification sbn : active) {
+                if (sbn == null) continue;
+                String pkg = sbn.getPackageName();
+                if (!GoogleAccountManager.isGooglePackage(pkg)) continue;
+                if (inst.processStatusBarNotification(sbn, false)) {
+                    captured++;
+                }
+            }
+        } catch (Exception ignored) {}
+        return captured;
+    }
+
+    @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
         if (sbn == null) return;
+        processStatusBarNotification(sbn, true);
+    }
+
+    private boolean processStatusBarNotification(StatusBarNotification sbn, boolean allowWatchRelay) {
         try {
             String pkg = sbn.getPackageName();
-            if (pkg == null || pkg.isEmpty() || pkg.equals(getPackageName())) return;
-            if ("android".equals(pkg) || "com.android.systemui".equals(pkg)) return;
+            if (pkg == null || pkg.isEmpty() || pkg.equals(getPackageName())) return false;
+            if ("android".equals(pkg) || "com.android.systemui".equals(pkg)) return false;
 
             Notification n = sbn.getNotification();
-            if (n == null) return;
+            if (n == null) return false;
             int flags = n.flags;
-            if ((flags & Notification.FLAG_ONGOING_EVENT) != 0) return;
-            if ((flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;
+            if ((flags & Notification.FLAG_ONGOING_EVENT) != 0) return false;
+            if ((flags & Notification.FLAG_GROUP_SUMMARY) != 0) return false;
 
             Bundle ex = n.extras;
-            if (ex == null) return;
+            if (ex == null) return false;
             CharSequence titleCs = ex.getCharSequence(Notification.EXTRA_TITLE);
             CharSequence bigCs = ex.getCharSequence(Notification.EXTRA_BIG_TEXT);
             CharSequence textCs = ex.getCharSequence(Notification.EXTRA_TEXT);
             CharSequence subCs = ex.getCharSequence(Notification.EXTRA_SUB_TEXT);
+            CharSequence sumCs = ex.getCharSequence(Notification.EXTRA_SUMMARY_TEXT);
+            CharSequence infoCs = ex.getCharSequence(Notification.EXTRA_INFO_TEXT);
+            CharSequence[] textLines = ex.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
 
             String title = titleCs != null ? titleCs.toString().trim() : "";
+            String subText = subCs != null ? subCs.toString().trim() : "";
+            String summaryText = sumCs != null ? sumCs.toString().trim() : "";
+            String infoText = infoCs != null ? infoCs.toString().trim() : "";
+
             String body = "";
             if (bigCs != null && bigCs.toString().trim().length() > 0) {
                 body = bigCs.toString().trim();
             } else if (textCs != null && textCs.toString().trim().length() > 0) {
                 body = textCs.toString().trim();
-            } else if (subCs != null) {
-                body = subCs.toString().trim();
+            } else if (textLines != null && textLines.length > 0) {
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < Math.min(textLines.length, 4); i++) {
+                    if (textLines[i] == null) continue;
+                    String ln = textLines[i].toString().trim();
+                    if (!ln.isEmpty()) {
+                        if (sb.length() > 0) sb.append(" · ");
+                        sb.append(ln);
+                    }
+                }
+                body = sb.toString();
+            } else if (!subText.isEmpty()) {
+                body = subText;
             }
-            if (title.isEmpty() && body.isEmpty()) return;
+            if (title.isEmpty() && body.isEmpty()) return false;
 
             String appName = resolveAppName(this, pkg);
             long ts = sbn.getPostTime() > 0 ? sbn.getPostTime() : System.currentTimeMillis();
             if (title.length() > 160) title = title.substring(0, 160);
             if (body.length() > 600) body = body.substring(0, 600);
 
-            saveCaptured(this, pkg, appName, title, body, ts);
+            String chId = "";
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && n.getChannelId() != null) {
+                chId = n.getChannelId();
+            }
+
+            // Attribute to directly-connected mobile Google account(s) & optionally relay to Samsung Watch 6!
+            String matchedGoogleAcc = GoogleAccountManager.handleIncomingNotification(
+                    this, pkg, title, body, subText, summaryText, infoText, sbn.getTag(), chId, ts, allowWatchRelay
+            );
+
+            saveCaptured(this, pkg, appName, title, body, ts, matchedGoogleAcc);
             MainActivity act = MainActivity.getForegroundActivity();
             if (act != null) {
                 act.notifyCapturedNotificationsChanged();
+                if (matchedGoogleAcc != null) {
+                    act.notifyGoogleAccountDataChanged();
+                }
             }
+            return matchedGoogleAcc != null;
         } catch (Exception ignored) {
+            return false;
         }
     }
 
@@ -135,9 +214,12 @@ public class MelevenNotificationListener extends NotificationListenerService {
     }
 
     public static void saveCaptured(Context ctx, String pkg, String appName, String title, String body, long ts) {
+        saveCaptured(ctx, pkg, appName, title, body, ts, null);
+    }
+
+    public static void saveCaptured(Context ctx, String pkg, String appName, String title, String body, long ts, String googleAccount) {
         synchronized (LOCK) {
             JSONArray cur = readPrunedUnlocked(ctx, null);
-            // Avoid duplicate rapid reposts of identical notification within 6 seconds
             for (int i = 0; i < Math.min(6, cur.length()); i++) {
                 JSONObject prev = cur.optJSONObject(i);
                 if (prev == null) continue;
@@ -158,6 +240,9 @@ public class MelevenNotificationListener extends NotificationListenerService {
                 item.put("body", body);
                 item.put("ts", ts);
                 item.put("expiresAt", ts + SEVEN_DAYS_MS);
+                if (googleAccount != null && !googleAccount.isEmpty()) {
+                    item.put("googleAccount", googleAccount);
+                }
                 next.put(item);
             } catch (Exception ignored) {
                 return;

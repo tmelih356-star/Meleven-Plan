@@ -1,7 +1,7 @@
 {
-  "uiVersion": "17.1.0",
-  "minApkCode": 151,
+  "uiVersion": "18.0.0",
+  "minApkCode": 180,
   "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/latest/download/Meleven-Plan.apk",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v17.1: Yeni #03 Turuncu-Siyah Zarf & Zaman Çizelgesi logosu, Çoklu E-Posta (IMAP), 7 Günlük Bildirim Kasası ve canlı Tema Stüdyosu!"
+  "notes": "Meleven Plan v18.0: Adaptive Logo #03 (tema rengiyle ana ekran + uygulama içi logo renk değiştirir), Samsung Galaxy Watch 6 bildirim aktarımı (+15 dk ertele/tamam) ve direkt mobil Google hesabı bağlama!"
 }

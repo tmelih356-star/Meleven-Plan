@@ -1,5 +1,6 @@
 package com.meleven.m11;
 
+import android.accounts.AccountManager;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlarmManager;
@@ -95,6 +96,9 @@ public class MainActivity extends Activity {
     private static final int REQ_FILE_CHOOSER = 2001;
     private static final int REQ_NOTIF_PERM = 1001;
     private static final int REQ_SCREEN_CAST = 3001;
+    private static final int REQ_GOOGLE_ACCOUNT_PICKER = 4001;
+    private static final int REQ_CALENDAR_PERM = 4002;
+    private static final int REQ_BT_CONNECT_PERM = 4003;
     private static final String KEY_BG_ENABLED = "bg_service_enabled";
     private static final String OFFLINE_URL = "file:///android_asset/mobile.html";
 
@@ -120,6 +124,26 @@ public class MainActivity extends Activity {
             if (webView != null) {
                 webView.evaluateJavascript("if(window.onNativeNotifsUpdated){window.onNativeNotifsUpdated();}", null);
             }
+        });
+    }
+
+    public void notifyGoogleAccountDataChanged() {
+        mainHandler.post(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript("if(window.onNativeGoogleUpdated){window.onNativeGoogleUpdated();}", null);
+            }
+        });
+    }
+
+    private void applySystemBarColors(String bgHex) {
+        if (bgHex == null || bgHex.trim().isEmpty()) return;
+        mainHandler.post(() -> {
+            try {
+                int c = Color.parseColor(bgHex.trim().startsWith("#") ? bgHex.trim() : ("#" + bgHex.trim()));
+                getWindow().setStatusBarColor(c);
+                getWindow().setNavigationBarColor(c);
+                if (webView != null) webView.setBackgroundColor(c);
+            } catch (Exception ignored) {}
         });
     }
 
@@ -360,6 +384,26 @@ public class MainActivity extends Activity {
             filePathCallback = null;
             return;
         }
+        if (requestCode == REQ_GOOGLE_ACCOUNT_PICKER) {
+            if (resultCode == Activity.RESULT_OK && data != null) {
+                String email = data.getStringExtra(AccountManager.KEY_ACCOUNT_NAME);
+                String resJson = GoogleAccountManager.addAccount(this, email);
+                MelevenNotificationListener.syncActiveGoogleNotifications(this);
+                if (GoogleAccountManager.hasCalendarPermission(this)) {
+                    new Thread(() -> {
+                        GoogleAccountManager.syncGoogleCalendarEvents(MainActivity.this);
+                        notifyGoogleAccountDataChanged();
+                    }).start();
+                }
+                final String safe = resJson.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
+                mainHandler.post(() -> {
+                    if (webView != null) {
+                        webView.evaluateJavascript("if(window.onNativeGoogleAccountAdded){window.onNativeGoogleAccountAdded(" + safe + ");}", null);
+                    }
+                });
+            }
+            return;
+        }
         if (requestCode == REQ_SCREEN_CAST) {
             if (resultCode == Activity.RESULT_OK && data != null) {
                 Intent svc = new Intent(this, PhoneControlService.class);
@@ -378,9 +422,46 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_CALENDAR_PERM) {
+            if (grantResults != null && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                new Thread(() -> {
+                    String calJson = GoogleAccountManager.syncGoogleCalendarEvents(MainActivity.this);
+                    final String safe = calJson.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
+                    mainHandler.post(() -> {
+                        if (webView != null) {
+                            webView.evaluateJavascript("if(window.onNativeGoogleCalendarSynced){window.onNativeGoogleCalendarSynced(" + safe + ");}", null);
+                        }
+                    });
+                }).start();
+            } else {
+                Toast.makeText(this, "Google Takvim izni reddedildi.", Toast.LENGTH_SHORT).show();
+            }
+            return;
+        }
+        if (requestCode == REQ_BT_CONNECT_PERM) {
+            String wJson = WatchBridgeHelper.getWatchStatusJson(this);
+            final String safe = wJson.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
+            mainHandler.post(() -> {
+                if (webView != null) {
+                    webView.evaluateJavascript("if(window.onNativeWatchStatus){window.onNativeWatchStatus(" + safe + ");}", null);
+                }
+            });
+        }
+    }
+
+    @Override
     protected void onPause() {
         if (foregroundActivity == this) foregroundActivity = null;
         super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        // Apply any queued dynamic Logo #03 color launcher icon cleanly once user leaves screen!
+        LauncherIconManager.applyPendingIfNeeded(this, false);
     }
 
     @Override
@@ -667,9 +748,9 @@ public class MainActivity extends Activity {
                     }
                 } else if (wdsArr.length() > 0) {
                     for (int wi = 0; wi < wdsArr.length() && slotIdx < 24; wi++) {
-                        int pyWd = wdsArr.optInt(wi, -1); // 0=Mon..6=Sun
-                        if (pyWd < 0 || pyWd > 6) continue;
-                        int calDow = (pyWd == 6) ? Calendar.SUNDAY : (pyWd + 2); // Calendar.MONDAY=2
+                        int jsWd = wdsArr.optInt(wi, -1); // JS Date.getDay(): 0=Sun, 1=Mon..6=Sat
+                        if (jsWd < 0 || jsWd > 6) continue;
+                        int calDow = jsWd + 1; // Calendar.SUNDAY=1..Calendar.SATURDAY=7
                         Calendar cal = Calendar.getInstance();
                         cal.set(Calendar.HOUR_OF_DAY, hour);
                         cal.set(Calendar.MINUTE, minute);
@@ -1436,6 +1517,178 @@ public class MainActivity extends Activity {
                     }
                 });
             }).start();
+        }
+
+        // ===== DYNAMIC LOGO #03 LAUNCHER ICON & SYSTEM THEME BRIDGE =====
+        @JavascriptInterface
+        public String setThemeLauncherColor(String accentHex, String bgHex) {
+            applySystemBarColors(bgHex);
+            return LauncherIconManager.queueThemeIcon(MainActivity.this, accentHex);
+        }
+
+        @JavascriptInterface
+        public String getLauncherIconStatus() {
+            return LauncherIconManager.getStatusJson(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void setDynamicLauncherIconEnabled(boolean enabled) {
+            LauncherIconManager.setDynamicIconEnabled(MainActivity.this, enabled);
+        }
+
+        @JavascriptInterface
+        public boolean applyLauncherIconNow() {
+            return LauncherIconManager.applyPendingIfNeeded(MainActivity.this, true);
+        }
+
+        // ===== SAMSUNG GALAXY WATCH 6 / WEAR OS BRIDGE =====
+        @JavascriptInterface
+        public String getWatchStatusJson() {
+            return WatchBridgeHelper.getWatchStatusJson(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void setWatchBridgeEnabled(boolean enabled) {
+            WatchBridgeHelper.setWatchBridgeEnabled(MainActivity.this, enabled);
+        }
+
+        @JavascriptInterface
+        public void setGoogleWatchForwardEnabled(boolean enabled) {
+            WatchBridgeHelper.setGoogleWatchForwardEnabled(MainActivity.this, enabled);
+        }
+
+        @JavascriptInterface
+        public void requestBluetoothWatchPermission() {
+            mainHandler.post(() -> {
+                if (Build.VERSION.SDK_INT >= 31 && !WatchBridgeHelper.hasBluetoothConnectPermission(MainActivity.this)) {
+                    requestPermissions(new String[]{"android.permission.BLUETOOTH_CONNECT"}, REQ_BT_CONNECT_PERM);
+                } else {
+                    String wJson = safeJsonForJs(WatchBridgeHelper.getWatchStatusJson(MainActivity.this));
+                    if (webView != null) {
+                        webView.evaluateJavascript("if(window.onNativeWatchStatus){window.onNativeWatchStatus(" + wJson + ");}", null);
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openGalaxyWearableApp() {
+            mainHandler.post(() -> WatchBridgeHelper.openGalaxyWearableSettings(MainActivity.this));
+        }
+
+        @JavascriptInterface
+        public void sendWatchTestNotification() {
+            PlanAlarmReceiver.postOsNotification(
+                    MainActivity.this,
+                    "⌚ Meleven Plan · Saat Testi",
+                    "Samsung Galaxy Watch 6 bağlantısı hazır! Buradan erteleyebilir veya kapatabilirsin.",
+                    8906,
+                    "sound_vibrate",
+                    "chime",
+                    "watch_test",
+                    false
+            );
+        }
+
+        // ===== DIRECT MOBILE GOOGLE ACCOUNT CONNECTION & NOTIFICATIONS =====
+        @JavascriptInterface
+        public void pickGoogleAccount() {
+            mainHandler.post(() -> {
+                try {
+                    Intent intent = AccountManager.newChooseAccountIntent(
+                            null,
+                            null,
+                            new String[]{"com.google"},
+                            "Meleven Plan'a bağlamak istediğin Google hesabını seç",
+                            null,
+                            null,
+                            null
+                    );
+                    startActivityForResult(intent, REQ_GOOGLE_ACCOUNT_PICKER);
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "Google hesap seçici açılamadı — e-postanı manuel ekleyebilirsin.", Toast.LENGTH_LONG).show();
+                    if (webView != null) {
+                        webView.evaluateJavascript("if(window.onNativeGooglePickerFallback){window.onNativeGooglePickerFallback();}", null);
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String addGoogleAccountManual(String email) {
+            String res = GoogleAccountManager.addAccount(MainActivity.this, email);
+            MelevenNotificationListener.syncActiveGoogleNotifications(MainActivity.this);
+            return res;
+        }
+
+        @JavascriptInterface
+        public void removeGoogleAccount(String email) {
+            GoogleAccountManager.removeAccount(MainActivity.this, email);
+        }
+
+        @JavascriptInterface
+        public String getGoogleAccountsJson() {
+            return GoogleAccountManager.getAccountsJson(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public String getGoogleNotificationsJson() {
+            return GoogleAccountManager.getGoogleNotificationsJson(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void deleteGoogleNotification(String id) {
+            GoogleAccountManager.deleteGoogleNotification(MainActivity.this, id);
+        }
+
+        @JavascriptInterface
+        public void clearGoogleNotifications() {
+            GoogleAccountManager.clearGoogleNotifications(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public int syncActiveGoogleNotificationsNow() {
+            int n = MelevenNotificationListener.syncActiveGoogleNotifications(MainActivity.this);
+            if (GoogleAccountManager.hasCalendarPermission(MainActivity.this)) {
+                new Thread(() -> {
+                    GoogleAccountManager.syncGoogleCalendarEvents(MainActivity.this);
+                    notifyGoogleAccountDataChanged();
+                }).start();
+            }
+            return n;
+        }
+
+        @JavascriptInterface
+        public void requestGoogleCalendarSync() {
+            mainHandler.post(() -> {
+                if (!GoogleAccountManager.hasCalendarPermission(MainActivity.this)) {
+                    requestPermissions(new String[]{"android.permission.READ_CALENDAR"}, REQ_CALENDAR_PERM);
+                    return;
+                }
+                new Thread(() -> {
+                    String calJson = safeJsonForJs(GoogleAccountManager.syncGoogleCalendarEvents(MainActivity.this));
+                    mainHandler.post(() -> {
+                        if (webView != null) {
+                            webView.evaluateJavascript("if(window.onNativeGoogleCalendarSynced){window.onNativeGoogleCalendarSynced(" + calJson + ");}", null);
+                        }
+                    });
+                }).start();
+            });
+        }
+
+        @JavascriptInterface
+        public String getGoogleCalendarEventsJson() {
+            return GoogleAccountManager.getCachedCalendarEventsJson(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void openGoogleAppPasswordsPage() {
+            openUrlOnPhone("https://myaccount.google.com/apppasswords");
+        }
+
+        @JavascriptInterface
+        public boolean openGmailApp() {
+            return launchPhoneApp("com.google.android.gm");
         }
     }
 }

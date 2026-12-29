@@ -16,12 +16,23 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <!-- Samsung Galaxy Watch 6 / Wear OS detection (gracefully optional) -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Direct Google Calendar sync for connected mobile Google accounts (optional runtime permission) -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
 
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <package android:name="com.samsung.android.app.watchmanager" />
+        <package android:name="com.samsung.android.waterplugin" />
+        <package android:name="com.samsung.android.geargplugin" />
+        <package android:name="com.google.android.wearable.app" />
+        <package android:name="com.google.android.gm" />
+        <package android:name="com.google.android.calendar" />
     </queries>
 
     <application
@@ -34,16 +45,126 @@
         android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@style/Theme.MelevenM11">
 
+        <!-- Base MainActivity stays always enabled; launcher icons are managed via activity-aliases below -->
         <activity
-            android:name=".MainActivity"
+            android:name="com.meleven.m11.MainActivity"
             android:exported="true"
+            android:enabled="true"
             android:configChanges="orientation|screenSize|keyboardHidden"
-            android:windowSoftInputMode="adjustResize">
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Default Launcher Icon: Logo #03 Blaze Orange -->
+        <activity-alias
+            android:name="com.meleven.m11.LauncherOrange"
+            android:targetActivity="com.meleven.m11.MainActivity"
+            android:label="Meleven Plan"
+            android:icon="@mipmap/ic_launcher_orange"
+            android:roundIcon="@mipmap/ic_launcher_orange"
+            android:enabled="true"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+
+        <activity-alias
+            android:name="com.meleven.m11.LauncherAmber"
+            android:targetActivity="com.meleven.m11.MainActivity"
+            android:label="Meleven Plan"
+            android:icon="@mipmap/ic_launcher_amber"
+            android:roundIcon="@mipmap/ic_launcher_amber"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="com.meleven.m11.LauncherEmerald"
+            android:targetActivity="com.meleven.m11.MainActivity"
+            android:label="Meleven Plan"
+            android:icon="@mipmap/ic_launcher_emerald"
+            android:roundIcon="@mipmap/ic_launcher_emerald"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="com.meleven.m11.LauncherAqua"
+            android:targetActivity="com.meleven.m11.MainActivity"
+            android:label="Meleven Plan"
+            android:icon="@mipmap/ic_launcher_aqua"
+            android:roundIcon="@mipmap/ic_launcher_aqua"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="com.meleven.m11.LauncherBlue"
+            android:targetActivity="com.meleven.m11.MainActivity"
+            android:label="Meleven Plan"
+            android:icon="@mipmap/ic_launcher_blue"
+            android:roundIcon="@mipmap/ic_launcher_blue"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="com.meleven.m11.LauncherPurple"
+            android:targetActivity="com.meleven.m11.MainActivity"
+            android:label="Meleven Plan"
+            android:icon="@mipmap/ic_launcher_purple"
+            android:roundIcon="@mipmap/ic_launcher_purple"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="com.meleven.m11.LauncherCrimson"
+            android:targetActivity="com.meleven.m11.MainActivity"
+            android:label="Meleven Plan"
+            android:icon="@mipmap/ic_launcher_crimson"
+            android:roundIcon="@mipmap/ic_launcher_crimson"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="com.meleven.m11.LauncherSilver"
+            android:targetActivity="com.meleven.m11.MainActivity"
+            android:label="Meleven Plan"
+            android:icon="@mipmap/ic_launcher_silver"
+            android:roundIcon="@mipmap/ic_launcher_silver"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <receiver
             android:name=".PlanAlarmReceiver"
@@ -79,7 +200,7 @@
         <service
             android:name=".MelevenNotificationListener"
             android:exported="true"
-            android:label="Meleven Plan — 7 Günlük Bildirim Kasası"
+            android:label="Meleven Plan — Google &amp; 7 Günlük Bildirim Kasası"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

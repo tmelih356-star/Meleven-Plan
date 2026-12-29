@@ -71,10 +71,10 @@ jobs:
           tag_name: latest-apk
           name: Meleven Plan — Android APK
           body: |
-            ## Meleven Plan — Bağımsız Android Uygulaması
-            - **Çoklu E-Posta (2–3+ Hesap):** Gmail, Outlook, Yahoo, iCloud ve özel IMAP hesaplarını tek yerde anlık takip et.
-            - **7 Günlük Bildirim Kasası:** Telefona gelen tüm bildirimleri depolar ve 7 gün sonunda otomatik temizler.
-            - **Kişisel Plan & Hatırlatıcı:** Günlük, haftalık veya özel gün tekrarları + özel zil sesleri.
-            - **Tema Stüdyosu:** Karbon Siyah & Turuncu varsayılanının yanında istediğin canlı renkler ve OLED siyah arka plan.
+            ## Meleven Plan v18.0 — Bağımsız Android Uygulaması
+            - **Adaptive Logo #03 + Dinamik Renk Senkronu:** Arayüz tema rengini değiştirdiğinde hem uygulama içi hem ana ekran logosu otomatik olarak aynı renge bürünür.
+            - **Samsung Galaxy Watch 6 / Wear OS Bildirimleri:** Plan, e-posta ve Google bildirimleri gerçek zil tonları ve titreşimle bağlı saatine iletilir (saatten `+15 dk Ertele` / `Tamam` destekli).
+            - **Direkt Mobil Google Hesabı Bağlama:** Tek dokunuşla telefondaki Google hesaplarını bağla; Gmail, Takvim, Görevler ve Güvenlik bildirimleri anlık gelsin.
+            - **Çoklu E-Posta (IMAP) & 7 Günlük Bildirim Kasası:** Sınırsız IMAP hesabı ve 7 gün sonra otomatik temizlenen bildirim kasası.
           files: dist/Meleven-Plan.apk
           make_latest: true
