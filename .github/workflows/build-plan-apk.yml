@@ -1,0 +1,79 @@
+name: Build Meleven Plan Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Bundle Offline Mobile UI Assets
+        run: |
+          mkdir -p android/app/src/main/assets
+          cp web/mobile.html android/app/src/main/assets/mobile.html
+          cp web/icon-192.png android/app/src/main/assets/icon-192.png
+          cp web/monster-logo.svg android/app/src/main/assets/monster-logo.svg
+
+      - name: Decode Optional Signing Keystore
+        env:
+          KS_B64: ${{ secrets.MELEVEN_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > android/app/meleven-release.jks
+            ls -lh android/app/meleven-release.jks
+          fi
+
+      - name: Build Android APK
+        working-directory: android
+        env:
+          MELEVEN_KEYSTORE_PATH: meleven-release.jks
+          MELEVEN_KEYSTORE_PASS: ${{ secrets.MELEVEN_KEYSTORE_PASS }}
+          MELEVEN_KEY_ALIAS: ${{ secrets.MELEVEN_KEY_ALIAS }}
+          MELEVEN_KEY_PASS: ${{ secrets.MELEVEN_KEY_PASS }}
+        run: gradle assembleRelease --no-daemon
+
+      - name: Prepare Meleven-Plan.apk
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk dist/Meleven-Plan.apk
+          ls -lh dist/Meleven-Plan.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Meleven-Plan-APK
+          path: dist/Meleven-Plan.apk
+
+      - name: Publish to Latest GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-apk
+          name: Meleven Plan — Android APK
+          body: |
+            ## Meleven Plan — Bağımsız Android Uygulaması
+            - **Çoklu E-Posta (2–3+ Hesap):** Gmail, Outlook, Yahoo, iCloud ve özel IMAP hesaplarını tek yerde anlık takip et.
+            - **7 Günlük Bildirim Kasası:** Telefona gelen tüm bildirimleri depolar ve 7 gün sonunda otomatik temizler.
+            - **Kişisel Plan & Hatırlatıcı:** Günlük, haftalık veya özel gün tekrarları + özel zil sesleri.
+            - **Tema Stüdyosu:** Karbon Siyah & Turuncu varsayılanının yanında istediğin canlı renkler ve OLED siyah arka plan.
+          files: dist/Meleven-Plan.apk
+          make_latest: true

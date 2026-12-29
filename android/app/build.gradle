@@ -1,0 +1,53 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.meleven.m11'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.meleven.plan'
+        minSdk 24
+        targetSdk 34
+        versionCode 150
+        versionName '15.0'
+    }
+
+    signingConfigs {
+        release {
+            def ksPath = System.getenv("MELEVEN_KEYSTORE_PATH")
+            if (ksPath != null && !ksPath.isEmpty() && file(ksPath).exists()) {
+                storeFile file(ksPath)
+                storePassword System.getenv("MELEVEN_KEYSTORE_PASS")
+                keyAlias System.getenv("MELEVEN_KEY_ALIAS")
+                keyPassword System.getenv("MELEVEN_KEY_PASS")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            def ksPath = System.getenv("MELEVEN_KEYSTORE_PATH")
+            if (ksPath != null && !ksPath.isEmpty() && file(ksPath).exists()) {
+                signingConfig signingConfigs.release
+            } else {
+                signingConfig signingConfigs.debug
+            }
+        }
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+}
