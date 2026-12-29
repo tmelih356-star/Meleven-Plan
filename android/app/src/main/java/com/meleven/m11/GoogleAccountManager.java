@@ -297,6 +297,64 @@ public class GoogleAccountManager {
         }
     }
 
+    /**
+     * Records a notification directly from connected Google account sources (Gmail IMAP or Google Calendar)
+     * into the 7-day Google account notification feed (zero NotificationListenerService needed!).
+     */
+    public static void recordDirectGoogleFeedItem(
+            Context ctx,
+            String accountEmail,
+            String serviceKey,
+            String serviceLabel,
+            String title,
+            String body,
+            long ts
+    ) {
+        if (ctx == null || accountEmail == null || accountEmail.trim().isEmpty()) return;
+        String em = accountEmail.trim();
+        String safeTitle = title != null ? title.trim() : serviceLabel;
+        String safeBody = body != null ? body.trim() : "";
+
+        synchronized (LOCK) {
+            JSONArray cur = readPrunedNotifsUnlocked(ctx, null);
+            for (int i = 0; i < Math.min(20, cur.length()); i++) {
+                JSONObject prev = cur.optJSONObject(i);
+                if (prev == null) continue;
+                if (em.equalsIgnoreCase(prev.optString("accountEmail"))
+                        && serviceKey.equals(prev.optString("serviceKey"))
+                        && safeTitle.equals(prev.optString("title"))
+                        && safeBody.equals(prev.optString("body"))) {
+                    return;
+                }
+            }
+            JSONArray next = new JSONArray();
+            try {
+                JSONObject item = new JSONObject();
+                item.put("id", "gn_" + ts + "_" + Math.abs((em + serviceKey + safeTitle).hashCode() % 10000));
+                item.put("accountEmail", em);
+                item.put("pkg", "gmail".equals(serviceKey) ? "com.google.android.gm" : "com.google.android.calendar");
+                item.put("serviceKey", serviceKey);
+                item.put("service", serviceLabel);
+                item.put("title", safeTitle);
+                item.put("body", safeBody);
+                item.put("subText", em);
+                item.put("ts", ts);
+                item.put("expiresAt", ts + SEVEN_DAYS_MS);
+                next.put(item);
+            } catch (Exception ignored) {
+                return;
+            }
+            for (int i = 0; i < cur.length() && next.length() < MAX_GOOGLE_NOTIFS; i++) {
+                next.put(cur.opt(i));
+            }
+            writeNotifsUnlocked(ctx, next);
+        }
+        MainActivity act = MainActivity.getForegroundActivity();
+        if (act != null) {
+            act.notifyGoogleAccountDataChanged();
+        }
+    }
+
     private static String extractFirstEmail(String text) {
         if (text == null || !text.contains("@")) return "";
         Matcher m = EMAIL_PAT.matcher(text);
@@ -527,6 +585,11 @@ public class GoogleAccountManager {
                             ev.put("allDay", allDay);
                             ev.put("location", loc != null ? loc.trim() : "");
                             events.put(ev);
+                            // Also log upcoming Google Calendar event into the 7-day Google feed & vault
+                            String evDetail = isoFmt.format(startDate) + " · " + (allDay ? "Tüm gün" : hmFmt.format(startDate))
+                                    + (loc != null && !loc.trim().isEmpty() ? (" · " + loc.trim()) : "");
+                            recordDirectGoogleFeedItem(ctx, ownerEmail, "calendar", "Google Takvim", title.trim(), evDetail, System.currentTimeMillis());
+                            NotificationVaultStore.saveCaptured(ctx, "com.google.android.calendar", "Google Takvim", "📅 " + title.trim(), evDetail + " (" + ownerEmail + ")", System.currentTimeMillis(), ownerEmail);
                             count++;
                         }
                     }

@@ -324,6 +324,9 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
         }
 
         nm.notify(notifId, nb.build());
+        if (!isMailOrGoogle) {
+            NotificationVaultStore.saveCaptured(ctx, "meleven.plan", "Plan Alarmı", safeTitle, safeBody, System.currentTimeMillis());
+        }
     }
 
     public static void playCustomAlarmToneAndVibrate(Context ctx, String alertStyle, String soundTone) {

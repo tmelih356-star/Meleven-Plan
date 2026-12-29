@@ -296,8 +296,9 @@ public class StandaloneImapClient {
                         String notifTitle = "📧 " + m.optString("fromName", acc.optString("label"));
                         String notifBody = m.optString("subject", "Yeni e-posta") + " (" + acc.optString("email") + ")";
                         PlanAlarmReceiver.postMailOrGoogleNotification(ctx, notifTitle, notifBody, 7000 + Math.abs(key.hashCode() % 900));
-                        // Also mirror into 7-day notification vault!
-                        MelevenNotificationListener.saveCaptured(ctx, "meleven.email", acc.optString("label", "E-Posta"), notifTitle, notifBody, System.currentTimeMillis());
+                        // Save to 7-day notification vault & Google Account stream!
+                        NotificationVaultStore.saveCaptured(ctx, "meleven.email", acc.optString("label", "E-Posta"), notifTitle, notifBody, System.currentTimeMillis(), acc.optString("email"));
+                        GoogleAccountManager.recordDirectGoogleFeedItem(ctx, acc.optString("email"), "gmail", "Gmail", m.optString("fromName", "Gmail"), m.optString("subject", "Yeni e-posta"), System.currentTimeMillis());
                     }
                     nextSeen.add(key);
                 }

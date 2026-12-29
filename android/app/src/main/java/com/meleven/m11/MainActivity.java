@@ -227,16 +227,16 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
         } catch (Exception ignored) {
-            return 190;
+            return 200;
         }
     }
 
     private String getApkVersionName() {
         try {
             String vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            return vn != null ? vn : "19.0";
+            return vn != null ? vn : "20.0";
         } catch (Exception ignored) {
-            return "19.0";
+            return "20.0";
         }
     }
 
@@ -292,7 +292,6 @@ public class MainActivity extends Activity {
             if (resultCode == Activity.RESULT_OK && data != null) {
                 String email = data.getStringExtra(AccountManager.KEY_ACCOUNT_NAME);
                 String resJson = GoogleAccountManager.addAccount(this, email);
-                MelevenNotificationListener.syncActiveGoogleNotifications(this);
                 if (GoogleAccountManager.hasCalendarPermission(this)) {
                     new Thread(() -> {
                         GoogleAccountManager.syncGoogleCalendarEvents(MainActivity.this);
@@ -595,37 +594,30 @@ public class MainActivity extends Activity {
             mainHandler.post(() -> OtaUpdateManager.openReleasesInBrowser(MainActivity.this, pendingReleaseUrl));
         }
 
-        // ===== 7-DAY PHONE NOTIFICATION VAULT =====
+        // ===== 7-DAY NOTIFICATION VAULT (Plan, Gmail & Google Calendar) =====
         @JavascriptInterface
         public boolean isNotificationListenerEnabled() {
-            return MelevenNotificationListener.isEnabled(MainActivity.this);
+            return true;
         }
 
         @JavascriptInterface
         public void openNotificationListenerSettings() {
-            mainHandler.post(() -> {
-                try {
-                    Intent intent = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
-                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    startActivity(intent);
-                    Toast.makeText(MainActivity.this, "Meleven Plan'ı AÇ → Bildirimler 7 gün burada depolanır!", Toast.LENGTH_LONG).show();
-                } catch (Exception ignored) {}
-            });
+            openSystemNotificationSettings();
         }
 
         @JavascriptInterface
         public String getCapturedNotificationsJson() {
-            return MelevenNotificationListener.getStoredJson(MainActivity.this);
+            return NotificationVaultStore.getStoredJson(MainActivity.this);
         }
 
         @JavascriptInterface
         public void deleteCapturedNotification(String id) {
-            MelevenNotificationListener.deleteById(MainActivity.this, id);
+            NotificationVaultStore.deleteById(MainActivity.this, id);
         }
 
         @JavascriptInterface
         public void clearCapturedNotifications() {
-            MelevenNotificationListener.clearAll(MainActivity.this);
+            NotificationVaultStore.clearAll(MainActivity.this);
         }
 
         // ===== MULTI-ACCOUNT TLS IMAP EMAIL CLIENT =====
@@ -777,9 +769,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String addGoogleAccountManual(String email) {
-            String res = GoogleAccountManager.addAccount(MainActivity.this, email);
-            MelevenNotificationListener.syncActiveGoogleNotifications(MainActivity.this);
-            return res;
+            return GoogleAccountManager.addAccount(MainActivity.this, email);
         }
 
         @JavascriptInterface
@@ -809,14 +799,17 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public int syncActiveGoogleNotificationsNow() {
-            int n = MelevenNotificationListener.syncActiveGoogleNotifications(MainActivity.this);
             if (GoogleAccountManager.hasCalendarPermission(MainActivity.this)) {
                 new Thread(() -> {
                     GoogleAccountManager.syncGoogleCalendarEvents(MainActivity.this);
                     notifyGoogleAccountDataChanged();
                 }).start();
             }
-            return n;
+            new Thread(() -> {
+                StandaloneImapClient.syncAllAccounts(MainActivity.this, true);
+                notifyGoogleAccountDataChanged();
+            }).start();
+            return 1;
         }
 
         @JavascriptInterface
