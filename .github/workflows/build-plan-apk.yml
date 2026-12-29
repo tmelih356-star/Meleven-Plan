@@ -31,7 +31,8 @@ jobs:
         run: |
           mkdir -p android/app/src/main/assets
           cp web/mobile.html android/app/src/main/assets/mobile.html
-          cp web/icon-192.png android/app/src/main/assets/icon-192.png
+          cp web/plan-icon-192.png android/app/src/main/assets/icon-192.png
+          cp web/plan-icon-192.png android/app/src/main/assets/plan-icon-192.png
           cp web/monster-logo.svg android/app/src/main/assets/monster-logo.svg
 
       - name: Decode Optional Signing Keystore

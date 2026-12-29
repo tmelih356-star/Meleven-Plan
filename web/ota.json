@@ -1,7 +1,7 @@
 {
-  "uiVersion": "17.0.0",
-  "minApkCode": 150,
+  "uiVersion": "17.1.0",
+  "minApkCode": 151,
   "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/latest/download/Meleven-Plan.apk",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v17.0: Karbon-Turuncu tema, Çoklu E-Posta (2-3+ hesap IMAP), 7 Günlük Bildirim Kasası ve canlı Tema Stüdyosu!"
+  "notes": "Meleven Plan v17.1: Yeni #03 Turuncu-Siyah Zarf & Zaman Çizelgesi logosu, Çoklu E-Posta (IMAP), 7 Günlük Bildirim Kasası ve canlı Tema Stüdyosu!"
 }

@@ -55,7 +55,7 @@ public class OtaUpdateManager {
             "https://github.com/tmelih356-star/Meleven-Plan/releases/latest/download/Meleven-Plan.apk";
 
     private static final String[] STATIC_ASSETS = new String[]{
-            "icon-192.png", "icon-512.png", "monster-logo.svg", "manifest.json"
+            "icon-192.png", "plan-icon-192.png", "icon-512.png", "monster-logo.svg", "manifest.json"
     };
 
     private static volatile boolean checking = false;
