@@ -110,7 +110,7 @@ public class OtaUpdateManager {
     public static boolean shouldAutoCheck(Context ctx) {
         SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         long last = sp.getLong(KEY_LAST_CHECK, 0L);
-        return (System.currentTimeMillis() - last) > 600_000L; // 10 min throttle on resume
+        return (System.currentTimeMillis() - last) > 60_000L; // 60s throttle on resume
     }
 
     public static void checkAndApplyAsync(
@@ -150,12 +150,13 @@ public class OtaUpdateManager {
                     return;
                 }
 
-                // If a native Java/Android system update requires a newer APK, show the 1-click corner pill!
+                // If a native Java/Android system update requires a newer APK, show the 1-click upgrade banner & Toast!
                 if (minApk > currentApkCode) {
                     if (cb != null) {
                         String finalApkUrl = apkUrl;
-                        String msg = "⬆ Yeni sürüm hazır (v" + remoteVer + ") — köşedeki butona dokunup tek tıkla yükle!";
+                        String msg = "⬆ Yeni Meleven Plan v" + remoteVer + " APK hazır — tek dokunuşla yükle!";
                         mainHandler.post(() -> {
+                            Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show();
                             cb.onUpdateAvailable("apk", remoteVer, finalApkUrl, notes);
                             cb.onOtaStatus("apk_needed", msg, curVer);
                         });

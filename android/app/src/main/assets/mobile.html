@@ -700,16 +700,17 @@
       </div>
       <div class="grid2" style="margin-top:8px;margin-bottom:8px;">
         <button class="btn primary" onclick="checkOta()">⚡ Güncelleme Kontrolü</button>
-        <button class="btn danger" onclick="clearCompleted()">🗑 Bitenleri Temizle</button>
+        <button class="btn" onclick="installNativeApk()">⬇ Son APK'yı Kur</button>
       </div>
-      <div class="grid2">
-        <button class="btn" onclick="exportBackup()">📤 Yedek Kopyala</button>
-        <button class="btn" onclick="importBackup()">📥 Yedek Yükle</button>
+      <div class="grid3">
+        <button class="btn" onclick="exportBackup()">📤 Yedek Al</button>
+        <button class="btn" onclick="importBackup()">📥 Yükle</button>
+        <button class="btn danger" onclick="clearCompleted()">🗑 Bitenler</button>
       </div>
       <div id="otaStatusTxt" style="font-size:11px;color:var(--amber);margin-top:10px;min-height:15px;"></div>
       <div style="font-size:10.5px;color:var(--muted);margin-top:8px;display:flex;justify-content:space-between;">
         <span>Meleven Plan · Dinamik Logo #03 · Watch 6</span>
-        <strong id="verLabel" style="color:var(--amber);">v18.0</strong>
+        <strong id="verLabel" style="color:var(--amber);">v18.1</strong>
       </div>
     </div>
   </section>
@@ -954,7 +955,10 @@
     window.onAndroidOtaStatus = function(state, msg, ver) {
       if ($("otaStatusTxt")) $("otaStatusTxt").textContent = msg || "";
       if ($("verLabel") && ver) $("verLabel").textContent = "v" + ver;
-      if (state === "apk_needed") $("apkUpgradeBanner")?.classList.remove("hidden");
+      if (state === "apk_needed") {
+        $("apkUpgradeBanner")?.classList.remove("hidden");
+        try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch {}
+      }
       if (msg) say(msg);
     };
     window.onAndroidUpdateBadge = function(kind, remoteVer, notes) {

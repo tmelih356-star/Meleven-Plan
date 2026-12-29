@@ -263,6 +263,15 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                if (url != null && url.startsWith("file://")) {
+                    // Run OTA check AFTER mobile.html JS is 100% ready so update banners never get dropped!
+                    triggerOtaCheck(false);
+                }
+            }
+
+            @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 super.onReceivedError(view, request, error);
                 if (request.isForMainFrame()) {
@@ -278,10 +287,8 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         // Always start immediately in the clean standalone offline mobile planner UI (no PC auto-connect!)
+        // OTA check runs reliably inside WebViewClient.onPageFinished once JS callbacks are mounted!
         loadOfflineStandalone();
-
-        // Silently pull latest mobile UI updates Over-The-Air (ZERO APK reinstall needed!)
-        triggerOtaCheck(false);
     }
 
     @Override

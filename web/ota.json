@@ -1,7 +1,7 @@
 {
-  "uiVersion": "18.0.0",
-  "minApkCode": 180,
+  "uiVersion": "18.1.0",
+  "minApkCode": 181,
   "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/latest/download/Meleven-Plan.apk",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v18.0: Adaptive Logo #03 (tema rengiyle ana ekran + uygulama içi logo renk değiştirir), Samsung Galaxy Watch 6 bildirim aktarımı (+15 dk ertele/tamam) ve direkt mobil Google hesabı bağlama!"
+  "notes": "Meleven Plan v18.1: Anlık APK/OTA güncelleme düzeltmesi, renk değiştiren Adaptive Logo #03, Samsung Watch 6 bildirim aktarımı ve direkt mobil Google hesabı!"
 }
