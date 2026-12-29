@@ -10,8 +10,8 @@ android {
         applicationId 'com.meleven.plan'
         minSdk 24
         targetSdk 34
-        versionCode 182
-        versionName '18.2'
+        versionCode 190
+        versionName '19.0'
     }
 
     signingConfigs {
@@ -22,12 +22,15 @@ android {
                 storePassword System.getenv("MELEVEN_KEYSTORE_PASS")
                 keyAlias System.getenv("MELEVEN_KEY_ALIAS")
                 keyPassword System.getenv("MELEVEN_KEY_PASS")
+                enableV1Signing true
+                enableV2Signing true
             }
         }
     }
 
     buildTypes {
         release {
+            debuggable false
             minifyEnabled false
             def ksPath = System.getenv("MELEVEN_KEYSTORE_PATH")
             if (ksPath != null && !ksPath.isEmpty() && file(ksPath).exists()) {

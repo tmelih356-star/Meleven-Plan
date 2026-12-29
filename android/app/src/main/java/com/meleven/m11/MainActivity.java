@@ -59,7 +59,7 @@ public class MainActivity extends Activity {
 
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
-    private String pendingApkUrl = OtaUpdateManager.DEFAULT_APK_URL;
+    private String pendingReleaseUrl = OtaUpdateManager.RELEASES_PAGE_URL;
     private long lastBackPressMs = 0L;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private static volatile MainActivity foregroundActivity = null;
@@ -123,13 +123,14 @@ public class MainActivity extends Activity {
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
         ws.setDatabaseEnabled(true);
-        ws.setAllowFileAccess(true);
+        ws.setAllowFileAccess(false);
+        ws.setAllowContentAccess(false);
         ws.setCacheMode(WebSettings.LOAD_NO_CACHE);
         ws.setTextZoom(100);
         ws.setSupportZoom(false);
         ws.setBuiltInZoomControls(false);
         ws.setDisplayZoomControls(false);
-        ws.setUserAgentString(ws.getUserAgentString() + " MelevenPlanAPK/18.2");
+        ws.setUserAgentString(ws.getUserAgentString() + " MelevenPlan/19.0");
 
         webView.addJavascriptInterface(new AndroidBridge(), "M11Android");
 
@@ -226,28 +227,21 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
         } catch (Exception ignored) {
-            return 182;
+            return 190;
         }
     }
 
     private String getApkVersionName() {
         try {
             String vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            return vn != null ? vn : "18.2";
+            return vn != null ? vn : "19.0";
         } catch (Exception ignored) {
-            return "18.2";
+            return "19.0";
         }
     }
 
     private OtaUpdateManager.Callback makeOtaCallback() {
         return new OtaUpdateManager.Callback() {
-            @Override
-            public void onOtaApplied(String newVersion, String notes) {
-                String toastMsg = "✨ Meleven Plan otomatik güncellendi (v" + newVersion + ")!";
-                Toast.makeText(MainActivity.this, toastMsg, Toast.LENGTH_LONG).show();
-                loadOfflineStandalone();
-            }
-
             @Override
             public void onOtaStatus(String state, String msg, String currentVersion) {
                 if (webView != null) {
@@ -258,20 +252,11 @@ public class MainActivity extends Activity {
             }
 
             @Override
-            public void onUpdateAvailable(String kind, String remoteVersion, String apkUrl, String notes) {
-                if (apkUrl != null && !apkUrl.isEmpty()) pendingApkUrl = apkUrl;
+            public void onUpdateAvailable(String kind, String remoteVersion, String releaseUrl, String notes) {
+                if (releaseUrl != null && !releaseUrl.isEmpty()) pendingReleaseUrl = releaseUrl;
                 if (webView != null) {
                     String js = "if(window.onAndroidUpdateBadge){window.onAndroidUpdateBadge('"
                             + jsEscape(kind) + "','" + jsEscape(remoteVersion) + "','" + jsEscape(notes) + "');}";
-                    webView.evaluateJavascript(js, null);
-                }
-            }
-
-            @Override
-            public void onApkDownloadProgress(int percent, String msg) {
-                if (webView != null) {
-                    String js = "if(window.onAndroidApkProgress){window.onAndroidApkProgress("
-                            + percent + ",'" + jsEscape(msg) + "');}";
                     webView.evaluateJavascript(js, null);
                 }
             }
@@ -279,7 +264,7 @@ public class MainActivity extends Activity {
     }
 
     private void triggerOtaCheck(boolean manual) {
-        OtaUpdateManager.checkAndApplyAsync(
+        OtaUpdateManager.checkVersionAsync(
                 this,
                 mainHandler,
                 getApkVersionCode(),
@@ -353,8 +338,7 @@ public class MainActivity extends Activity {
     }
 
     private void loadOfflineStandalone() {
-        String otaUrl = OtaUpdateManager.ensureSeeded(this, getApkVersionCode(), getApkVersionName());
-        webView.loadUrl(otaUrl);
+        webView.loadUrl("file:///android_asset/mobile.html");
     }
 
     private void scheduleSingleSlotAlarm(String slotKey, String title, Calendar cal, String timeHm, String alertStyle, String soundTone, int repeatDays) {
@@ -595,7 +579,7 @@ public class MainActivity extends Activity {
             });
         }
 
-        // ===== OTA & IN-APP APK UPDATER =====
+        // ===== VERSION CHECK & RELEASES PAGE =====
         @JavascriptInterface
         public void checkOtaNow() {
             mainHandler.post(() -> triggerOtaCheck(true));
@@ -603,14 +587,12 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getOtaVersion() {
-            return OtaUpdateManager.getCurrentUiVersion(MainActivity.this, getApkVersionName() + ".0");
+            return getApkVersionName();
         }
 
         @JavascriptInterface
         public void installLatestApkNow() {
-            mainHandler.post(() -> OtaUpdateManager.downloadAndInstallApkAsync(
-                    MainActivity.this, mainHandler, pendingApkUrl, makeOtaCallback()
-            ));
+            mainHandler.post(() -> OtaUpdateManager.openReleasesInBrowser(MainActivity.this, pendingReleaseUrl));
         }
 
         // ===== 7-DAY PHONE NOTIFICATION VAULT =====

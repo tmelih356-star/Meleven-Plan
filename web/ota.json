@@ -1,7 +1,8 @@
 {
-  "uiVersion": "18.2.0",
-  "minApkCode": 182,
-  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/latest/download/Meleven-Plan.apk",
+  "uiVersion": "19.0.0",
+  "minApkCode": 190,
+  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v19.0/MelevenPlan-v19.apk",
+  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v19.0",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v18.2: Güvenli imzalı sürüm (gereksiz PC uzaktan kontrol/erişilebilirlik izinleri tamamen kaldırıldı), dinamik Logo #03, Watch 6 ve direkt Google hesabı!"
+  "notes": "Meleven Plan v19.0: Temiz & v1+v2 imzalı sürüm (sıfır riskli izin), dinamik Logo #03, Samsung Watch 6 ve direkt Google hesabı!"
 }
