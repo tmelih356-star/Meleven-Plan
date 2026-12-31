@@ -1,8 +1,8 @@
 {
-  "uiVersion": "21.2.0",
-  "minApkCode": 212,
-  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v21.2/MelevenPlan-v21.2.apk",
-  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v21.2",
+  "uiVersion": "21.3.0",
+  "minApkCode": 213,
+  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v21.3/MelevenPlan-v21.3.apk",
+  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v21.3",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v21.2: Plan silerken 1 kez onay kutusu ('Emin misin?') + anında '↩ Geri Al' çubuğu ve Son Silinenler geri yükleme listesi!"
+  "notes": "Meleven Plan v21.3: İnternet varken uygulamaya girince otomatik sessiz güncelleme (OTA) + onaylı/geri alınabilir plan silme!"
 }

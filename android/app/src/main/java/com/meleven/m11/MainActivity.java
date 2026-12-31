@@ -61,6 +61,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingReleaseUrl = OtaUpdateManager.RELEASES_PAGE_URL;
     private String pendingOpenTab = "";
+    private boolean launchOtaTriggered = false;
     private long lastBackPressMs = 0L;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private static volatile MainActivity foregroundActivity = null;
@@ -192,13 +193,14 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                if (url != null && url.startsWith("file://")) {
+                if (!launchOtaTriggered) {
+                    launchOtaTriggered = true;
                     triggerOtaCheck(false);
-                    if (pendingOpenTab != null && !pendingOpenTab.isEmpty()) {
-                        final String tab = jsEscape(pendingOpenTab);
-                        pendingOpenTab = "";
-                        view.evaluateJavascript("if(window.switchTab){window.switchTab('" + tab + "');}", null);
-                    }
+                }
+                if (pendingOpenTab != null && !pendingOpenTab.isEmpty()) {
+                    final String tab = jsEscape(pendingOpenTab);
+                    pendingOpenTab = "";
+                    view.evaluateJavascript("if(window.switchTab){window.switchTab('" + tab + "');}", null);
                 }
             }
 
@@ -257,21 +259,28 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
         } catch (Exception ignored) {
-            return 210;
+            return 213;
         }
     }
 
     private String getApkVersionName() {
         try {
             String vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            return vn != null ? vn : "21.0";
+            return vn != null ? vn : "21.3";
         } catch (Exception ignored) {
-            return "21.0";
+            return "21.3";
         }
     }
 
     private OtaUpdateManager.Callback makeOtaCallback() {
         return new OtaUpdateManager.Callback() {
+            @Override
+            public void onOtaApplied(String newVersion, String notes) {
+                String toastMsg = "✨ Meleven Plan otomatik güncellendi (v" + newVersion + ")!";
+                Toast.makeText(MainActivity.this, toastMsg, Toast.LENGTH_LONG).show();
+                loadOfflineStandalone();
+            }
+
             @Override
             public void onOtaStatus(String state, String msg, String currentVersion) {
                 if (webView != null) {
@@ -282,8 +291,8 @@ public class MainActivity extends Activity {
             }
 
             @Override
-            public void onUpdateAvailable(String kind, String remoteVersion, String releaseUrl, String notes) {
-                if (releaseUrl != null && !releaseUrl.isEmpty()) pendingReleaseUrl = releaseUrl;
+            public void onUpdateAvailable(String kind, String remoteVersion, String downloadUrl, String notes) {
+                if (downloadUrl != null && !downloadUrl.isEmpty()) pendingReleaseUrl = downloadUrl;
                 if (webView != null) {
                     String js = "if(window.onAndroidUpdateBadge){window.onAndroidUpdateBadge('"
                             + jsEscape(kind) + "','" + jsEscape(remoteVersion) + "','" + jsEscape(notes) + "');}";
@@ -294,7 +303,7 @@ public class MainActivity extends Activity {
     }
 
     private void triggerOtaCheck(boolean manual) {
-        OtaUpdateManager.checkVersionAsync(
+        OtaUpdateManager.checkAndApplyAutoAsync(
                 this,
                 mainHandler,
                 getApkVersionCode(),
@@ -367,7 +376,12 @@ public class MainActivity extends Activity {
     }
 
     private void loadOfflineStandalone() {
-        webView.loadUrl("file:///android_asset/mobile.html");
+        String otaHtml = OtaUpdateManager.readCachedOtaHtmlIfNewer(this, getApkVersionCode(), getApkVersionName());
+        if (otaHtml != null && !otaHtml.isEmpty()) {
+            webView.loadDataWithBaseURL("file:///android_asset/", otaHtml, "text/html", "UTF-8", null);
+        } else {
+            webView.loadUrl("file:///android_asset/mobile.html");
+        }
     }
 
     private void scheduleSingleSlotAlarm(String slotKey, String title, Calendar cal, String timeHm, String alertStyle, String soundTone, int repeatDays) {
@@ -631,7 +645,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getOtaVersion() {
-            return getApkVersionName();
+            return OtaUpdateManager.getCurrentUiVersion(MainActivity.this, getApkVersionName());
         }
 
         @JavascriptInterface
