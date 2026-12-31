@@ -259,16 +259,16 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
         } catch (Exception ignored) {
-            return 213;
+            return 220;
         }
     }
 
     private String getApkVersionName() {
         try {
             String vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            return vn != null ? vn : "21.3";
+            return vn != null ? vn : "22.0";
         } catch (Exception ignored) {
-            return "21.3";
+            return "22.0";
         }
     }
 
@@ -387,15 +387,20 @@ public class MainActivity extends Activity {
     private void scheduleSingleSlotAlarm(String slotKey, String title, Calendar cal, String timeHm, String alertStyle, String soundTone, int repeatDays) {
         try {
             String basePlanId = slotKey != null ? slotKey.replaceFirst("_s\\d+$", "") : "";
+            long epoch = System.currentTimeMillis();
+            long trigMs = cal.getTimeInMillis();
+            String style = alertStyle != null ? alertStyle : "sound_vibrate";
+            String tone = (soundTone != null && !soundTone.isEmpty()) ? soundTone : "chime";
+
             Intent intent = new Intent(this, PlanAlarmReceiver.class);
             intent.putExtra(PlanAlarmReceiver.EXTRA_PLAN_ID, basePlanId);
             intent.putExtra(PlanAlarmReceiver.EXTRA_SLOT_KEY, slotKey);
             intent.putExtra(PlanAlarmReceiver.EXTRA_TITLE, title);
             intent.putExtra(PlanAlarmReceiver.EXTRA_TIME, timeHm);
-            intent.putExtra(PlanAlarmReceiver.EXTRA_ALERT_STYLE, alertStyle != null ? alertStyle : "sound_vibrate");
-            intent.putExtra(PlanAlarmReceiver.EXTRA_SOUND_TONE, (soundTone != null && !soundTone.isEmpty()) ? soundTone : "chime");
+            intent.putExtra(PlanAlarmReceiver.EXTRA_ALERT_STYLE, style);
+            intent.putExtra(PlanAlarmReceiver.EXTRA_SOUND_TONE, tone);
             intent.putExtra(PlanAlarmReceiver.EXTRA_REPEAT_DAYS, repeatDays);
-            intent.putExtra(PlanAlarmReceiver.EXTRA_EPOCH, System.currentTimeMillis());
+            intent.putExtra(PlanAlarmReceiver.EXTRA_EPOCH, epoch);
 
             int flags = PendingIntent.FLAG_UPDATE_CURRENT;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
@@ -403,7 +408,8 @@ public class MainActivity extends Activity {
 
             AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
             if (am != null) {
-                PlanAlarmReceiver.scheduleExactClock(this, am, cal.getTimeInMillis(), pi);
+                PlanAlarmReceiver.scheduleExactClock(this, am, trigMs, pi);
+                PlanAlarmReceiver.saveSlotToRegistry(this, basePlanId, slotKey, title, timeHm, style, tone, repeatDays, trigMs, epoch);
             }
         } catch (Exception ignored) {}
     }
@@ -538,6 +544,36 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void showOsNotification(String title, String body, int id) {
             PlanAlarmReceiver.postOsNotification(MainActivity.this, title, body, id);
+        }
+
+        @JavascriptInterface
+        public void showPlanNotification(String title, String body, int id, String alertStyle, String soundTone) {
+            PlanAlarmReceiver.postOsNotification(MainActivity.this, title, body, id, alertStyle, soundTone, "manual_" + id, false);
+        }
+
+        @JavascriptInterface
+        public boolean canScheduleExactAlarms() {
+            return PlanAlarmReceiver.canScheduleExact(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void openExactAlarmSettings() {
+            mainHandler.post(() -> {
+                try {
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        Intent i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName()));
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                    } else {
+                        openSystemNotificationSettings();
+                    }
+                } catch (Exception ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public boolean isOnline() {
+            return OtaUpdateManager.isOnline(MainActivity.this);
         }
 
         @JavascriptInterface

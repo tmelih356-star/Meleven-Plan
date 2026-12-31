@@ -56,29 +56,29 @@ jobs:
       - name: Prepare Release Files
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v21.3.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v22.apk
           cp android/app/build/outputs/apk/release/app-release.apk dist/Meleven-Plan.apk
-          (cd dist && zip -9 MelevenPlan-v21.3-APK.zip MelevenPlan-v21.3.apk)
+          (cd dist && zip -9 MelevenPlan-v22-APK.zip MelevenPlan-v22.apk)
           ls -lh dist/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Meleven-Plan-v21.3-APK
+          name: Meleven-Plan-v22.0-APK
           path: dist/
 
-      - name: Publish Clean v21.3 GitHub Release
+      - name: Publish Clean v22.0 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v21.3
-          name: Meleven Plan v21.3 — Android APK
+          tag_name: v22.0
+          name: Meleven Plan v22.0 — Android APK
           body: |
-            ## Meleven Plan v21.0 — Yenilenmiş Gmail / Çoklu E-Posta Motoru
-            - **Kolay Google (Gmail) Bağlantısı:** Telefondan Google hesabını tek dokunuşla seç → 16 haneli şifreyi kopyala → Panodan Yapıştır ve Bağla.
-            - **Tam E-Posta Senkronizasyonu:** Byte-exact TLS IMAP motoru, Gelen Kutusu & Tüm Postalar görünümü, tam Türkçe MIME/HTML okuyucu, Okundu/Sil senkronizasyonu ve arka planda otomatik kontrol (Watch 6 bildirimli!).
-            - **Play Protect Engelsiz Kurulum:** Sıfır hassas sistem izni, kalıcı v1+v2 geliştirici imzası.
+            ## Meleven Plan v22.0 — Sesli & Anında Çalan Alarmlar, Kaydırmalı Saat Seçici, Çevrimdışı Mod
+            - **Anında & Sesli Plan Alarmları:** `USE_EXACT_ALARM` + `setAlarmClock` ile planlar süre gelir gelmez `:00` saniyesinde gecikmesiz çalar; kilit ekranda bile güçlü `USAGE_ALARM` sesi + titreşim + Samsung Watch 6 bildirimi verir.
+            - **Kaydırmalı Saat Çarkı:** Plan saatleri artık dokunmatik dikey kaydırmalı Saat/Dakika çarkı ve `+1 dk / +5 dk / +15 dk / +1 sa` hızlı tuşlarıyla saniyeler içinde ayarlanır.
+            - **Tam Çevrimdışı Mod:** E-posta senkronizasyonu ve çeviri hariç tüm planlar, alarmlar, ses/titreşim, tema/logo ve Watch 6 bildirimleri internetsiz çalışır (yeniden başlatma sonrası da korunur).
           files: |
-            dist/MelevenPlan-v21.3.apk
-            dist/MelevenPlan-v21.3-APK.zip
+            dist/MelevenPlan-v22.apk
+            dist/MelevenPlan-v22-APK.zip
             dist/Meleven-Plan.apk
           make_latest: true

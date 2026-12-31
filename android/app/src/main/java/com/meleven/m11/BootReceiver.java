@@ -5,7 +5,8 @@ import android.content.Context;
 import android.content.Intent;
 
 /**
- * Ensures Watch 6 / Plan notification channels and periodic background email checks resume after reboot.
+ * Ensures Watch 6 / Plan notification channels, saved offline exact alarms,
+ * and background email checks resume automatically after phone reboot or app update.
  */
 public class BootReceiver extends BroadcastReceiver {
     @Override
@@ -17,6 +18,7 @@ public class BootReceiver extends BroadcastReceiver {
         }
         try {
             PlanAlarmReceiver.ensureChannel(context);
+            PlanAlarmReceiver.rescheduleAllSavedAlarms(context);
             EmailSyncReceiver.ensureScheduled(context);
         } catch (Exception ignored) {}
     }

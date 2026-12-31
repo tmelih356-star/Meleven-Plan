@@ -8,6 +8,7 @@ import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -24,28 +25,41 @@ import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.widget.Toast;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.util.Calendar;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 
 /**
- * Fires genuine Android OS heads-up & Samsung Galaxy Watch 6 / Wear OS bridged notifications!
- * - Uses real bundled res/raw WAV notification tones + channel vibration + CATEGORY_REMINDER/EMAIL
- *   + setLocalOnly(false) + Notification.WearableExtender so Galaxy Watch 6 ALWAYS wakes, vibrates,
- *   and displays interactive "+15 dk Ertele" & "Tamam" wrist actions!
+ * Instant-Fire Exact Alarm & Samsung Galaxy Watch 6 / Wear OS Notification Engine (v22.0):
+ * - Uses USE_EXACT_ALARM + AlarmManager.setAlarmClock() so every plan fires at the EXACT SECOND (:00)
+ *   even when screen is locked, phone is in Doze mode, or completely OFFLINE!
+ * - Uses stable name-based raw URIs (never numeric R.raw IDs that break across APK rebuilds!)
+ * - Plays crisp USAGE_ALARM synthesized tones + strong USAGE_ALARM vibration directly on the phone
+ *   while posting a Watch-6-alerting channel (IMPORTANCE_HIGH + vibration + valid sound URI + WearableExtender)
+ *   so BOTH phone sound/vibration AND Samsung Galaxy Watch 6 alerts work reliably every single time!
  */
 public class PlanAlarmReceiver extends BroadcastReceiver {
 
-    // Legacy silent channel (deleted on upgrade so Watch 6 never sees a muted channel)
-    private static final String CH_LEGACY_SILENT_HEADSUP = "meleven_plan_headsup_v11";
+    // Stale legacy channels (cleaned up on upgrade)
+    private static final String[] LEGACY_CHANNELS = new String[]{
+            "meleven_plan_headsup_v11",
+            "meleven_plan_chime_v16",
+            "meleven_plan_pulse_v16",
+            "meleven_plan_urgent_v16",
+            "meleven_plan_soft_v16",
+            "meleven_plan_vib_v16",
+            "meleven_plan_mail_v16",
+            "meleven_plan_silent_v16"
+    };
 
-    // New v16 Watch-6-Ready Alerting Notification Channels
-    public static final String CH_TONE_CHIME  = "meleven_plan_chime_v16";
-    public static final String CH_TONE_PULSE  = "meleven_plan_pulse_v16";
-    public static final String CH_TONE_URGENT = "meleven_plan_urgent_v16";
-    public static final String CH_TONE_SOFT   = "meleven_plan_soft_v16";
-    public static final String CH_VIB_ONLY    = "meleven_plan_vib_v16";
-    public static final String CH_MAIL_WATCH  = "meleven_plan_mail_v16";
-    public static final String CH_SILENT      = "meleven_plan_silent_v16";
+    // Clean v22 channels with stable name-based resource URIs
+    public static final String CH_PLAN_ALERT  = "meleven_plan_alert_v22";
+    public static final String CH_MAIL_WATCH  = "meleven_plan_mail_v22";
+    public static final String CH_SILENT      = "meleven_plan_silent_v22";
 
     public static final String ACTION_WATCH_SNOOZE  = "com.meleven.plan.ACTION_WATCH_SNOOZE";
     public static final String ACTION_WATCH_DISMISS = "com.meleven.plan.ACTION_WATCH_DISMISS";
@@ -64,23 +78,38 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
     private static final String KEY_CANCEL_IDS  = "cancelled_ids";
     private static final String KEY_RESET_EPOCH = "reset_epoch_ms";
 
-    private static final long[] VIB_NORMAL = new long[]{0, 260, 140, 260};
-    private static final long[] VIB_URGENT = new long[]{0, 320, 120, 320, 120, 420};
-    private static final long[] VIB_SOFT   = new long[]{0, 180, 120, 180};
+    private static final String PREFS_REGISTRY  = "meleven_alarm_registry_v22";
+    private static final String KEY_SLOTS_JSON  = "slots_json";
+
+    private static final long[] VIB_NORMAL = new long[]{0, 320, 140, 320, 140, 380};
+    private static final long[] VIB_URGENT = new long[]{0, 380, 110, 380, 110, 480};
+    private static final long[] VIB_SOFT   = new long[]{0, 220, 140, 240};
     private static final long[] VIB_MAIL   = new long[]{0, 180, 100, 220};
+
+    public static boolean canScheduleExact(Context ctx) {
+        if (ctx == null) return false;
+        if (Build.VERSION.SDK_INT < 31) return true;
+        try {
+            AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+            return am != null && am.canScheduleExactAlarms();
+        } catch (Exception ignored) {
+            return true;
+        }
+    }
 
     public static void markPlanCancelled(Context ctx, String planId) {
         if (ctx == null || planId == null || planId.isEmpty()) return;
-        android.content.SharedPreferences sp = ctx.getSharedPreferences(PREFS_CANCEL, Context.MODE_PRIVATE);
-        java.util.HashSet<String> set = new java.util.HashSet<>(sp.getStringSet(KEY_CANCEL_IDS, new java.util.HashSet<>()));
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS_CANCEL, Context.MODE_PRIVATE);
+        HashSet<String> set = new HashSet<>(sp.getStringSet(KEY_CANCEL_IDS, new HashSet<>()));
         set.add(planId);
         sp.edit().putStringSet(KEY_CANCEL_IDS, set).apply();
+        removePlanFromRegistry(ctx, planId);
     }
 
     public static void markPlanActive(Context ctx, String planId) {
         if (ctx == null || planId == null || planId.isEmpty()) return;
-        android.content.SharedPreferences sp = ctx.getSharedPreferences(PREFS_CANCEL, Context.MODE_PRIVATE);
-        java.util.HashSet<String> set = new java.util.HashSet<>(sp.getStringSet(KEY_CANCEL_IDS, new java.util.HashSet<>()));
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS_CANCEL, Context.MODE_PRIVATE);
+        HashSet<String> set = new HashSet<>(sp.getStringSet(KEY_CANCEL_IDS, new HashSet<>()));
         if (set.remove(planId)) {
             sp.edit().putStringSet(KEY_CANCEL_IDS, set).apply();
         }
@@ -92,7 +121,11 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
             ctx.getSharedPreferences(PREFS_CANCEL, Context.MODE_PRIVATE)
                     .edit()
                     .putLong(KEY_RESET_EPOCH, now)
-                    .putStringSet(KEY_CANCEL_IDS, new java.util.HashSet<>())
+                    .putStringSet(KEY_CANCEL_IDS, new HashSet<>())
+                    .apply();
+            ctx.getSharedPreferences(PREFS_REGISTRY, Context.MODE_PRIVATE)
+                    .edit()
+                    .putString(KEY_SLOTS_JSON, "[]")
                     .apply();
         }
         return now;
@@ -103,40 +136,105 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
         return ctx.getSharedPreferences(PREFS_CANCEL, Context.MODE_PRIVATE).getLong(KEY_RESET_EPOCH, 0L);
     }
 
-    private static Uri rawSoundUri(Context ctx, int rawResId) {
-        return Uri.parse("android.resource://" + ctx.getPackageName() + "/" + rawResId);
+    // ==================== PERSISTENT ALARM REGISTRY (SURVIVES REBOOT OFFLINE) ====================
+    public static synchronized void saveSlotToRegistry(
+            Context ctx,
+            String planId,
+            String slotKey,
+            String title,
+            String timeHm,
+            String alertStyle,
+            String soundTone,
+            int repeatDays,
+            long triggerAtMs,
+            long epochMs
+    ) {
+        if (ctx == null || slotKey == null) return;
+        try {
+            SharedPreferences sp = ctx.getSharedPreferences(PREFS_REGISTRY, Context.MODE_PRIVATE);
+            JSONArray cur = new JSONArray(sp.getString(KEY_SLOTS_JSON, "[]"));
+            JSONArray next = new JSONArray();
+            for (int i = 0; i < cur.length(); i++) {
+                JSONObject o = cur.optJSONObject(i);
+                if (o != null && !slotKey.equals(o.optString("slotKey"))) {
+                    next.put(o);
+                }
+            }
+            JSONObject item = new JSONObject();
+            item.put("planId", planId != null ? planId : "");
+            item.put("slotKey", slotKey);
+            item.put("title", title != null ? title : "");
+            item.put("timeHm", timeHm != null ? timeHm : "");
+            item.put("alertStyle", alertStyle != null ? alertStyle : "sound_vibrate");
+            item.put("soundTone", soundTone != null ? soundTone : "chime");
+            item.put("repeatDays", repeatDays);
+            item.put("triggerAtMs", triggerAtMs);
+            item.put("epochMs", epochMs);
+            next.put(item);
+            sp.edit().putString(KEY_SLOTS_JSON, next.toString()).apply();
+        } catch (Exception ignored) {}
     }
 
-    private static void createAlertChannel(
-            NotificationManager nm,
-            String id,
-            String name,
-            String desc,
-            Uri soundUri,
-            long[] vibPattern
-    ) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
-        NotificationChannel ch = new NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH);
-        ch.setDescription(desc);
-        ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-        ch.enableLights(true);
-        ch.setLightColor(0xFFFF6A00);
-        if (vibPattern != null) {
-            ch.enableVibration(true);
-            ch.setVibrationPattern(vibPattern);
-        } else {
-            ch.enableVibration(false);
-        }
-        if (soundUri != null) {
-            AudioAttributes attrs = new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build();
-            ch.setSound(soundUri, attrs);
-        } else {
-            ch.setSound(null, null);
-        }
-        nm.createNotificationChannel(ch);
+    public static synchronized void removePlanFromRegistry(Context ctx, String planId) {
+        if (ctx == null || planId == null || planId.isEmpty()) return;
+        try {
+            SharedPreferences sp = ctx.getSharedPreferences(PREFS_REGISTRY, Context.MODE_PRIVATE);
+            JSONArray cur = new JSONArray(sp.getString(KEY_SLOTS_JSON, "[]"));
+            JSONArray next = new JSONArray();
+            for (int i = 0; i < cur.length(); i++) {
+                JSONObject o = cur.optJSONObject(i);
+                if (o != null && !planId.equals(o.optString("planId"))) {
+                    next.put(o);
+                }
+            }
+            sp.edit().putString(KEY_SLOTS_JSON, next.toString()).apply();
+        } catch (Exception ignored) {}
+    }
+
+    public static synchronized void rescheduleAllSavedAlarms(Context ctx) {
+        if (ctx == null) return;
+        try {
+            AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
+            SharedPreferences sp = ctx.getSharedPreferences(PREFS_REGISTRY, Context.MODE_PRIVATE);
+            JSONArray cur = new JSONArray(sp.getString(KEY_SLOTS_JSON, "[]"));
+            JSONArray kept = new JSONArray();
+            long now = System.currentTimeMillis();
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
+
+            for (int i = 0; i < cur.length(); i++) {
+                JSONObject o = cur.optJSONObject(i);
+                if (o == null) continue;
+                long trig = o.optLong("triggerAtMs", 0L);
+                int rep = o.optInt("repeatDays", 0);
+                while (trig <= now && rep > 0) {
+                    trig += rep * 86_400_000L;
+                }
+                if (trig <= now) continue;
+                o.put("triggerAtMs", trig);
+                kept.put(o);
+
+                String slotKey = o.optString("slotKey");
+                Intent intent = new Intent(ctx, PlanAlarmReceiver.class);
+                intent.putExtra(EXTRA_PLAN_ID, o.optString("planId"));
+                intent.putExtra(EXTRA_SLOT_KEY, slotKey);
+                intent.putExtra(EXTRA_TITLE, o.optString("title"));
+                intent.putExtra(EXTRA_TIME, o.optString("timeHm"));
+                intent.putExtra(EXTRA_ALERT_STYLE, o.optString("alertStyle", "sound_vibrate"));
+                intent.putExtra(EXTRA_SOUND_TONE, o.optString("soundTone", "chime"));
+                intent.putExtra(EXTRA_REPEAT_DAYS, rep);
+                intent.putExtra(EXTRA_EPOCH, o.optLong("epochMs", now));
+                PendingIntent pi = PendingIntent.getBroadcast(ctx, Math.abs(slotKey.hashCode()), intent, flags);
+                scheduleExactClock(ctx, am, trig, pi);
+            }
+            sp.edit().putString(KEY_SLOTS_JSON, kept.toString()).apply();
+        } catch (Exception ignored) {}
+    }
+
+    // Stable name-based URI (NEVER breaks when APK resources are rebuilt!)
+    private static Uri rawSoundUriByName(Context ctx, String rawName) {
+        return Uri.parse("android.resource://" + ctx.getPackageName() + "/raw/" + rawName);
     }
 
     public static void ensureChannel(Context ctx) {
@@ -144,55 +242,52 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
             NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm == null) return;
 
-            // Remove old silent channel so Samsung Watch 6 / One UI uses the new alerting channels
-            try { nm.deleteNotificationChannel(CH_LEGACY_SILENT_HEADSUP); } catch (Exception ignored) {}
+            for (String oldId : LEGACY_CHANNELS) {
+                try { nm.deleteNotificationChannel(oldId); } catch (Exception ignored) {}
+            }
 
-            createAlertChannel(nm, CH_TONE_CHIME,
-                    "Plan Hatırlatıcı (Kristal · Saat Destekli)",
-                    "Telefon ve Samsung Watch 6 plan hatırlatmaları (Kristal tonu)",
-                    rawSoundUri(ctx, R.raw.tone_chime), VIB_NORMAL);
+            // 1) Plan Alerts Channel: IMPORTANCE_HIGH + vibration + valid quiet trigger WAV
+            //    -> Watch 6 wakes, vibrates & chimes; Phone plays loud crisp USAGE_ALARM custom melody with ZERO double-ding!
+            NotificationChannel cPlan = new NotificationChannel(
+                    CH_PLAN_ALERT,
+                    "Plan Hatırlatıcıları (Sesli & Watch 6)",
+                    NotificationManager.IMPORTANCE_HIGH
+            );
+            cPlan.setDescription("Plan alarmları (telefon sesli + Samsung Watch 6 titreşimli)");
+            cPlan.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            cPlan.enableLights(true);
+            cPlan.setLightColor(0xFFFF6A00);
+            cPlan.enableVibration(true);
+            cPlan.setVibrationPattern(VIB_NORMAL);
+            AudioAttributes notifAttrs = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build();
+            cPlan.setSound(rawSoundUriByName(ctx, "tone_watch_trigger"), notifAttrs);
+            nm.createNotificationChannel(cPlan);
 
-            createAlertChannel(nm, CH_TONE_PULSE,
-                    "Plan Hatırlatıcı (Enerji · Saat Destekli)",
-                    "Telefon ve Samsung Watch 6 plan hatırlatmaları (Enerji tonu)",
-                    rawSoundUri(ctx, R.raw.tone_pulse), VIB_NORMAL);
+            // 2) Email & Google Channel: real crisp tone_mail.wav + vibration + Watch 6 compatible
+            NotificationChannel cMail = new NotificationChannel(
+                    CH_MAIL_WATCH,
+                    "E-Posta & Google Bildirimleri (Watch 6)",
+                    NotificationManager.IMPORTANCE_HIGH
+            );
+            cMail.setDescription("Gelen Gmail/IMAP e-posta ve Google Takvim bildirimleri");
+            cMail.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            cMail.enableLights(true);
+            cMail.setLightColor(0xFF4285F4);
+            cMail.enableVibration(true);
+            cMail.setVibrationPattern(VIB_MAIL);
+            cMail.setSound(rawSoundUriByName(ctx, "tone_mail"), notifAttrs);
+            nm.createNotificationChannel(cMail);
 
-            createAlertChannel(nm, CH_TONE_URGENT,
-                    "Plan Hatırlatıcı (Acil · Saat Destekli)",
-                    "Önemli telefon ve saat hatırlatmaları (Acil tonu)",
-                    rawSoundUri(ctx, R.raw.tone_urgent), VIB_URGENT);
-
-            createAlertChannel(nm, CH_TONE_SOFT,
-                    "Plan Hatırlatıcı (Yumuşak · Saat Destekli)",
-                    "Yumuşak sesli plan hatırlatmaları",
-                    rawSoundUri(ctx, R.raw.tone_soft), VIB_SOFT);
-
-            createAlertChannel(nm, CH_VIB_ONLY,
-                    "Plan Hatırlatıcı (Yalnız Titreşim · Saat Destekli)",
-                    "Sessiz ama titreşimli telefon ve saat bildirimleri",
-                    null, VIB_NORMAL);
-
-            createAlertChannel(nm, CH_MAIL_WATCH,
-                    "E-Posta & Google Bildirimleri (Saat Destekli)",
-                    "Bağlı Google hesabı ve çoklu e-posta bildirimleri (Samsung Watch 6 uyumlu)",
-                    rawSoundUri(ctx, R.raw.tone_mail), VIB_MAIL);
-
+            // 3) Silent Channel
             NotificationChannel cQ = new NotificationChannel(CH_SILENT, "Planlayıcı (Sessiz)", NotificationManager.IMPORTANCE_LOW);
             cQ.setDescription("Sessiz plan bildirimleri");
             cQ.setSound(null, null);
             cQ.enableVibration(false);
             nm.createNotificationChannel(cQ);
         }
-    }
-
-    private static String pickPlanChannelId(String style, String tone) {
-        if ("silent".equals(style)) return CH_SILENT;
-        if ("vibrate".equals(style)) return CH_VIB_ONLY;
-        String t = tone != null ? tone.toLowerCase(Locale.ROOT) : "chime";
-        if ("pulse".equals(t)) return CH_TONE_PULSE;
-        if ("urgent".equals(t)) return CH_TONE_URGENT;
-        if ("soft".equals(t)) return CH_TONE_SOFT;
-        return CH_TONE_CHIME;
     }
 
     public static void postOsNotification(Context ctx, String title, String body, int notifId) {
@@ -225,22 +320,22 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
         String style = alertStyle != null ? alertStyle : "sound_vibrate";
         String tone = (soundTone != null && !soundTone.isEmpty()) ? soundTone : "chime";
 
-        // On pre-Oreo devices without channel sounds, fall back to synthesized audio + vibration
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+        // For Plan Alarms (not mail), ALWAYS fire crisp audible USAGE_ALARM sound + strong vibration directly!
+        if (!isMailOrGoogle && !"silent".equals(style)) {
             playCustomAlarmToneAndVibrate(ctx, style, tone);
         }
 
         if (Build.VERSION.SDK_INT >= 33) {
             if (ctx.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
-                // Still play local alert if user hasn't granted POST_NOTIFICATIONS yet
-                playCustomAlarmToneAndVibrate(ctx, style, tone);
                 return;
             }
         }
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
 
-        String chId = isMailOrGoogle ? CH_MAIL_WATCH : pickPlanChannelId(style, tone);
+        String chId = isMailOrGoogle
+                ? CH_MAIL_WATCH
+                : ("silent".equals(style) ? CH_SILENT : CH_PLAN_ALERT);
         boolean watchEnabled = WatchBridgeHelper.isWatchBridgeEnabled(ctx);
 
         Intent openIntent = new Intent(ctx, MainActivity.class);
@@ -258,9 +353,7 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
         } else {
             nb = new Notification.Builder(ctx);
             nb.setPriority("silent".equals(style) ? Notification.PRIORITY_LOW : Notification.PRIORITY_HIGH);
-            if (!"silent".equals(style)) {
-                nb.setDefaults(Notification.DEFAULT_ALL);
-            }
+            if (!"silent".equals(style)) nb.setDefaults(Notification.DEFAULT_ALL);
         }
 
         String safeTitle = (title != null && !title.isEmpty()) ? title : "Meleven Plan";
@@ -285,7 +378,6 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
             if (large != null) nb.setLargeIcon(large);
         } catch (Exception ignored) {}
 
-        // Attach Samsung Galaxy Watch 6 / Wear OS WearableExtender + Interactive Wrist Actions!
         if (watchEnabled) {
             Notification.WearableExtender wear = new Notification.WearableExtender()
                     .setHintScreenTimeout(Notification.WearableExtender.SCREEN_TIMEOUT_LONG)
@@ -339,14 +431,14 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
         final boolean wantVib = "sound_vibrate".equals(style) || "vibrate".equals(style);
 
         if (wantVib) {
-            triggerStrongVibration(ctx);
+            triggerStrongVibration(ctx, tone);
         }
         if (wantSound) {
-            new Thread(() -> playSynthesizedOrSystemTone(ctx, tone)).start();
+            new Thread(() -> playSynthesizedOrSystemTone(ctx, tone), "Meleven-AlarmTone").start();
         }
     }
 
-    private static void triggerStrongVibration(Context ctx) {
+    private static void triggerStrongVibration(Context ctx, String tone) {
         try {
             Vibrator vib = null;
             if (Build.VERSION.SDK_INT >= 31) {
@@ -357,47 +449,52 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
                 vib = (Vibrator) ctx.getSystemService(Context.VIBRATOR_SERVICE);
             }
             if (vib != null && vib.hasVibrator()) {
+                long[] pat = "urgent".equalsIgnoreCase(tone) ? VIB_URGENT
+                        : ("soft".equalsIgnoreCase(tone) ? VIB_SOFT : VIB_NORMAL);
                 AudioAttributes attrs = new AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .setUsage(AudioAttributes.USAGE_ALARM)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build();
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    vib.vibrate(VibrationEffect.createWaveform(VIB_NORMAL, -1), attrs);
+                    vib.vibrate(VibrationEffect.createWaveform(pat, -1), attrs);
                 } else {
-                    vib.vibrate(VIB_NORMAL, -1, attrs);
+                    vib.vibrate(pat, -1, attrs);
                 }
             }
-        } catch (Exception ignored) {
-        }
+        } catch (Exception ignored) {}
     }
 
     private static void playSynthesizedOrSystemTone(Context ctx, String tone) {
         if ("classic".equalsIgnoreCase(tone)) {
             try {
                 Uri uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+                if (uri == null) uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
                 if (uri != null) {
                     Ringtone rt = RingtoneManager.getRingtone(ctx, uri);
                     if (rt != null) {
+                        rt.setAudioAttributes(new AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_ALARM)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                .build());
                         rt.play();
-                        Thread.sleep(1800);
+                        Thread.sleep(2000);
                         if (rt.isPlaying()) rt.stop();
                         return;
                     }
                 }
-            } catch (Exception ignored) {
-            }
+            } catch (Exception ignored) {}
         }
 
         int[][] seq;
         if ("pulse".equalsIgnoreCase(tone)) {
-            seq = new int[][]{{659, 100, 25}, {880, 100, 25}, {1319, 180, 70}, {880, 100, 25}, {1319, 240, 30}};
+            seq = new int[][]{{659, 110, 25}, {880, 110, 25}, {1319, 200, 80}, {880, 110, 25}, {1319, 280, 30}};
         } else if ("urgent".equalsIgnoreCase(tone)) {
-            seq = new int[][]{{960, 140, 30}, {720, 140, 40}, {960, 140, 30}, {1046, 220, 60}, {960, 140, 30}, {1046, 240, 30}};
+            seq = new int[][]{{960, 150, 30}, {720, 150, 35}, {960, 150, 30}, {1046, 220, 70}, {960, 150, 30}, {1046, 280, 30}};
         } else if ("soft".equalsIgnoreCase(tone)) {
-            seq = new int[][]{{440, 200, 40}, {554, 200, 40}, {659, 340, 40}};
+            seq = new int[][]{{440, 210, 40}, {554, 210, 40}, {659, 360, 40}};
         } else {
             // chime / crystal / meleven
-            seq = new int[][]{{587, 120, 20}, {784, 120, 20}, {1047, 240, 80}, {1175, 300, 30}};
+            seq = new int[][]{{587, 125, 22}, {784, 125, 22}, {1047, 240, 85}, {587, 125, 22}, {784, 125, 22}, {1175, 320, 30}};
         }
 
         final int sampleRate = 22050;
@@ -419,10 +516,10 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
                     env = (double) i / attack;
                 } else {
                     double rem = 1.0 - ((double) (i - attack) / Math.max(1, durSamples - attack));
-                    env = Math.pow(Math.max(0.0, rem), 0.85);
+                    env = Math.pow(Math.max(0.0, rem), 0.78);
                 }
-                double wave = Math.sin(2.0 * Math.PI * freq * t) + 0.22 * Math.sin(4.0 * Math.PI * freq * t);
-                int val = (int) (wave * env * 18500);
+                double wave = Math.sin(2.0 * Math.PI * freq * t) + 0.25 * Math.sin(4.0 * Math.PI * freq * t);
+                int val = (int) (wave * env * 22000);
                 if (val > 32767) val = 32767;
                 if (val < -32768) val = -32768;
                 pcm[pos++] = (short) val;
@@ -433,7 +530,7 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
         AudioTrack track = null;
         try {
             AudioAttributes attrs = new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setUsage(AudioAttributes.USAGE_ALARM)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build();
             AudioFormat fmt = new AudioFormat.Builder()
@@ -444,7 +541,7 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
             track = new AudioTrack(attrs, fmt, pcm.length * 2, AudioTrack.MODE_STATIC, 0);
             track.write(pcm, 0, pcm.length);
             track.play();
-            Thread.sleep(totalMs + 150L);
+            Thread.sleep(totalMs + 220L);
         } catch (Exception ignored) {
         } finally {
             if (track != null) {
@@ -457,7 +554,7 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
     public static void scheduleExactClock(Context ctx, AlarmManager am, long triggerAtMs, PendingIntent alarmPi) {
         if (am == null || alarmPi == null) return;
         try {
-            boolean canExact = (Build.VERSION.SDK_INT < 31) || am.canScheduleExactAlarms();
+            boolean canExact = canScheduleExact(ctx);
             if (canExact && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                 Intent showIntent = new Intent(ctx, MainActivity.class);
                 int showFlags = PendingIntent.FLAG_UPDATE_CURRENT;
@@ -471,8 +568,7 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
                 return;
             }
         } catch (SecurityException ignored) {
-        } catch (Exception ignored) {
-        }
+        } catch (Exception ignored) {}
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, alarmPi);
         } else {
@@ -485,7 +581,6 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
         if (intent == null) return;
         String action = intent.getAction();
 
-        // Handle Galaxy Watch 6 / Notification Action: Dismiss
         if (ACTION_WATCH_DISMISS.equals(action)) {
             int nid = intent.getIntExtra(EXTRA_NOTIF_ID, -1);
             NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -493,7 +588,6 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
             return;
         }
 
-        // Handle Galaxy Watch 6 / Notification Action: +15 min Snooze
         if (ACTION_WATCH_SNOOZE.equals(action)) {
             int nid = intent.getIntExtra(EXTRA_NOTIF_ID, -1);
             NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -528,20 +622,18 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
             return;
         }
 
-        // Regular scheduled plan alarm
+        // Scheduled plan alarm fired!
         String planId = intent.getStringExtra(EXTRA_PLAN_ID);
         long alarmEpoch = intent.getLongExtra(EXTRA_EPOCH, 0L);
         long resetEpoch = getResetEpoch(context);
-        if (resetEpoch > 0L && alarmEpoch < resetEpoch) {
-            return;
-        }
+        if (resetEpoch > 0L && alarmEpoch < resetEpoch) return;
+
         if (planId != null && !planId.isEmpty()) {
-            java.util.Set<String> cancelled = context.getSharedPreferences(PREFS_CANCEL, Context.MODE_PRIVATE)
+            Set<String> cancelled = context.getSharedPreferences(PREFS_CANCEL, Context.MODE_PRIVATE)
                     .getStringSet(KEY_CANCEL_IDS, null);
-            if (cancelled != null && cancelled.contains(planId)) {
-                return;
-            }
+            if (cancelled != null && cancelled.contains(planId)) return;
         }
+
         String slotKey = intent.getStringExtra(EXTRA_SLOT_KEY);
         if (slotKey == null) slotKey = planId;
         String title = intent.getStringExtra(EXTRA_TITLE);
@@ -550,6 +642,8 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
         String soundTone = intent.getStringExtra(EXTRA_SOUND_TONE);
         int repeatDays = intent.getIntExtra(EXTRA_REPEAT_DAYS, 0);
 
+        // Hold receiver alive briefly while synthesized AudioTrack plays cleanly in background!
+        final PendingResult pr = goAsync();
         int notifId = slotKey != null ? Math.abs(slotKey.hashCode()) % 100000 + 500 : (int) (System.currentTimeMillis() % 100000);
         String head = "📅 Plan Vakti" + (timeStr != null && !timeStr.isEmpty() ? " (" + timeStr + ")" : "");
         String body = (title != null && !title.isEmpty()) ? title : "Planlanan hatırlatman geldi!";
@@ -582,9 +676,15 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
                     PendingIntent pi = PendingIntent.getBroadcast(context, Math.abs(slotKey.hashCode()), intent, flags);
                     scheduleExactClock(context, am, cal.getTimeInMillis(), pi);
+                    saveSlotToRegistry(context, planId, slotKey, title, timeStr, alertStyle, soundTone, repeatDays, cal.getTimeInMillis(), alarmEpoch);
                 }
-            } catch (Exception ignored) {
-            }
+            } catch (Exception ignored) {}
         }
+
+        // Keep receiver alive for 2.2s so AudioTrack completes cleanly even if screen is off
+        new Thread(() -> {
+            try { Thread.sleep(2200L); } catch (InterruptedException ignored) {}
+            finally { try { pr.finish(); } catch (Exception ignored) {} }
+        }, "Meleven-AlarmKeepAlive").start();
     }
 }

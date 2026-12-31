@@ -10,8 +10,8 @@ android {
         applicationId 'com.meleven.plan'
         minSdk 24
         targetSdk 34
-        versionCode 213
-        versionName '21.3'
+        versionCode 220
+        versionName '22.0'
     }
 
     signingConfigs {

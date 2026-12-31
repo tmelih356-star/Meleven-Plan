@@ -307,18 +307,75 @@
     }
     .sheet-handle { width: 42px; height: 4px; border-radius: 99px; background: rgba(255, 190, 120, 0.24); margin: 0 auto 12px; }
 
-    /* CUSTOM TIME STEPPER */
-    .time-picker-box {
-      display: flex; align-items: center; justify-content: center; gap: 10px;
-      padding: 10px; border-radius: 16px; background: rgba(10, 7, 5, 0.88);
-      border: 1px solid rgba(var(--accent-rgb), 0.28); margin-bottom: 8px;
+    /* SCROLLABLE WHEEL TIME PICKER */
+    .wheel-picker-wrap {
+      padding: 10px 10px 9px; border-radius: 18px; background: rgba(10, 7, 5, 0.92);
+      border: 1px solid rgba(var(--accent-rgb), 0.34); margin-bottom: 8px;
     }
-    .tp-col { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-    .tp-btn {
-      width: 44px; height: 28px; border-radius: 9px; border: 1px solid var(--border);
-      background: rgba(var(--accent-rgb), 0.12); color: var(--amber); font-size: 15px; font-weight: 900; cursor: pointer;
+    .wheel-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 8px; padding: 0 2px;
     }
-    .tp-val { font-size: 26px; font-weight: 900; color: var(--text); font-variant-numeric: tabular-nums; min-width: 46px; text-align: center; }
+    .wheel-readout {
+      font-size: 12px; font-weight: 900; color: var(--amber);
+      letter-spacing: 0.3px; font-variant-numeric: tabular-nums;
+    }
+    .wheel-stage {
+      position: relative; display: flex; align-items: center; justify-content: center; gap: 6px;
+      height: 132px; overflow: hidden; border-radius: 14px;
+      background: rgba(16, 11, 8, 0.95); border: 1px solid rgba(var(--accent-rgb), 0.16);
+    }
+    .wheel-band {
+      position: absolute; left: 8px; right: 8px; top: 44px; height: 44px;
+      border-radius: 12px; pointer-events: none; z-index: 1;
+      background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.22), rgba(255, 160, 72, 0.09));
+      border: 1px solid rgba(var(--accent-rgb), 0.56);
+      box-shadow: inset 0 0 12px rgba(var(--accent-rgb), 0.14);
+    }
+    .wheel-fade-top, .wheel-fade-bot {
+      position: absolute; left: 0; right: 0; height: 40px; pointer-events: none; z-index: 3;
+    }
+    .wheel-fade-top { top: 0; background: linear-gradient(180deg, rgba(16, 11, 8, 0.96), rgba(16, 11, 8, 0)); }
+    .wheel-fade-bot { bottom: 0; background: linear-gradient(0deg, rgba(16, 11, 8, 0.96), rgba(16, 11, 8, 0)); }
+    .wheel-col {
+      position: relative; z-index: 2; width: 92px; height: 132px;
+      overflow-y: auto; overflow-x: hidden;
+      scroll-snap-type: y mandatory; -webkit-overflow-scrolling: touch;
+      touch-action: pan-y; overscroll-behavior: contain;
+      scrollbar-width: none;
+    }
+    .wheel-col::-webkit-scrollbar { display: none; }
+    .wheel-spacer { height: 44px; flex-shrink: 0; }
+    .wheel-item {
+      height: 44px; display: flex; align-items: center; justify-content: center;
+      scroll-snap-align: center; scroll-snap-stop: always;
+      font-size: 19px; font-weight: 800; color: var(--muted);
+      font-variant-numeric: tabular-nums; cursor: pointer;
+      transition: color 0.12s ease, transform 0.12s ease, font-size 0.12s ease;
+    }
+    .wheel-item.active {
+      font-size: 27px; font-weight: 900; color: var(--text);
+      text-shadow: 0 0 14px rgba(var(--accent-rgb), 0.55);
+    }
+    .wheel-colon {
+      position: relative; z-index: 2; font-size: 26px; font-weight: 900;
+      color: var(--accent); padding-bottom: 2px; pointer-events: none;
+    }
+    .wheel-labels {
+      display: flex; justify-content: center; gap: 68px;
+      margin-top: 5px; font-size: 9.5px; font-weight: 800; letter-spacing: 0.9px;
+      color: var(--muted); text-transform: uppercase;
+    }
+    .quick-rel-row {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px;
+      margin-top: 8px; margin-bottom: 6px;
+    }
+    .qr-btn {
+      padding: 7px 4px; border-radius: 10px; border: 1px solid rgba(var(--accent-rgb), 0.34);
+      background: rgba(var(--accent-rgb), 0.10); color: var(--amber);
+      font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .qr-btn:active { transform: scale(0.95); background: rgba(var(--accent-rgb), 0.26); }
     .wd-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 9px; }
     .wd-btn {
       padding: 7px 0; border-radius: 10px; border: 1px solid var(--border);
@@ -409,8 +466,8 @@
   <!-- NATIVE APK UPGRADE BANNER -->
   <div id="apkUpgradeBanner" class="banner hidden">
     <div class="banner-txt">
-      <div id="apkBannerTitle">⚡ Yeni v18.0 APK Hazır!</div>
-      <span id="apkBannerSub">Renk Değiştiren Logo #03 · Samsung Watch 6 · Direkt Google Hesabı (verilerin silinmez)</span>
+      <div id="apkBannerTitle">⚡ Yeni v22.0 APK Hazır!</div>
+      <span id="apkBannerSub">Sesli &amp; Saniyesinde Çalan Plan Alarmları · Kaydırmalı Saat Seçici · Tam Çevrimdışı Mod</span>
     </div>
     <button class="btn primary" style="padding:7px 11px;font-size:11px;white-space:nowrap;" onclick="installNativeApk()">⬆ Yükle</button>
   </div>
@@ -617,6 +674,14 @@
 
     <!-- SUB-VIEW B: PLANNED REMINDERS & HISTORY -->
     <div id="sub-alarms" class="hidden">
+      <div id="exactAlarmBanner" class="banner hidden">
+        <div class="banner-txt">
+          ⏱ Tam Zamanında Alarm İzni Kapalı
+          <span>Planların gecikmeden saniyesinde çalması için Tam Alarm iznini aç</span>
+        </div>
+        <button class="btn primary" style="padding:7px 11px;font-size:11px;white-space:nowrap;" onclick="openExactAlarmPerm()">İzni Aç</button>
+      </div>
+
       <div class="card glow">
         <div class="kicker">
           <span>⏰ YAKLAŞAN PLAN ALARMLARI</span>
@@ -746,7 +811,7 @@
       <div id="otaStatusTxt" style="font-size:11px;color:var(--amber);margin-top:10px;min-height:15px;"></div>
       <div style="font-size:10.5px;color:var(--muted);margin-top:8px;display:flex;justify-content:space-between;">
         <span>Meleven Plan · Dinamik Logo #03 · Watch 6</span>
-        <strong id="verLabel" style="color:var(--amber);">v21.3.1</strong>
+        <strong id="verLabel" style="color:var(--amber);">v22.0</strong>
       </div>
     </div>
   </section>
@@ -781,22 +846,32 @@
       </div>
 
       <div id="alarmFieldsBox">
-        <div class="time-picker-box">
-          <div class="tp-col">
-            <button class="tp-btn" type="button" onclick="stepTime('h', 1)">+</button>
-            <div id="tpH" class="tp-val">18</div>
-            <button class="tp-btn" type="button" onclick="stepTime('h', -1)">−</button>
+        <div class="wheel-picker-wrap">
+          <div class="wheel-head">
+            <span id="wheelLivePreview" class="wheel-readout">⏰ Seçili Saat: 18:00</span>
+            <button class="btn primary" type="button" style="padding:6px 11px;font-size:11px;" onclick="addPickedTime()">+ Ek Saat</button>
           </div>
-          <div style="font-size:26px;font-weight:900;color:var(--accent);">:</div>
-          <div class="tp-col">
-            <button class="tp-btn" type="button" onclick="stepTime('m', 5)">+</button>
-            <div id="tpM" class="tp-val">00</div>
-            <button class="tp-btn" type="button" onclick="stepTime('m', -5)">−</button>
+          <div class="wheel-stage">
+            <div class="wheel-band"></div>
+            <div class="wheel-fade-top"></div>
+            <div id="wheelH" class="wheel-col" aria-label="Saat seçici"></div>
+            <div class="wheel-colon">:</div>
+            <div id="wheelM" class="wheel-col" aria-label="Dakika seçici"></div>
+            <div class="wheel-fade-bot"></div>
           </div>
-          <button class="btn primary" type="button" style="margin-left:6px;" onclick="addPickedTime()">+ Saat Ekle</button>
+          <div class="wheel-labels">
+            <span>Saat</span>
+            <span>Dakika</span>
+          </div>
+          <div class="quick-rel-row">
+            <button class="qr-btn" type="button" onclick="setWheelRelative(1)">+1 dk</button>
+            <button class="qr-btn" type="button" onclick="setWheelRelative(5)">+5 dk</button>
+            <button class="qr-btn" type="button" onclick="setWheelRelative(15)">+15 dk</button>
+            <button class="qr-btn" type="button" onclick="setWheelRelative(60)">+1 sa</button>
+          </div>
         </div>
         <div class="chip-bar" style="margin-bottom:6px;">
-          <button class="chip" type="button" onclick="addQuickTime('08:30')">08:30</button>
+          <button class="chip" type="button" onclick="addQuickTime('09:00')">09:00</button>
           <button class="chip" type="button" onclick="addQuickTime('12:00')">12:00</button>
           <button class="chip" type="button" onclick="addQuickTime('15:00')">15:00</button>
           <button class="chip" type="button" onclick="addQuickTime('18:00')">18:00</button>
@@ -1022,7 +1097,37 @@
     let watchStatus = { enabled: true, googleForward: true };
 
     let editId = null, draftCat = "personal", draftRepeat = "once", draftTone = "chime", draftTimes = [];
-    let tpHour = 18, tpMin = 0, toastTmr = null, firedSlots = new Set();
+    let tpHour = 18, tpMin = 0, toastTmr = null, firedSlots = new Set(), lastTickMinute = "";
+    const WHEEL_ROW_H = 44;
+    let wheelBuilt = false, wheelLinkedToFirst = true, wheelProgrammaticUntil = 0;
+    let wheelScrollTmrs = { h: null, m: null };
+
+    function isAppOnline() {
+      if (window.M11Android && window.M11Android.isOnline) {
+        try { return !!window.M11Android.isOnline(); } catch {}
+      }
+      return navigator.onLine !== false;
+    }
+
+    function openExactAlarmPerm() {
+      if (window.M11Android && window.M11Android.openExactAlarmSettings) {
+        window.M11Android.openExactAlarmSettings();
+      } else {
+        openSysNotifSettings();
+      }
+    }
+
+    function refreshExactAlarmBanner() {
+      const b = $("exactAlarmBanner");
+      if (!b) return;
+      if (window.M11Android && window.M11Android.canScheduleExactAlarms) {
+        try {
+          b.classList.toggle("hidden", !!window.M11Android.canScheduleExactAlarms());
+          return;
+        } catch {}
+      }
+      b.classList.add("hidden");
+    }
 
     function say(msg) {
       const t = $("toast");
@@ -1621,6 +1726,14 @@
     }
 
     function syncEmailsNow(notifyNew) {
+      if (!isAppOnline()) {
+        if ($("mailSyncInfo")) {
+          $("mailSyncInfo").textContent = mailAccounts.length
+            ? `📵 Çevrimdışı mod — önbellekteki ${allEmails.length} mail gösteriliyor (planlar & alarmlar tam aktif)`
+            : "📵 Çevrimdışı mod — internet yokken tüm plan, alarm ve Watch 6 özellikleri çalışır.";
+        }
+        return;
+      }
       if (window.M11Android && window.M11Android.syncAllEmailsWithOptionsAsync) {
         if (mailAccounts.length) {
           $("mailSyncInfo").textContent = `🔄 ${mailFolderMode === "all" ? "Tüm Postalar" : "Gelen Kutusu"} senkronize ediliyor...`;
@@ -1731,6 +1844,7 @@
     }
 
     function submitMailAccount() {
+      if (!isAppOnline()) { $("mailAddStatus").textContent = "📵 İnternet bağlantısı yok — e-posta bağlamak için internete bağlan."; return; }
       const em = $("mAccEmail").value.trim();
       const pw = $("mAccPass").value.trim();
       if (!em || !em.includes("@")) { $("mailAddStatus").textContent = "Önce Google hesabını seç veya e-posta adresini yaz!"; return; }
@@ -1859,6 +1973,7 @@
       if (!clean) return "";
       const cacheKey = "tr:" + clean.slice(0, 140) + ":" + clean.length;
       if (trCache[cacheKey]) return trCache[cacheKey];
+      if (!isAppOnline()) return clean;
       const chunks = splitIntoChunks(clean, 420);
       const out = [];
       for (const ch of chunks) {
@@ -1882,7 +1997,7 @@
     }
 
     async function autoTranslateVisibleSubjects() {
-      if (prefs.autoTranslateMail === false || trQueueBusy) return;
+      if (prefs.autoTranslateMail === false || trQueueBusy || !isAppOnline()) return;
       const list = (window._renderedEmails || allEmails || []).slice(0, 14);
       const todo = list.filter(m => {
         const subj = m.subject || "";
@@ -1908,6 +2023,15 @@
       if (!readingMail || sessId !== readingSessionId) return;
       const bodyToCheck = readingOrigBody || "";
       const subjToCheck = readingOrigSubj || "";
+      const cachedSubjKey = subjToCheck ? ("tr:" + subjToCheck.trim().slice(0, 140) + ":" + subjToCheck.trim().length) : "";
+      const cachedBodyKey = bodyToCheck ? ("tr:" + bodyToCheck.trim().slice(0, 140) + ":" + bodyToCheck.trim().length) : "";
+      if (!isAppOnline() && !trCache[cachedBodyKey] && !trCache[cachedSubjKey]) {
+        if (force && $("mrTrStatus")) {
+          $("mrTrStatus").textContent = "📵 Çevrimdışı mod — yeni çeviri için internet gerekir.";
+          $("mrTrStatus").classList.remove("hidden");
+        }
+        return;
+      }
       if (!force && !isLikelyForeign(subjToCheck + " " + bodyToCheck.slice(0, 500))) {
         if ($("mrTrStatus")) $("mrTrStatus").classList.add("hidden");
         if ($("btnMrTrToggle")) $("btnMrTrToggle").textContent = "🌐 Türkçeye Çevir";
@@ -1996,6 +2120,12 @@
         $("mrBody").textContent = readingOrigBody;
         $("mailReadBg").classList.remove("hidden");
         if (prefs.autoTranslateMail !== false) runReaderTranslation(readingSessionId, false);
+        return;
+      }
+      if (!isAppOnline()) {
+        readingOrigBody = "📵 Çevrimdışı mod: E-posta içeriğini sunucudan indirmek için internet gerekir.\n\n(Tüm planlar, zamanlanmış alarmlar, ses/titreşim ve Samsung Watch 6 bildirimleri internetsiz tam çalışır.)";
+        $("mrBody").textContent = readingOrigBody;
+        $("mailReadBg").classList.remove("hidden");
         return;
       }
       $("mrBody").textContent = "E-posta içeriği indiriliyor...";
@@ -2285,6 +2415,7 @@
       }
     }
     function renderAlarms() {
+      refreshExactAlarmBanner();
       const upcoming = plans.map(p => ({ p, nxt: nextOccurrenceMs(p) })).filter(x => x.nxt).sort((a, b) => a.nxt.ms - b.nxt.ms);
       $("upcomingNotifList").innerHTML = upcoming.length
         ? upcoming.map(({ p, nxt }) => `
@@ -2301,7 +2432,8 @@
         : `<div style="text-align:center;padding:12px;color:var(--muted);">Henüz tetiklenen alarm yok.</div>`;
     }
     function renderEverything() {
-      $("topDateSub").textContent = new Date().toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" });
+      const dateTxt = new Date().toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" });
+      $("topDateSub").textContent = isAppOnline() ? dateTxt : `${dateTxt} · 📵 Çevrimdışı`;
       $("topActiveCount").textContent = `${plans.filter(p => !p.done).length} Aktif`;
       renderToday();
       renderAll();
@@ -2311,14 +2443,128 @@
       renderEmails();
     }
 
-    // ===== COMPOSER HELPERS =====
+    // ===== COMPOSER & SCROLLABLE WHEEL TIME PICKER =====
+    function initTimeWheels() {
+      if (wheelBuilt) return;
+      const wh = $("wheelH"), wm = $("wheelM");
+      if (!wh || !wm) return;
+      let hHtml = `<div class="wheel-spacer"></div>`;
+      for (let i = 0; i < 24; i++) {
+        hHtml += `<div class="wheel-item" data-v="${i}" onclick="tapWheelVal('h',${i})">${String(i).padStart(2, "0")}</div>`;
+      }
+      hHtml += `<div class="wheel-spacer"></div>`;
+      wh.innerHTML = hHtml;
+
+      let mHtml = `<div class="wheel-spacer"></div>`;
+      for (let i = 0; i < 60; i++) {
+        mHtml += `<div class="wheel-item" data-v="${i}" onclick="tapWheelVal('m',${i})">${String(i).padStart(2, "0")}</div>`;
+      }
+      mHtml += `<div class="wheel-spacer"></div>`;
+      wm.innerHTML = mHtml;
+
+      wh.addEventListener("scroll", () => handleWheelScroll("h"), { passive: true });
+      wm.addEventListener("scroll", () => handleWheelScroll("m"), { passive: true });
+      wheelBuilt = true;
+    }
+
+    function updateWheelHighlight() {
+      const hm = `${String(tpHour).padStart(2, "0")}:${String(tpMin).padStart(2, "0")}`;
+      if ($("wheelLivePreview")) $("wheelLivePreview").textContent = `⏰ Seçili Saat: ${hm}`;
+      const wh = $("wheelH"), wm = $("wheelM");
+      if (wh) {
+        wh.querySelectorAll(".wheel-item").forEach(el => {
+          el.classList.toggle("active", Number(el.dataset.v) === tpHour);
+        });
+      }
+      if (wm) {
+        wm.querySelectorAll(".wheel-item").forEach(el => {
+          el.classList.toggle("active", Number(el.dataset.v) === tpMin);
+        });
+      }
+    }
+
+    function syncWheelsToTime(h, m, smooth = false) {
+      initTimeWheels();
+      tpHour = ((Number(h) || 0) % 24 + 24) % 24;
+      tpMin = ((Number(m) || 0) % 60 + 60) % 60;
+      wheelProgrammaticUntil = Date.now() + (smooth ? 380 : 180);
+      const wh = $("wheelH"), wm = $("wheelM");
+      if (wh) {
+        try { wh.scrollTo({ top: tpHour * WHEEL_ROW_H, behavior: smooth ? "smooth" : "auto" }); }
+        catch { wh.scrollTop = tpHour * WHEEL_ROW_H; }
+      }
+      if (wm) {
+        try { wm.scrollTo({ top: tpMin * WHEEL_ROW_H, behavior: smooth ? "smooth" : "auto" }); }
+        catch { wm.scrollTop = tpMin * WHEEL_ROW_H; }
+      }
+      updateWheelHighlight();
+    }
+
+    function applyWheelSelectionToDraft(haptic = false) {
+      const hm = `${String(tpHour).padStart(2, "0")}:${String(tpMin).padStart(2, "0")}`;
+      updateWheelHighlight();
+      if (wheelLinkedToFirst || draftTimes.length <= 1) {
+        draftTimes = [hm];
+        wheelLinkedToFirst = true;
+        renderPickedTimes();
+      }
+      if (haptic && window.M11Android && window.M11Android.vibratePhone) {
+        try { window.M11Android.vibratePhone(20); } catch {}
+      }
+    }
+
+    function handleWheelScroll(unit) {
+      if (Date.now() < wheelProgrammaticUntil) return;
+      const el = unit === "h" ? $("wheelH") : $("wheelM");
+      if (!el) return;
+      const maxVal = unit === "h" ? 23 : 59;
+      const idx = Math.max(0, Math.min(maxVal, Math.round(el.scrollTop / WHEEL_ROW_H)));
+      const prev = unit === "h" ? tpHour : tpMin;
+      if (idx !== prev) {
+        if (unit === "h") tpHour = idx;
+        else tpMin = idx;
+        applyWheelSelectionToDraft(true);
+      }
+      clearTimeout(wheelScrollTmrs[unit]);
+      wheelScrollTmrs[unit] = setTimeout(() => {
+        if (Date.now() < wheelProgrammaticUntil) return;
+        const snapped = Math.max(0, Math.min(maxVal, Math.round(el.scrollTop / WHEEL_ROW_H)));
+        if (Math.abs(el.scrollTop - snapped * WHEEL_ROW_H) > 1) {
+          wheelProgrammaticUntil = Date.now() + 180;
+          try { el.scrollTo({ top: snapped * WHEEL_ROW_H, behavior: "smooth" }); }
+          catch { el.scrollTop = snapped * WHEEL_ROW_H; }
+        }
+      }, 110);
+    }
+
+    function tapWheelVal(unit, val) {
+      if (unit === "h") tpHour = val;
+      else tpMin = val;
+      syncWheelsToTime(tpHour, tpMin, true);
+      applyWheelSelectionToDraft(true);
+    }
+
+    function setWheelRelative(addMins) {
+      const d = new Date(Date.now() + addMins * 60000);
+      tpHour = d.getHours();
+      tpMin = d.getMinutes();
+      if (draftRepeat === "once" && $("fDate")) $("fDate").value = isoOf(d);
+      syncWheelsToTime(tpHour, tpMin, true);
+      applyWheelSelectionToDraft(true);
+    }
+
     function openTemplate(title, cat, rep, times) {
       openComposer(null);
       $("fTitle").value = title; draftCat = cat; draftRepeat = rep; draftTimes = [...times];
+      wheelLinkedToFirst = draftTimes.length <= 1;
       $("fHasAlarm").checked = draftTimes.length > 0;
       document.querySelectorAll("#catChips .chip").forEach(c => c.classList.toggle("active", c.dataset.c === draftCat));
       document.querySelectorAll("#repChips .chip").forEach(c => c.classList.toggle("active", c.dataset.r === draftRepeat));
       toggleAlarmFields(); updateRepeatUI(); renderPickedTimes();
+      if (draftTimes.length) {
+        const [h, m] = draftTimes[0].split(":").map(Number);
+        requestAnimationFrame(() => syncWheelsToTime(h, m, false));
+      }
     }
     function openComposer(id = null) {
       editId = id;
@@ -2330,11 +2576,12 @@
       draftRepeat = existing ? (existing.repeat || "once") : "once";
       draftTone = existing ? (existing.tone || "chime") : "chime";
       draftTimes = existing && Array.isArray(existing.times) ? [...existing.times] : [nextDefaultTime()];
+      wheelLinkedToFirst = draftTimes.length <= 1;
       $("fHasAlarm").checked = existing ? !!existing.hasAlarm : true;
       $("fDate").value = existing ? (existing.date || selectedDate) : selectedDate;
       $("fAutoDel").checked = existing ? !!existing.autoDelete : false;
       const [h, m] = (draftTimes[0] || "18:00").split(":").map(Number);
-      tpHour = isNaN(h) ? 18 : h; tpMin = isNaN(m) ? 0 : m; updateTpDisplay();
+      tpHour = isNaN(h) ? 18 : h; tpMin = isNaN(m) ? 0 : m;
       document.querySelectorAll("#catChips .chip").forEach(c => c.classList.toggle("active", c.dataset.c === draftCat));
       document.querySelectorAll("#repChips .chip").forEach(c => c.classList.toggle("active", c.dataset.r === draftRepeat));
       document.querySelectorAll("#toneChips .chip").forEach(c => c.classList.toggle("active", c.dataset.t === draftTone));
@@ -2342,21 +2589,48 @@
       document.querySelectorAll("#customDaysWrap .wd-btn").forEach(b => b.classList.toggle("on", wds.includes(Number(b.dataset.d))));
       toggleAlarmFields(); updateRepeatUI(); renderPickedTimes();
       $("composerBg").classList.remove("hidden");
+      initTimeWheels();
+      requestAnimationFrame(() => syncWheelsToTime(tpHour, tpMin, false));
     }
     function closeComposer() { $("composerBg").classList.add("hidden"); }
-    function nextDefaultTime() { const d = new Date(Date.now() + 30 * 60000); d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5, 0, 0); return `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; }
-    function updateTpDisplay() { $("tpH").textContent = String(tpHour).padStart(2, "0"); $("tpM").textContent = String(tpMin).padStart(2, "0"); }
-    function stepTime(unit, delta) { if (unit === "h") tpHour = (tpHour + delta + 24) % 24; else tpMin = (tpMin + delta + 60) % 60; updateTpDisplay(); }
-    function addPickedTime() { const hm = `${String(tpHour).padStart(2,"0")}:${String(tpMin).padStart(2,"0")}`; if (!draftTimes.includes(hm)) { draftTimes.push(hm); draftTimes.sort(); } renderPickedTimes(); }
-    function addQuickTime(hm) { if (!draftTimes.includes(hm)) { draftTimes.push(hm); draftTimes.sort(); } renderPickedTimes(); }
-    function removeDraftTime(hm) { draftTimes = draftTimes.filter(t => t !== hm); renderPickedTimes(); }
-    function renderPickedTimes() { $("pickedTimesBox").innerHTML = draftTimes.length ? draftTimes.map(t => `<span class="tag time" style="padding:5px 10px;font-size:11.5px;cursor:pointer;" onclick="removeDraftTime('${t}')">⏰ ${t} ✕</span>`).join("") : `<span style="font-size:11px;color:var(--muted);">+ Saat Ekle'ye dokun</span>`; }
+    function nextDefaultTime() { const d = new Date(Date.now() + 10 * 60000); d.setSeconds(0, 0); return `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; }
+    function addPickedTime() {
+      const hm = `${String(tpHour).padStart(2,"0")}:${String(tpMin).padStart(2,"0")}`;
+      if (!draftTimes.includes(hm)) { draftTimes.push(hm); draftTimes.sort(); }
+      wheelLinkedToFirst = false;
+      renderPickedTimes();
+      say(`⏰ ${hm} eklendi — başka saat için çarkı kaydır`);
+    }
+    function addQuickTime(hm) {
+      const [h, m] = hm.split(":").map(Number);
+      syncWheelsToTime(h, m, true);
+      if (wheelLinkedToFirst && draftTimes.length <= 1) {
+        draftTimes = [hm];
+      } else if (!draftTimes.includes(hm)) {
+        draftTimes.push(hm); draftTimes.sort();
+      }
+      renderPickedTimes();
+    }
+    function removeDraftTime(hm) {
+      draftTimes = draftTimes.filter(t => t !== hm);
+      if (draftTimes.length <= 1) wheelLinkedToFirst = true;
+      renderPickedTimes();
+    }
+    function renderPickedTimes() {
+      $("pickedTimesBox").innerHTML = draftTimes.length
+        ? draftTimes.map(t => `<span class="tag time" style="padding:5px 10px;font-size:11.5px;cursor:pointer;" onclick="removeDraftTime('${t}')">⏰ ${t} ✕</span>`).join("")
+        : `<span style="font-size:11px;color:var(--muted);">Saati kaydır veya + Ek Saat'e dokun</span>`;
+    }
     function pickCat(c, btn) { draftCat = c; document.querySelectorAll("#catChips .chip").forEach(x => x.classList.remove("active")); btn.classList.add("active"); }
     function pickRepeat(r, btn) { draftRepeat = r; document.querySelectorAll("#repChips .chip").forEach(x => x.classList.remove("active")); btn.classList.add("active"); updateRepeatUI(); }
     function pickDateOffset(days) { const d = new Date(); d.setDate(d.getDate() + days); $("fDate").value = isoOf(d); }
     function pickTone(t, btn) { draftTone = t; document.querySelectorAll("#toneChips .chip").forEach(x => x.classList.remove("active")); btn.classList.add("active"); if (window.M11Android && window.M11Android.previewAlarmTone) try { window.M11Android.previewAlarmTone(t, alertStyleStr()); } catch {} }
     function toggleWd(btn) { btn.classList.toggle("on"); }
-    function toggleAlarmFields() { $("alarmFieldsBox").classList.toggle("hidden", !$("fHasAlarm").checked); }
+    function toggleAlarmFields() {
+      const on = $("fHasAlarm").checked;
+      $("alarmFieldsBox").classList.toggle("hidden", !on);
+      if (on) requestAnimationFrame(() => syncWheelsToTime(tpHour, tpMin, false));
+    }
     function updateRepeatUI() { $("customDaysWrap").classList.toggle("hidden", draftRepeat !== "custom"); $("onceDateWrap").classList.toggle("hidden", draftRepeat !== "once"); }
 
     function savePlan() {
@@ -2505,9 +2779,17 @@
       persist(); syncNativeAlarm(p); renderEverything(); say(`⏰ ${mins} dk ertelendi`);
     }
     function sendTestNotif() {
-      if (window.M11Android && window.M11Android.showOsNotification) {
+      if (window.M11Android && window.M11Android.showPlanNotification) {
+        window.M11Android.showPlanNotification(
+          "Meleven Plan · Test",
+          "Sesli, titreşimli ve Samsung Watch 6 uyumlu plan bildirimi aktif! 🔥",
+          8801,
+          alertStyleStr(),
+          draftTone || "chime"
+        );
+        say("🔊 Sesli plan testi gönderildi!");
+      } else if (window.M11Android && window.M11Android.showOsNotification) {
         window.M11Android.showOsNotification("Meleven Plan · Test", "Turuncu-siyah bildirimler aktif! 🔥", 8801);
-        if (window.M11Android.previewAlarmTone) window.M11Android.previewAlarmTone("chime", alertStyleStr());
       } else say("🔔 Test bildirimi tetiklendi!");
     }
     function openSysNotifSettings() { if (window.M11Android && window.M11Android.openSystemNotificationSettings) window.M11Android.openSystemNotificationSettings(); }
@@ -2547,17 +2829,25 @@
     function checkMinuteTick() {
       const now = new Date(), ds = isoOf(now);
       const hm = `${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
-      let changed = false;
+      const minKey = `${ds}|${hm}`;
+      let changed = false, slotFired = false;
       plans.forEach(p => {
         if (!p.hasAlarm || p.done || !planOccursOn(p, ds) || !Array.isArray(p.times) || !p.times.includes(hm)) return;
         const slot = `${p.id}|${ds}|${hm}`;
         if (firedSlots.has(slot)) return;
         firedSlots.add(slot);
+        slotFired = true;
         historyLog.unshift({ title: p.title, at: `${hm} · ${ds}` });
         if (p.autoDelete && p.repeat === "once") { p._rm = true; changed = true; }
       });
       if (changed) { plans = plans.filter(p => !p._rm); persist(); }
-      renderEverything();
+      else if (slotFired) { persist(); }
+      if (slotFired || minKey !== lastTickMinute) {
+        lastTickMinute = minKey;
+        renderToday();
+        renderAlarms();
+        if (changed) renderAll();
+      }
     }
     function hexToRgbStr(hex) {
       const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || "#ff6a00");
@@ -2602,7 +2892,11 @@
       applyPlanPreset("#ff6a00", "#ffa048", "#ffbe55", "#070606", "#0f0b09", true, true);
     }
     function savePrefs() { prefs.vibrate = $("chkDefVib").checked; prefs.sound = $("chkDefSound").checked; try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {} resyncAllAlarms(); }
-    function checkOta() { if (window.M11Android && window.M11Android.checkOtaNow) { window.M11Android.checkOtaNow(); say("🔄 Güncelleme kontrol ediliyor..."); } else say("Meleven Plan v18.0 güncel ✓"); }
+    function checkOta() {
+      if (!isAppOnline()) { say("📵 Çevrimdışı mod — internet gelince otomatik güncellenir."); return; }
+      if (window.M11Android && window.M11Android.checkOtaNow) { window.M11Android.checkOtaNow(); say("🔄 Güncelleme kontrol ediliyor..."); }
+      else say("Meleven Plan v22.0 güncel ✓");
+    }
 
     // BOOT
     if (window.M11Android) {
@@ -2610,8 +2904,8 @@
         if (window.M11Android.setAutoConnect) window.M11Android.setAutoConnect(false);
         if (window.M11Android.setBgServiceEnabled) window.M11Android.setBgServiceEnabled(false);
         if (location.protocol !== "file:" && window.M11Android.disconnectToOffline) window.M11Android.disconnectToOffline();
-        // If running on older v14/v15 APK (lacks Watch 6, Dynamic Logo or Google Account native bridge), show 1-tap APK upgrade pill!
-        if (!window.M11Android.pickGoogleAccount || !window.M11Android.setThemeLauncherColor || !window.M11Android.getWatchStatusJson) {
+        // If running on older APK (lacks v22 exact-alarm/plan-sound bridge), show 1-tap APK upgrade pill!
+        if (!window.M11Android.showPlanNotification || !window.M11Android.canScheduleExactAlarms) {
           $("apkUpgradeBanner")?.classList.remove("hidden");
         }
         if (window.M11Android.getOtaVersion && $("verLabel")) $("verLabel").textContent = "v" + window.M11Android.getOtaVersion();
@@ -2629,9 +2923,23 @@
     loadNativeEmailsFromCache();
     refreshCapturedNotifs();
     renderEverything();
-    if (mailAccounts.length) syncEmailsNow(false);
-    setInterval(checkMinuteTick, 20000);
-    setInterval(() => { if (mailAccounts.length) syncEmailsNow(true); }, 45000);
+
+    // One-time silent upgrade: re-register all saved plans on v22 exact-clock engine + reboot registry!
+    if (window.M11Android && window.M11Android.showPlanNotification && localStorage.getItem("meleven_v22_alarm_migrated") !== "1") {
+      try {
+        plans.forEach(syncNativeAlarm);
+        localStorage.setItem("meleven_v22_alarm_migrated", "1");
+      } catch {}
+    }
+
+    if (mailAccounts.length && isAppOnline()) syncEmailsNow(false);
+    else if (!isAppOnline() && $("mailSyncInfo")) {
+      $("mailSyncInfo").textContent = "📵 Çevrimdışı mod — önbellekteki mailler gösteriliyor (planlar & alarmlar tam aktif)";
+    }
+    window.addEventListener("online", () => { renderEverything(); if (mailAccounts.length) syncEmailsNow(false); });
+    window.addEventListener("offline", () => { renderEverything(); });
+    setInterval(checkMinuteTick, 3000);
+    setInterval(() => { if (mailAccounts.length && isAppOnline()) syncEmailsNow(true); }, 45000);
   </script>
 </body>
 </html>

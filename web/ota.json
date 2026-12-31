@@ -1,8 +1,8 @@
 {
-  "uiVersion": "21.3.1",
-  "minApkCode": 213,
-  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v21.3/MelevenPlan-v21.3.apk",
-  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v21.3",
+  "uiVersion": "22.0.0",
+  "minApkCode": 220,
+  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v22.0/MelevenPlan-v22.apk",
+  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v22.0",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v21.3.1 (Oto OTA): İngilizce ve yabancı e-postalar için otomatik Türkçe çeviri (başlık + içerik + Orijinali Gör)!"
+  "notes": "Meleven Plan v22.0: Saniyesinde çalan sesli+titreşimli plan alarmları, kaydırmalı saat çarkı ve tam çevrimdışı mod!"
 }
