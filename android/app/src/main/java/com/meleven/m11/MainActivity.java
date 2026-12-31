@@ -5,10 +5,14 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlarmManager;
 import android.app.PendingIntent;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.content.BroadcastReceiver;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -56,15 +60,86 @@ public class MainActivity extends Activity {
     private static final int REQ_GOOGLE_ACCOUNT_PICKER = 4001;
     private static final int REQ_CALENDAR_PERM = 4002;
     private static final int REQ_BT_CONNECT_PERM = 4003;
+    private static final int REQ_BT_ENABLE = 4004;
 
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingReleaseUrl = OtaUpdateManager.RELEASES_PAGE_URL;
     private String pendingOpenTab = "";
     private boolean launchOtaTriggered = false;
+    private boolean pendingAutoWatchConnect = false;
+    private boolean btReceiverRegistered = false;
     private long lastBackPressMs = 0L;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private static volatile MainActivity foregroundActivity = null;
+
+    private final BroadcastReceiver btStateReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent == null) return;
+            String act = intent.getAction();
+            if (BluetoothDevice.ACTION_BOND_STATE_CHANGED.equals(act)) {
+                int st = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE);
+                if (st == BluetoothDevice.BOND_BONDED) {
+                    BluetoothDevice dev = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+                    if (dev != null && dev.getAddress() != null) {
+                        String boundAddr = WatchBridgeHelper.getBoundWatchAddress(MainActivity.this);
+                        if (boundAddr.equalsIgnoreCase(dev.getAddress())) {
+                            WatchBridgeHelper.connectAndBindWatchAsync(MainActivity.this, dev.getAddress(), WatchBridgeHelper.getBoundWatchName(MainActivity.this), resJson -> {
+                                final String safe = safeJson(resJson);
+                                mainHandler.post(() -> {
+                                    if (webView != null) {
+                                        webView.evaluateJavascript("if(window.onNativeWatchConnected){window.onNativeWatchConnected(" + safe + ");}", null);
+                                    }
+                                });
+                            });
+                            return;
+                        }
+                    }
+                }
+            }
+            pushWatchStatusToWeb(false);
+        }
+    };
+
+    private void pushWatchStatusToWeb(boolean toastResult) {
+        final String wJson = safeJson(WatchBridgeHelper.getWatchStatusJson(this));
+        mainHandler.post(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript("if(window.onNativeWatchStatus){window.onNativeWatchStatus(" + wJson + "," + toastResult + ");}", null);
+            }
+        });
+    }
+
+    private void continueAutoWatchConnectFlow() {
+        if (Build.VERSION.SDK_INT >= 31 && (!WatchBridgeHelper.hasBluetoothConnectPermission(this) || !WatchBridgeHelper.hasBluetoothScanPermission(this))) {
+            pendingAutoWatchConnect = true;
+            requestPermissions(new String[]{
+                    "android.permission.BLUETOOTH_CONNECT",
+                    "android.permission.BLUETOOTH_SCAN"
+            }, REQ_BT_CONNECT_PERM);
+            return;
+        }
+        if (!WatchBridgeHelper.isBluetoothEnabled(this)) {
+            pendingAutoWatchConnect = true;
+            try {
+                startActivityForResult(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), REQ_BT_ENABLE);
+            } catch (Exception e) {
+                WatchBridgeHelper.openBluetoothSettings(this);
+            }
+            return;
+        }
+        pendingAutoWatchConnect = false;
+        pushWatchStatusToWeb(true);
+        WatchBridgeHelper.startNearbyWatchScan(this, scanJson -> {
+            final String safe = safeJson(scanJson);
+            mainHandler.post(() -> {
+                if (webView != null) {
+                    webView.evaluateJavascript("if(window.onNativeBluetoothScanUpdate){window.onNativeBluetoothScanUpdate(" + safe + ");}", null);
+                }
+            });
+        });
+    }
 
     public static MainActivity getForegroundActivity() {
         return foregroundActivity;
@@ -237,6 +312,22 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         foregroundActivity = this;
+        if (!btReceiverRegistered) {
+            try {
+                IntentFilter f = new IntentFilter();
+                f.addAction(BluetoothAdapter.ACTION_STATE_CHANGED);
+                f.addAction(BluetoothDevice.ACTION_ACL_CONNECTED);
+                f.addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED);
+                f.addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
+                if (Build.VERSION.SDK_INT >= 33) {
+                    registerReceiver(btStateReceiver, f, Context.RECEIVER_EXPORTED);
+                } else {
+                    registerReceiver(btStateReceiver, f);
+                }
+                btReceiverRegistered = true;
+            } catch (Exception ignored) {}
+        }
+        pushWatchStatusToWeb(false);
         if (OtaUpdateManager.shouldAutoCheck(this)) {
             triggerOtaCheck(false);
         }
@@ -245,6 +336,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         if (foregroundActivity == this) foregroundActivity = null;
+        WatchBridgeHelper.stopNearbyWatchScan();
+        if (btReceiverRegistered) {
+            try { unregisterReceiver(btStateReceiver); } catch (Exception ignored) {}
+            btReceiverRegistered = false;
+        }
         super.onPause();
     }
 
@@ -259,16 +355,16 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
         } catch (Exception ignored) {
-            return 220;
+            return 230;
         }
     }
 
     private String getApkVersionName() {
         try {
             String vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            return vn != null ? vn : "22.0";
+            return vn != null ? vn : "23.0";
         } catch (Exception ignored) {
-            return "22.0";
+            return "23.0";
         }
     }
 
@@ -327,6 +423,15 @@ public class MainActivity extends Activity {
             filePathCallback = null;
             return;
         }
+        if (requestCode == REQ_BT_ENABLE) {
+            if (resultCode == Activity.RESULT_OK && pendingAutoWatchConnect) {
+                continueAutoWatchConnectFlow();
+            } else {
+                pendingAutoWatchConnect = false;
+                pushWatchStatusToWeb(false);
+            }
+            return;
+        }
         if (requestCode == REQ_GOOGLE_ACCOUNT_PICKER) {
             if (resultCode == Activity.RESULT_OK && data != null) {
                 String email = data.getStringExtra(AccountManager.KEY_ACCOUNT_NAME);
@@ -366,12 +471,12 @@ public class MainActivity extends Activity {
             return;
         }
         if (requestCode == REQ_BT_CONNECT_PERM) {
-            String wJson = safeJson(WatchBridgeHelper.getWatchStatusJson(this));
-            mainHandler.post(() -> {
-                if (webView != null) {
-                    webView.evaluateJavascript("if(window.onNativeWatchStatus){window.onNativeWatchStatus(" + wJson + ");}", null);
-                }
-            });
+            if (pendingAutoWatchConnect && WatchBridgeHelper.hasBluetoothConnectPermission(this)) {
+                continueAutoWatchConnectFlow();
+            } else {
+                pendingAutoWatchConnect = false;
+                pushWatchStatusToWeb(true);
+            }
         }
     }
 
@@ -833,7 +938,7 @@ public class MainActivity extends Activity {
             return LauncherIconManager.applyPendingIfNeeded(MainActivity.this, true);
         }
 
-        // ===== SAMSUNG GALAXY WATCH 6 / WEAR OS BRIDGE =====
+        // ===== UNIVERSAL ANDROID SMARTWATCH BLUETOOTH BRIDGE =====
         @JavascriptInterface
         public String getWatchStatusJson() {
             return WatchBridgeHelper.getWatchStatusJson(MainActivity.this);
@@ -850,30 +955,59 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void requestBluetoothWatchPermission() {
+        public void startBluetoothWatchConnect() {
+            mainHandler.post(() -> continueAutoWatchConnectFlow());
+        }
+
+        @JavascriptInterface
+        public void stopBluetoothWatchScan() {
             mainHandler.post(() -> {
-                if (Build.VERSION.SDK_INT >= 31 && !WatchBridgeHelper.hasBluetoothConnectPermission(MainActivity.this)) {
-                    requestPermissions(new String[]{"android.permission.BLUETOOTH_CONNECT"}, REQ_BT_CONNECT_PERM);
-                } else {
-                    String wJson = safeJson(WatchBridgeHelper.getWatchStatusJson(MainActivity.this));
-                    if (webView != null) {
-                        webView.evaluateJavascript("if(window.onNativeWatchStatus){window.onNativeWatchStatus(" + wJson + ");}", null);
-                    }
-                }
+                WatchBridgeHelper.stopNearbyWatchScan();
+                pushWatchStatusToWeb(false);
             });
         }
 
         @JavascriptInterface
+        public void selectBluetoothWatch(String address, String name) {
+            WatchBridgeHelper.connectAndBindWatchAsync(MainActivity.this, address, name, resJson -> {
+                final String safe = safeJson(resJson);
+                mainHandler.post(() -> {
+                    if (webView != null) {
+                        webView.evaluateJavascript("if(window.onNativeWatchConnected){window.onNativeWatchConnected(" + safe + ");}", null);
+                    }
+                });
+            });
+        }
+
+        @JavascriptInterface
+        public void disconnectBluetoothWatch() {
+            WatchBridgeHelper.clearBoundWatch(MainActivity.this);
+            pushWatchStatusToWeb(false);
+        }
+
+        @JavascriptInterface
+        public void openBluetoothSettings() {
+            mainHandler.post(() -> WatchBridgeHelper.openBluetoothSettings(MainActivity.this));
+        }
+
+        @JavascriptInterface
+        public void requestBluetoothWatchPermission() {
+            mainHandler.post(() -> continueAutoWatchConnectFlow());
+        }
+
+        @JavascriptInterface
         public void openGalaxyWearableApp() {
-            mainHandler.post(() -> WatchBridgeHelper.openGalaxyWearableSettings(MainActivity.this));
+            mainHandler.post(() -> WatchBridgeHelper.openBluetoothSettings(MainActivity.this));
         }
 
         @JavascriptInterface
         public void sendWatchTestNotification() {
+            String wName = WatchBridgeHelper.getBoundWatchName(MainActivity.this);
+            String head = !wName.isEmpty() ? ("⌚ " + wName + " · Test") : "⌚ Akıllı Saat · Test";
             PlanAlarmReceiver.postOsNotification(
                     MainActivity.this,
-                    "⌚ Meleven Plan · Saat Testi",
-                    "Samsung Galaxy Watch 6 bağlantısı hazır! Buradan erteleyebilir veya kapatabilirsin.",
+                    head,
+                    "Bluetooth akıllı saat bağlantısı aktif! Plan, e-posta ve tüm bildirimlerin artık saatine gider.",
                     8906,
                     "sound_vibrate",
                     "chime",

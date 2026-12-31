@@ -79,6 +79,37 @@
       background: rgba(var(--accent-rgb), 0.16); border: 1px solid rgba(var(--accent-rgb), 0.44); color: var(--accent-2);
     }
     .watch-badge.ok { background: rgba(34, 197, 94, 0.16); border-color: rgba(34, 197, 94, 0.5); color: #86efac; }
+    .watch-badge.bt { background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.5); color: #7dd3fc; }
+    .watch-hero {
+      display: flex; align-items: center; gap: 11px; padding: 11px 12px; border-radius: 16px;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.12), rgba(var(--accent-rgb), 0.08));
+      border: 1px solid rgba(56, 189, 248, 0.34); margin-bottom: 10px;
+    }
+    .watch-hero.connected {
+      background: linear-gradient(135deg, rgba(34, 197, 94, 0.15), rgba(56, 189, 248, 0.07));
+      border-color: rgba(34, 197, 94, 0.46);
+    }
+    .watch-ico {
+      position: relative; width: 44px; height: 44px; border-radius: 14px; flex-shrink: 0;
+      display: grid; place-items: center; font-size: 22px;
+      background: rgba(10, 7, 5, 0.85); border: 1px solid rgba(var(--accent-rgb), 0.36);
+    }
+    .watch-live-dot {
+      position: absolute; right: -2px; bottom: -2px; width: 11px; height: 11px;
+      border-radius: 50%; background: var(--muted); border: 2px solid #0b0807;
+    }
+    .watch-hero.connected .watch-live-dot { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+    .bt-dev-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 9px 10px; border-radius: 13px; margin-bottom: 6px;
+      background: rgba(255, 255, 255, 0.035); border: 1px solid var(--border);
+    }
+    .bt-dev-row.bound {
+      background: rgba(34, 197, 94, 0.09); border-color: rgba(34, 197, 94, 0.44);
+    }
+    .top-pills { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .pill.watch-mini { cursor: pointer; font-size: 10px; padding: 5px 8px; }
+    .pill.watch-mini.ok { background: rgba(34, 197, 94, 0.16); border-color: rgba(34, 197, 94, 0.5); color: #86efac; }
     .btn.google {
       background: linear-gradient(135deg, rgba(66, 133, 244, 0.28), rgba(52, 168, 83, 0.14));
       border-color: rgba(66, 133, 244, 0.62); color: #dbeafe;
@@ -455,10 +486,13 @@
       </svg>
       <div>
         <div class="b-title">Meleven <span>Plan</span></div>
-        <div id="topDateSub" class="b-sub">Planlama · E-Posta · Watch 6 · Google</div>
+        <div id="topDateSub" class="b-sub">Planlama · E-Posta · Bluetooth Saat</div>
       </div>
     </div>
-    <span id="topActiveCount" class="pill">0 Aktif</span>
+    <div class="top-pills">
+      <button id="topWatchPill" class="pill watch-mini" type="button" onclick="openWatchHub()">⌚ Saat</button>
+      <span id="topActiveCount" class="pill">0 Aktif</span>
+    </div>
   </header>
 
   <div id="toast" class="toast"></div>
@@ -466,8 +500,8 @@
   <!-- NATIVE APK UPGRADE BANNER -->
   <div id="apkUpgradeBanner" class="banner hidden">
     <div class="banner-txt">
-      <div id="apkBannerTitle">⚡ Yeni v22.0 APK Hazır!</div>
-      <span id="apkBannerSub">Sesli &amp; Saniyesinde Çalan Plan Alarmları · Kaydırmalı Saat Seçici · Tam Çevrimdışı Mod</span>
+      <div id="apkBannerTitle">⚡ Yeni v23.0 APK Hazır!</div>
+      <span id="apkBannerSub">Tüm Android Akıllı Saatler İçin Tek Dokunuşla Bluetooth Bağlantısı · Canlı Tarama &amp; Eşleştirme</span>
     </div>
     <button class="btn primary" style="padding:7px 11px;font-size:11px;white-space:nowrap;" onclick="installNativeApk()">⬆ Yükle</button>
   </div>
@@ -625,7 +659,7 @@
         </div>
         <div id="googleAccListNotifs" style="margin-bottom:8px;"></div>
         <div class="row" style="margin-bottom:0;">
-          <span style="font-size:11.5px;">⌚ Google Bildirimlerini Watch 6'ya İlet</span>
+          <span style="font-size:11.5px;">⌚ Google Bildirimlerini Akıllı Saate İlet</span>
           <input id="chkWatchGoogleQuick" type="checkbox" checked onchange="toggleWatchGoogle(this.checked)" />
         </div>
       </div>
@@ -704,14 +738,56 @@
       <div class="card">
         <div class="grid2">
           <button class="btn primary" onclick="openSysNotifSettings()">⚙️ Bildirim İzni</button>
-          <button class="btn" onclick="openGalaxyWearable()">⌚ Galaxy Wearable</button>
+          <button class="btn google" onclick="openWatchHub()">⌚ Bluetooth Saat</button>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- ==================== TAB 5: TEMA, SAAT 6 & AYARLAR ==================== -->
+  <!-- ==================== TAB 5: AKILLI SAAT (BLUETOOTH), TEMA & AYARLAR ==================== -->
   <section id="pane-settings" class="hidden">
+    <!-- UNIVERSAL ANDROID SMARTWATCH BLUETOOTH HUB (ALL BRANDS · 1-TAP) -->
+    <div id="watchHubCard" class="card glow">
+      <div class="kicker">
+        <span>⌚ AKILLI SAAT · BLUETOOTH (TÜM SAATLER)</span>
+        <span id="watchStatusBadge" class="watch-badge bt">🔵 Hazır</span>
+      </div>
+
+      <div id="watchHeroBox" class="watch-hero">
+        <div class="watch-ico">
+          ⌚
+          <span class="watch-live-dot"></span>
+        </div>
+        <div style="flex:1;min-width:0;">
+          <div id="watchHeroTitle" style="font-size:13.5px;font-weight:900;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Akıllı Saat Bağla</div>
+          <div id="watchHeroSub" style="font-size:11px;color:var(--sec);margin-top:2px;line-height:1.35;">Samsung, Xiaomi, Huawei, Amazfit, Garmin, Pixel, Fitbit ve tüm Android saatlere Bluetooth ile tek dokunuşla bağlan.</div>
+        </div>
+        <button id="btnUnbindWatch" class="mini-btn del hidden" type="button" onclick="unbindWatchNow()" title="Saat seçimini kaldır">✕</button>
+      </div>
+
+      <button id="btnBtWatchConnect" class="btn primary" type="button" style="width:100%;padding:12px;font-size:13px;margin-bottom:8px;" onclick="connectBluetoothWatchNow()">🔵 Bluetooth ile Saat Bağla / Tara</button>
+
+      <div class="grid2" style="margin-bottom:10px;">
+        <button class="btn" type="button" style="padding:8px 6px;font-size:11.5px;" onclick="sendWatchTest()">⌚ Saate Test Gönder</button>
+        <button class="btn" type="button" style="padding:8px 6px;font-size:11.5px;" onclick="openBluetoothWatchSettings()">⚙️ Bluetooth Ayarları</button>
+      </div>
+
+      <div id="watchScanBanner" class="hidden" style="padding:8px 10px;border-radius:12px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.36);font-size:11px;color:#bae6fd;font-weight:800;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <span>📡 Yakındaki Bluetooth saatler taranıyor...</span>
+        <button class="btn" type="button" style="padding:3px 8px;font-size:10px;" onclick="stopBtWatchScan()">Durdur</button>
+      </div>
+
+      <div id="watchDevicesList"></div>
+
+      <div class="row" style="margin-top:8px;margin-bottom:4px;">
+        <span style="font-size:12px;">⌚ Her Şeyi Saate Gönder (Plan · E-Posta · Google)</span>
+        <input id="chkWatchBridge" type="checkbox" checked onchange="toggleWatchBridge(this.checked)" />
+      </div>
+      <div id="watchStatusDetail" style="font-size:10.5px;color:var(--muted);line-height:1.4;">
+        Tek dokunuşla Bluetooth üzerinden bağlan — plan alarmları, gelen mailler ve tüm bildirimler saate otomatik aktarılır.
+      </div>
+    </div>
+
     <div class="card glow">
       <div class="kicker">🎨 TEMA &amp; DİNAMİK LOGO STÜDYOSU</div>
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;padding:10px;border-radius:16px;background:rgba(10,7,5,0.75);border:1px solid var(--border);">
@@ -765,30 +841,6 @@
       </div>
     </div>
 
-    <!-- SAMSUNG GALAXY WATCH 6 / WEAR OS NOTIFICATION BRIDGE -->
-    <div class="card glow">
-      <div class="kicker">
-        <span>⌚ SAMSUNG WATCH 6 / SAAT BİLDİRİMLERİ</span>
-        <span id="watchStatusBadge" class="watch-badge">⌚ Hazır</span>
-      </div>
-      <div class="row">
-        <span>⌚ Saate Bildirim Gönder (Watch 6)</span>
-        <input id="chkWatchBridge" type="checkbox" checked onchange="toggleWatchBridge(this.checked)" />
-      </div>
-      <div class="row">
-        <span>🔵 Google Bildirimlerini Saate İlet</span>
-        <input id="chkWatchGoogle" type="checkbox" checked onchange="toggleWatchGoogle(this.checked)" />
-      </div>
-      <div class="grid3" style="margin-bottom:8px;">
-        <button class="btn primary" style="padding:8px 5px;font-size:11px;" onclick="sendWatchTest()">⌚ Test Gönder</button>
-        <button class="btn" style="padding:8px 5px;font-size:11px;" onclick="detectWatchNow()">📡 Saati Algıla</button>
-        <button class="btn" style="padding:8px 5px;font-size:11px;" onclick="openGalaxyWearable()">⚙️ Wearable</button>
-      </div>
-      <div id="watchStatusDetail" style="font-size:10.5px;color:var(--sec);line-height:1.4;">
-        Samsung Galaxy Watch 6 bağlıyken plan, e-posta ve Google bildirimleri saate titreşimli iletilir (+15 dk Ertele / Tamam destekli). İlk seferde Galaxy Wearable → Bildirimler → Uygulama bildirimleri içinden <strong>Meleven Plan</strong>'ı açık tut.
-      </div>
-    </div>
-
     <div class="card">
       <div class="kicker">⚙️ BİLDİRİM &amp; UYGULAMA AYARLARI</div>
       <div class="row">
@@ -810,8 +862,8 @@
       </div>
       <div id="otaStatusTxt" style="font-size:11px;color:var(--amber);margin-top:10px;min-height:15px;"></div>
       <div style="font-size:10.5px;color:var(--muted);margin-top:8px;display:flex;justify-content:space-between;">
-        <span>Meleven Plan · Dinamik Logo #03 · Watch 6</span>
-        <strong id="verLabel" style="color:var(--amber);">v22.0</strong>
+        <span>Meleven Plan · Dinamik Logo #03 · Bluetooth Saat</span>
+        <strong id="verLabel" style="color:var(--amber);">v23.0</strong>
       </div>
     </div>
   </section>
@@ -1368,7 +1420,7 @@
       persist();
       syncNativeAlarm(item);
       renderEverything();
-      say(`✓ Plana & Saat 6 alarmına eklendi (${item.date} ${item.times[0]})`);
+      say(`✓ Plana & akıllı saat alarmına eklendi (${item.date} ${item.times[0]})`);
     }
 
     function turnGoogleNotifToPlan(id) {
@@ -1468,7 +1520,15 @@
       }
     }
 
-    // ===== SAMSUNG GALAXY WATCH 6 / WEAR OS CONTROLS =====
+    // ===== UNIVERSAL ANDROID SMARTWATCH BLUETOOTH HUB (ALL BRANDS) =====
+    window._btDeviceChoices = [];
+
+    function openWatchHub() {
+      switchTab("settings");
+      try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch {}
+      refreshWatchStatus();
+    }
+
     function refreshWatchStatus() {
       if (window.M11Android && window.M11Android.getWatchStatusJson) {
         try {
@@ -1478,15 +1538,40 @@
       renderWatchStatus();
     }
 
-    window.onNativeWatchStatus = function(st) {
+    window.onNativeWatchStatus = function(st, showToast) {
       if (st) watchStatus = st;
       renderWatchStatus();
-      if (st && st.isWatchConnected && st.connectedWatchName) {
-        say(`⌚ ${st.connectedWatchName} bağlı!`);
-      } else if (st && Array.isArray(st.pairedWatches) && st.pairedWatches.length) {
-        say(`⌚ Eşleşmiş saat bulundu: ${st.pairedWatches[0]}`);
+      if (!showToast || !st) return;
+      if (st.isWatchConnected && st.connectedWatchName) {
+        const bat = (typeof st.battery === "number" && st.battery >= 0) ? ` (🔋%${st.battery})` : "";
+        say(`⌚ ${st.connectedWatchName}${bat} bağlı — tüm bildirimler aktif!`);
+      } else if (Array.isArray(st.pairedWatchDevices) && st.pairedWatchDevices.length) {
+        say(`⌚ ${st.pairedWatchDevices.length} Bluetooth saat bulundu — dokunup bağla!`);
+      } else if (st.btEnabled === false) {
+        say("🔵 Bluetooth kapalı — açıp tekrar dokun.");
       } else {
-        say("⌚ Galaxy Wearable üzerinden saat bağlantısını kontrol et.");
+        say("📡 Yakındaki Bluetooth saatler taranıyor...");
+      }
+    };
+
+    window.onNativeBluetoothScanUpdate = function(st) {
+      if (st) watchStatus = st;
+      renderWatchStatus();
+    };
+
+    window.onNativeWatchConnected = function(res) {
+      if (!res) return;
+      if (res.status) watchStatus = res.status;
+      else refreshWatchStatus();
+      renderWatchStatus();
+      if (res.ok) {
+        if (res.pairingStarted) {
+          say(`🔵 ${res.name || "Saat"} için Bluetooth eşleştirme istendi — ekrandan onayla!`);
+        } else {
+          say(`✅ ${res.name || "Akıllı Saat"} bağlandı — her şey otomatik aktarılacak!`);
+        }
+      } else {
+        say(`⚠️ ${res.error || "Saat bağlanamadı"}`);
       }
     };
 
@@ -1494,43 +1579,220 @@
       const enabled = watchStatus.enabled !== false;
       const gFwd = watchStatus.googleForward !== false;
       if ($("chkWatchBridge")) $("chkWatchBridge").checked = enabled;
-      if ($("chkWatchGoogle")) $("chkWatchGoogle").checked = gFwd;
       if ($("chkWatchGoogleQuick")) $("chkWatchGoogleQuick").checked = gFwd;
 
       const badge = $("watchStatusBadge");
+      const hero = $("watchHeroBox");
+      const hTitle = $("watchHeroTitle");
+      const hSub = $("watchHeroSub");
+      const unbindBtn = $("btnUnbindWatch");
+      const topPill = $("topWatchPill");
+      const scanBan = $("watchScanBanner");
+      const connectBtn = $("btnBtWatchConnect");
+      const devList = $("watchDevicesList");
       const detail = $("watchStatusDetail");
-      if (!badge) return;
-      if (!enabled) {
-        badge.className = "watch-badge";
-        badge.textContent = "⌚ Kapalı";
-      } else if (watchStatus.isWatchConnected && watchStatus.connectedWatchName) {
-        badge.className = "watch-badge ok";
-        badge.textContent = `⌚ ${watchStatus.connectedWatchName} Bağlı`;
-      } else if (Array.isArray(watchStatus.pairedWatches) && watchStatus.pairedWatches.length) {
-        badge.className = "watch-badge ok";
-        badge.textContent = `⌚ ${watchStatus.pairedWatches[0]}`;
-      } else if (watchStatus.galaxyWearableInstalled || watchStatus.watchPluginInstalled) {
-        badge.className = "watch-badge ok";
-        badge.textContent = "⌚ Galaxy Wearable Hazır";
-      } else {
-        badge.className = "watch-badge";
-        badge.textContent = "⌚ Wear OS Hazır";
+
+      const batTxt = (typeof watchStatus.battery === "number" && watchStatus.battery >= 0) ? ` · 🔋%${watchStatus.battery}` : "";
+      const activeName = watchStatus.connectedWatchName || watchStatus.boundName || "";
+      const activeBrand = watchStatus.connectedWatchBrand || watchStatus.boundBrand || "Bluetooth Saat";
+      const isConn = !!watchStatus.isWatchConnected && !!activeName;
+      const hasBound = !!watchStatus.boundAddress;
+      const btOn = watchStatus.btEnabled !== false;
+      const permOk = watchStatus.btPermissionGranted !== false;
+
+      if (topPill) {
+        if (isConn && enabled) {
+          topPill.className = "pill watch-mini ok";
+          topPill.textContent = `⌚ ${activeName.length > 11 ? activeName.slice(0, 10) + "…" : activeName}`;
+        } else if (hasBound && enabled) {
+          topPill.className = "pill watch-mini";
+          topPill.textContent = "⌚ Hazır";
+        } else {
+          topPill.className = "pill watch-mini";
+          topPill.textContent = "⌚ Saat";
+        }
       }
+
+      if (scanBan) scanBan.classList.toggle("hidden", !watchStatus.scanning);
+      if (unbindBtn) unbindBtn.classList.toggle("hidden", !hasBound);
+      if (hero) hero.classList.toggle("connected", isConn && enabled);
+
+      if (badge) {
+        if (!enabled) {
+          badge.className = "watch-badge";
+          badge.textContent = "⌚ Kapalı";
+        } else if (!btOn && permOk) {
+          badge.className = "watch-badge bt";
+          badge.textContent = "🔵 BT Kapalı";
+        } else if (isConn) {
+          badge.className = "watch-badge ok";
+          badge.textContent = `🟢 Bağlı${batTxt}`;
+        } else if (watchStatus.scanning) {
+          badge.className = "watch-badge bt";
+          badge.textContent = "📡 Taranıyor...";
+        } else if (hasBound) {
+          badge.className = "watch-badge bt";
+          badge.textContent = "⌚ Eşli";
+        } else {
+          badge.className = "watch-badge bt";
+          badge.textContent = "🔵 Bluetooth";
+        }
+      }
+
+      if (hTitle && hSub) {
+        if (!enabled) {
+          hTitle.textContent = "Saat Aktarımı Kapalı";
+          hSub.textContent = "Aşağıdaki anahtarı açınca tüm plan, e-posta ve bildirimler Bluetooth saatine gider.";
+        } else if (!btOn && permOk) {
+          hTitle.textContent = "Bluetooth Kapalı";
+          hSub.textContent = "Aşağıdaki tuşa bas; Bluetooth otomatik açılsın ve saatin bağlansın.";
+        } else if (isConn) {
+          hTitle.textContent = `${activeName}${batTxt}`;
+          hSub.textContent = `🟢 ${activeBrand} · Bluetooth bağlı · Plan, e-posta ve tüm bildirimler aktif ✓`;
+        } else if (hasBound) {
+          hTitle.textContent = activeName || "Kayıtlı Akıllı Saat";
+          hSub.textContent = `${activeBrand} · Bluetooth bağlantısı bekleniyor — saat açık ve yakındayken otomatik bağlanır.`;
+        } else {
+          hTitle.textContent = "Tüm Android Saatlerle Uyumlu";
+          hSub.textContent = "Samsung, Xiaomi, Huawei, Amazfit, Garmin, Pixel, Fitbit ve tüm Bluetooth saatlere tek tıkla bağlan.";
+        }
+      }
+
+      if (connectBtn) {
+        if (!btOn && permOk) connectBtn.textContent = "🔵 Bluetooth'u Aç ve Saat Bağla";
+        else if (watchStatus.scanning) connectBtn.textContent = "📡 Bluetooth Saatler Aranıyor...";
+        else if (isConn) connectBtn.textContent = "🔄 Başka Saat Tara / Yenile";
+        else connectBtn.textContent = "🔵 Bluetooth ile Saat Bağla / Tara";
+      }
+
+      if (devList) {
+        window._btDeviceChoices = [];
+        const addChoice = d => {
+          const idx = window._btDeviceChoices.length;
+          window._btDeviceChoices.push({ address: d.address, name: d.name });
+          return idx;
+        };
+
+        const pairedWatches = Array.isArray(watchStatus.pairedWatchDevices) ? watchStatus.pairedWatchDevices : [];
+        const nearbyDevs = Array.isArray(watchStatus.nearbyScannedDevices) ? watchStatus.nearbyScannedDevices : [];
+        const otherDevs = Array.isArray(watchStatus.otherBluetoothDevices) ? watchStatus.otherBluetoothDevices : [];
+
+        let html = "";
+        if (pairedWatches.length) {
+          html += `<div style="font-size:10px;font-weight:900;letter-spacing:0.8px;color:var(--amber);margin:4px 0 6px;">EŞLİ AKILLI SAATLER</div>`;
+          html += pairedWatches.map(d => {
+            const ci = addChoice(d);
+            const bStr = (typeof d.battery === "number" && d.battery >= 0) ? ` · 🔋%${d.battery}` : "";
+            const stStr = d.connected ? `🟢 Bağlı${bStr}` : `🔵 Eşli${bStr}`;
+            return `
+              <div class="bt-dev-row ${d.isBound ? "bound" : ""}">
+                <div style="min-width:0;flex:1;">
+                  <div style="font-size:12.5px;font-weight:900;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">⌚ ${esc(d.name)}</div>
+                  <div style="font-size:10px;color:var(--sec);margin-top:1px;">${esc(d.brand || "Bluetooth Saat")} · ${stStr}</div>
+                </div>
+                <button class="btn ${d.isBound ? "" : "primary"}" type="button" style="padding:6px 10px;font-size:11px;white-space:nowrap;" onclick="selectBtDevice(${ci})">${d.isBound ? "✓ Bağlı" : "🔗 Bağla"}</button>
+              </div>`;
+          }).join("");
+        }
+
+        if (nearbyDevs.length) {
+          const sortedNearby = [...nearbyDevs].sort((a, b) => Number(!!b.isWatch) - Number(!!a.isWatch) || (b.rssi || -99) - (a.rssi || -99));
+          html += `<div style="font-size:10px;font-weight:900;letter-spacing:0.8px;color:#7dd3fc;margin:8px 0 6px;">📡 YAKINDAKİ BLUETOOTH CİHAZLAR</div>`;
+          html += sortedNearby.slice(0, 12).map(d => {
+            const ci = addChoice(d);
+            return `
+              <div class="bt-dev-row">
+                <div style="min-width:0;flex:1;">
+                  <div style="font-size:12px;font-weight:800;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${d.isWatch ? "⌚" : "🔵"} ${esc(d.name)}</div>
+                  <div style="font-size:10px;color:var(--muted);margin-top:1px;">${esc(d.brand || "Bluetooth")} · Sinyal ${d.rssi || ""} dBm</div>
+                </div>
+                <button class="btn primary" type="button" style="padding:6px 10px;font-size:10.5px;white-space:nowrap;" onclick="selectBtDevice(${ci})">🔗 Eşleştir</button>
+              </div>`;
+          }).join("");
+        }
+
+        if (otherDevs.length) {
+          html += `
+            <details style="margin-top:6px;">
+              <summary style="font-size:11px;color:var(--sec);cursor:pointer;padding:4px 2px;">📱 Saatin listede yok mu? Diğer eşli Bluetooth cihazları (${otherDevs.length})</summary>
+              <div style="margin-top:6px;">
+                ${otherDevs.map(d => {
+                  const ci = addChoice(d);
+                  return `
+                    <div class="bt-dev-row">
+                      <div style="min-width:0;flex:1;">
+                        <div style="font-size:12px;font-weight:800;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🔵 ${esc(d.name)}</div>
+                        <div style="font-size:10px;color:var(--muted);">${d.connected ? "🟢 Bağlı" : "Eşli Bluetooth cihazı"}</div>
+                      </div>
+                      <button class="btn" type="button" style="padding:5px 9px;font-size:10.5px;white-space:nowrap;" onclick="selectBtDevice(${ci})">⌚ Saat Yap</button>
+                    </div>`;
+                }).join("")}
+              </div>
+            </details>`;
+        }
+
+        devList.innerHTML = html;
+      }
+
       if (detail) {
-        const pairedTxt = (Array.isArray(watchStatus.pairedWatches) && watchStatus.pairedWatches.length)
-          ? `Eşleşmiş saat: <strong>${esc(watchStatus.pairedWatches.join(", "))}</strong>. `
-          : "";
-        detail.innerHTML = `${pairedTxt}Samsung Galaxy Watch 6 bağlıyken plan, e-posta ve Google bildirimleri saate titreşimli iletilir (+15 dk Ertele / Tamam destekli). İlk seferde Galaxy Wearable → Bildirimler → Uygulama bildirimleri içinden <strong>Meleven Plan</strong>'ı açık tut.`;
+        const bleNote = watchStatus.directBleAlertReady ? " · Doğrudan BLE uyarı destekli ✓" : "";
+        detail.textContent = `Sadece Bluetooth bağlantısı yeterlidir — marka fark etmeksizin tüm Android saatlere plan, e-posta ve Google bildirimleri otomatik gider${bleNote}.`;
+      }
+    }
+
+    function connectBluetoothWatchNow() {
+      if (window.M11Android && window.M11Android.startBluetoothWatchConnect) {
+        window.M11Android.startBluetoothWatchConnect();
+        say("🔵 Bluetooth saat aranıyor ve bağlanıyor...");
+      } else if (window.M11Android && window.M11Android.requestBluetoothWatchPermission) {
+        window.M11Android.requestBluetoothWatchPermission();
+      } else {
+        say("Bluetooth saat bağlantısı yalnızca Android uygulamasında çalışır.");
+      }
+    }
+
+    function stopBtWatchScan() {
+      if (window.M11Android && window.M11Android.stopBluetoothWatchScan) {
+        window.M11Android.stopBluetoothWatchScan();
+      }
+    }
+
+    function selectBtDevice(idx) {
+      const d = window._btDeviceChoices && window._btDeviceChoices[idx];
+      if (!d || !d.address) return;
+      if (window.M11Android && window.M11Android.selectBluetoothWatch) {
+        say(`⌚ ${d.name} bağlanıyor...`);
+        window.M11Android.selectBluetoothWatch(d.address, d.name || "Akıllı Saat");
+      } else {
+        say("Önce üstten yeni v23.0 APK'yı yükle!");
+      }
+    }
+
+    function unbindWatchNow() {
+      if (window.M11Android && window.M11Android.disconnectBluetoothWatch) {
+        window.M11Android.disconnectBluetoothWatch();
+        say("Saat seçimi kaldırıldı — istediğin başka saati seçebilirsin.");
+      }
+    }
+
+    function openBluetoothWatchSettings() {
+      if (window.M11Android && window.M11Android.openBluetoothSettings) {
+        window.M11Android.openBluetoothSettings();
+      } else if (window.M11Android && window.M11Android.openGalaxyWearableApp) {
+        window.M11Android.openGalaxyWearableApp();
+      } else {
+        say("Bluetooth ayarları yalnızca telefonda açılır.");
       }
     }
 
     function toggleWatchBridge(on) {
       watchStatus.enabled = !!on;
+      watchStatus.googleForward = !!on;
       if (window.M11Android && window.M11Android.setWatchBridgeEnabled) {
         window.M11Android.setWatchBridgeEnabled(!!on);
       }
       renderWatchStatus();
-      say(on ? "⌚ Watch 6 bildirim aktarımı AÇILDI!" : "⌚ Saat aktarımı kapatıldı (yalnız telefon)");
+      say(on ? "⌚ Tüm bildirimlerin saate aktarımı AÇILDI!" : "⌚ Saat aktarımı kapatıldı (yalnız telefon)");
     }
 
     function toggleWatchGoogle(on) {
@@ -1539,29 +1801,17 @@
         window.M11Android.setGoogleWatchForwardEnabled(!!on);
       }
       renderWatchStatus();
-      say(on ? "⌚ Google bildirimleri Watch 6'ya iletilecek ✓" : "Google bildirim saat aktarımı kapatıldı");
+      say(on ? "⌚ Google bildirimleri akıllı saate iletilecek ✓" : "Google bildirim saat aktarımı kapatıldı");
     }
 
-    function detectWatchNow() {
-      if (window.M11Android && window.M11Android.requestBluetoothWatchPermission) {
-        window.M11Android.requestBluetoothWatchPermission();
-      } else {
-        say("Saat algılama yalnızca Android uygulamasında çalışır.");
-      }
-    }
-
-    function openGalaxyWearable() {
-      if (window.M11Android && window.M11Android.openGalaxyWearableApp) {
-        window.M11Android.openGalaxyWearableApp();
-      } else {
-        say("Galaxy Wearable uygulaması yalnızca telefonda açılır.");
-      }
-    }
+    function detectWatchNow() { connectBluetoothWatchNow(); }
+    function openGalaxyWearable() { openBluetoothWatchSettings(); }
 
     function sendWatchTest() {
       if (window.M11Android && window.M11Android.sendWatchTestNotification) {
         window.M11Android.sendWatchTestNotification();
-        say("⌚ Galaxy Watch 6 test bildirimi gönderildi!");
+        const nm = watchStatus.connectedWatchName || watchStatus.boundName || "Akıllı Saat";
+        say(`⌚ ${nm} test bildirimi gönderildi!`);
       } else {
         sendTestNotif();
       }
@@ -1730,7 +1980,7 @@
         if ($("mailSyncInfo")) {
           $("mailSyncInfo").textContent = mailAccounts.length
             ? `📵 Çevrimdışı mod — önbellekteki ${allEmails.length} mail gösteriliyor (planlar & alarmlar tam aktif)`
-            : "📵 Çevrimdışı mod — internet yokken tüm plan, alarm ve Watch 6 özellikleri çalışır.";
+            : "📵 Çevrimdışı mod — internet yokken tüm plan, alarm ve Bluetooth saat özellikleri çalışır.";
         }
         return;
       }
@@ -2123,7 +2373,7 @@
         return;
       }
       if (!isAppOnline()) {
-        readingOrigBody = "📵 Çevrimdışı mod: E-posta içeriğini sunucudan indirmek için internet gerekir.\n\n(Tüm planlar, zamanlanmış alarmlar, ses/titreşim ve Samsung Watch 6 bildirimleri internetsiz tam çalışır.)";
+        readingOrigBody = "📵 Çevrimdışı mod: E-posta içeriğini sunucudan indirmek için internet gerekir.\n\n(Tüm planlar, zamanlanmış alarmlar, ses/titreşim ve Bluetooth akıllı saat bildirimleri internetsiz tam çalışır.)";
         $("mrBody").textContent = readingOrigBody;
         $("mailReadBg").classList.remove("hidden");
         return;
@@ -2782,7 +3032,7 @@
       if (window.M11Android && window.M11Android.showPlanNotification) {
         window.M11Android.showPlanNotification(
           "Meleven Plan · Test",
-          "Sesli, titreşimli ve Samsung Watch 6 uyumlu plan bildirimi aktif! 🔥",
+          "Sesli, titreşimli ve Bluetooth akıllı saat uyumlu plan bildirimi aktif! 🔥",
           8801,
           alertStyleStr(),
           draftTone || "chime"
@@ -2895,7 +3145,7 @@
     function checkOta() {
       if (!isAppOnline()) { say("📵 Çevrimdışı mod — internet gelince otomatik güncellenir."); return; }
       if (window.M11Android && window.M11Android.checkOtaNow) { window.M11Android.checkOtaNow(); say("🔄 Güncelleme kontrol ediliyor..."); }
-      else say("Meleven Plan v22.0 güncel ✓");
+      else say("Meleven Plan v23.0 güncel ✓");
     }
 
     // BOOT
@@ -2904,8 +3154,8 @@
         if (window.M11Android.setAutoConnect) window.M11Android.setAutoConnect(false);
         if (window.M11Android.setBgServiceEnabled) window.M11Android.setBgServiceEnabled(false);
         if (location.protocol !== "file:" && window.M11Android.disconnectToOffline) window.M11Android.disconnectToOffline();
-        // If running on older APK (lacks v22 exact-alarm/plan-sound bridge), show 1-tap APK upgrade pill!
-        if (!window.M11Android.showPlanNotification || !window.M11Android.canScheduleExactAlarms) {
+        // If running on older APK (lacks v23 universal Bluetooth smartwatch bridge), show 1-tap APK upgrade pill!
+        if (!window.M11Android.startBluetoothWatchConnect || !window.M11Android.selectBluetoothWatch) {
           $("apkUpgradeBanner")?.classList.remove("hidden");
         }
         if (window.M11Android.getOtaVersion && $("verLabel")) $("verLabel").textContent = "v" + window.M11Android.getOtaVersion();

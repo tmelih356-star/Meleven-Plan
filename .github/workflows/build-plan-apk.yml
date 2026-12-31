@@ -56,29 +56,29 @@ jobs:
       - name: Prepare Release Files
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v22.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v23.apk
           cp android/app/build/outputs/apk/release/app-release.apk dist/Meleven-Plan.apk
-          (cd dist && zip -9 MelevenPlan-v22-APK.zip MelevenPlan-v22.apk)
+          (cd dist && zip -9 MelevenPlan-v23-APK.zip MelevenPlan-v23.apk)
           ls -lh dist/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Meleven-Plan-v22.0-APK
+          name: Meleven-Plan-v23.0-APK
           path: dist/
 
-      - name: Publish Clean v22.0 GitHub Release
+      - name: Publish Clean v23.0 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v22.0
-          name: Meleven Plan v22.0 — Android APK
+          tag_name: v23.0
+          name: Meleven Plan v23.0 — Android APK
           body: |
-            ## Meleven Plan v22.0 — Sesli & Anında Çalan Alarmlar, Kaydırmalı Saat Seçici, Çevrimdışı Mod
-            - **Anında & Sesli Plan Alarmları:** `USE_EXACT_ALARM` + `setAlarmClock` ile planlar süre gelir gelmez `:00` saniyesinde gecikmesiz çalar; kilit ekranda bile güçlü `USAGE_ALARM` sesi + titreşim + Samsung Watch 6 bildirimi verir.
-            - **Kaydırmalı Saat Çarkı:** Plan saatleri artık dokunmatik dikey kaydırmalı Saat/Dakika çarkı ve `+1 dk / +5 dk / +15 dk / +1 sa` hızlı tuşlarıyla saniyeler içinde ayarlanır.
-            - **Tam Çevrimdışı Mod:** E-posta senkronizasyonu ve çeviri hariç tüm planlar, alarmlar, ses/titreşim, tema/logo ve Watch 6 bildirimleri internetsiz çalışır (yeniden başlatma sonrası da korunur).
+            ## Meleven Plan v23.0 — Evrensel Bluetooth Akıllı Saat Bağlantısı
+            - **Tüm Android Saatlerle Uyumlu:** Samsung Galaxy Watch, Xiaomi/Redmi Watch & Mi Band, Huawei Watch/Fit, Amazfit/Zepp, Garmin, Pixel Watch, TicWatch, Oppo, OnePlus, Fitbit, Honor, Haylou, QCY ve tüm Bluetooth akıllı saatler!
+            - **Tek Dokunuşla Saf Bluetooth Bağlantısı:** Ek yardımcı uygulamalarla uğraşmadan doğrudan Bluetooth izni, otomatik Bluetooth açma, eşli saatleri anında algılama, uygulama içi canlı Bluetooth tarama + eşleştirme (`createBond`) ve canlı pil seviyesi okuma.
+            - **Her Şey Otomatik Bağlı:** Bir kez Bluetooth'tan bağlayınca plan alarmları, gelen e-postalar ve Google bildirimleri hem evrensel Android saat köprüsüyle hem de destekleyen saatlerde doğrudan BLE uyarı servisiyle (0x1811 / 0x1802) otomatik iletilir.
           files: |
-            dist/MelevenPlan-v22.apk
-            dist/MelevenPlan-v22-APK.zip
+            dist/MelevenPlan-v23.apk
+            dist/MelevenPlan-v23-APK.zip
             dist/Meleven-Plan.apk
           make_latest: true

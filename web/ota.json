@@ -1,8 +1,8 @@
 {
-  "uiVersion": "22.0.0",
-  "minApkCode": 220,
-  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v22.0/MelevenPlan-v22.apk",
-  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v22.0",
+  "uiVersion": "23.0.0",
+  "minApkCode": 230,
+  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v23.0/MelevenPlan-v23.apk",
+  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v23.0",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v22.0: Saniyesinde çalan sesli+titreşimli plan alarmları, kaydırmalı saat çarkı ve tam çevrimdışı mod!"
+  "notes": "Meleven Plan v23.0: Tüm Android akıllı saatler için tek dokunuşla doğrudan Bluetooth bağlantı, canlı tarama, eşleştirme ve otomatik tüm bildirim aktarımı!"
 }

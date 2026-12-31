@@ -8,9 +8,11 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Samsung Galaxy Watch 6 / Wear OS detection (optional runtime permission) -->
+    <!-- Universal Android Smartwatch Bluetooth Auto-Connect, Scan & Direct BLE Alerts -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
     <!-- Direct Google Calendar sync for connected mobile Google accounts (optional runtime permission) -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
 

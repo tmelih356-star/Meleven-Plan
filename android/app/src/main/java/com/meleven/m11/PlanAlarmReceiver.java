@@ -247,13 +247,13 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
             }
 
             // 1) Plan Alerts Channel: IMPORTANCE_HIGH + vibration + valid quiet trigger WAV
-            //    -> Watch 6 wakes, vibrates & chimes; Phone plays loud crisp USAGE_ALARM custom melody with ZERO double-ding!
+            //    -> Any connected Android smartwatch wakes & vibrates; Phone plays loud crisp USAGE_ALARM custom melody with ZERO double-ding!
             NotificationChannel cPlan = new NotificationChannel(
                     CH_PLAN_ALERT,
-                    "Plan Hatırlatıcıları (Sesli & Watch 6)",
+                    "Plan Hatırlatıcıları (Sesli & Akıllı Saat)",
                     NotificationManager.IMPORTANCE_HIGH
             );
-            cPlan.setDescription("Plan alarmları (telefon sesli + Samsung Watch 6 titreşimli)");
+            cPlan.setDescription("Plan alarmları (telefon sesli + Bluetooth akıllı saat titreşimli)");
             cPlan.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             cPlan.enableLights(true);
             cPlan.setLightColor(0xFFFF6A00);
@@ -266,10 +266,10 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
             cPlan.setSound(rawSoundUriByName(ctx, "tone_watch_trigger"), notifAttrs);
             nm.createNotificationChannel(cPlan);
 
-            // 2) Email & Google Channel: real crisp tone_mail.wav + vibration + Watch 6 compatible
+            // 2) Email & Google Channel: real crisp tone_mail.wav + vibration + universal smartwatch compatible
             NotificationChannel cMail = new NotificationChannel(
                     CH_MAIL_WATCH,
-                    "E-Posta & Google Bildirimleri (Watch 6)",
+                    "E-Posta & Google Bildirimleri (Akıllı Saat)",
                     NotificationManager.IMPORTANCE_HIGH
             );
             cMail.setDescription("Gelen Gmail/IMAP e-posta ve Google Takvim bildirimleri");
@@ -419,6 +419,9 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
         }
 
         nm.notify(notifId, nb.build());
+        if (watchEnabled && !"silent".equals(style)) {
+            WatchBridgeHelper.pushDirectBleAlertIfSupported(ctx, safeTitle, safeBody);
+        }
         if (!isMailOrGoogle) {
             NotificationVaultStore.saveCaptured(ctx, "meleven.plan", "Plan Alarmı", safeTitle, safeBody, System.currentTimeMillis());
         }
