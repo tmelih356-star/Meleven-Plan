@@ -511,6 +511,10 @@
       </div>
 
       <div id="mailAccBar" class="chip-bar"></div>
+      <div class="row" style="margin-bottom:8px;">
+        <span style="font-size:11.5px;">🌐 Yabancı Mailleri Oto Türkçe Yap</span>
+        <input id="chkAutoTrMail" type="checkbox" checked onchange="toggleAutoTrMail(this.checked)" />
+      </div>
       <input id="inpMailSearch" class="inp" type="search" placeholder="Gönderen, konu veya hesap ara..." oninput="renderEmails()" style="margin-bottom:8px;" />
       <div id="mailSyncInfo" style="font-size:11px;color:var(--sec);margin-bottom:8px;">Google hesabını bağlayınca bütün maillerin anında buraya düşer.</div>
       <div id="mailList"></div>
@@ -742,7 +746,7 @@
       <div id="otaStatusTxt" style="font-size:11px;color:var(--amber);margin-top:10px;min-height:15px;"></div>
       <div style="font-size:10.5px;color:var(--muted);margin-top:8px;display:flex;justify-content:space-between;">
         <span>Meleven Plan · Dinamik Logo #03 · Watch 6</span>
-        <strong id="verLabel" style="color:var(--amber);">v21.3</strong>
+        <strong id="verLabel" style="color:var(--amber);">v21.3.1</strong>
       </div>
     </div>
   </section>
@@ -892,12 +896,14 @@
       <div class="kicker">
         <span id="mrAccLbl">📧 E-POSTA</span>
         <div style="display:flex;gap:5px;">
+          <button id="btnMrTrToggle" class="btn google" style="padding:4px 8px;font-size:10px;" onclick="toggleReadingMailTranslate()">🌐 Türkçe</button>
           <button id="btnMrHtmlToggle" class="btn hidden" style="padding:4px 8px;font-size:10px;" onclick="toggleMailHtmlMode()">HTML</button>
           <button class="btn" style="padding:4px 9px;font-size:11px;" onclick="closeMailReader()">✕</button>
         </div>
       </div>
       <h3 id="mrSubj" style="font-size:15px;font-weight:900;margin-bottom:5px;line-height:1.3;"></h3>
-      <div id="mrMeta" style="font-size:11px;color:var(--sec);margin-bottom:10px;"></div>
+      <div id="mrMeta" style="font-size:11px;color:var(--sec);margin-bottom:8px;"></div>
+      <div id="mrTrStatus" class="hidden" style="font-size:10.5px;color:#93c5fd;margin-bottom:8px;font-weight:700;"></div>
       <div id="mrBody" style="font-size:12.5px;line-height:1.58;color:var(--text);white-space:pre-wrap;word-break:break-word;padding:12px;border-radius:14px;background:rgba(10,7,5,0.88);border:1px solid var(--border);max-height:50vh;overflow-y:auto;">Yükleniyor...</div>
       <div id="mrHtmlBody" class="hidden" style="font-size:12.5px;line-height:1.55;color:#111;background:#fafafa;padding:12px;border-radius:14px;max-height:50vh;overflow-y:auto;word-break:break-word;"></div>
       <div class="grid2" style="margin-top:10px;margin-bottom:6px;">
@@ -972,6 +978,7 @@
     const STORAGE_KEY = "meleven_plan_v2_items";
     const HIST_KEY = "meleven_plan_v2_history";
     const TRASH_KEY = "meleven_plan_v2_trash";
+    const TR_CACHE_KEY = "meleven_mail_tr_cache_v1";
     const PREFS_KEY = "meleven_plan_v2_prefs";
     const DAY_SHORT = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
     const SEVEN_DAYS_MS = 7 * 24 * 3600 * 1000;
@@ -1006,6 +1013,9 @@
     let notifSubTab = "google";
     let mailAccounts = [], allEmails = [], activeMailAcc = "all", readingMail = null;
     let mailFolderMode = "inbox", mailFetchLimit = 50, readingMailHtml = "", readingShowHtml = false;
+    let readingOrigBody = "", readingTrBody = "", readingOrigSubj = "", readingTrSubj = "", readingShowTr = false, readingSessionId = 0;
+    let trCache = {}, trQueueBusy = false;
+    try { trCache = JSON.parse(localStorage.getItem(TR_CACHE_KEY) || "{}"); } catch { trCache = {}; }
     let pendingGoogleForMailWizard = false;
     let vaultItems = [], activeVaultApp = "all";
     let googleAccounts = [], googleNotifs = [], googleCalEvents = [], activeGoogleAcc = "all";
@@ -1753,24 +1763,239 @@
 
     function pickMailAcc(id) { activeMailAcc = id; renderEmails(); }
 
+    // ===== AUTOMATIC ENGLISH / FOREIGN -> TURKISH EMAIL TRANSLATOR =====
+    const EN_HINT_RE = /\b(the|your|you|account|please|confirm|verify|verification|security|order|shipped|delivery|password|sign\s*in|login|hello|dear|thank|thanks|update|welcome|invoice|receipt|code|click|here|new|message|from|with|have|has|been|for|are|this|that|not|can|will|reset|payment|subscription|support|team|noreply|notice|alert|review|action|required|access|service|offer|free|save|trial)\b/gi;
+    const TR_HINT_RE = /\b(merhaba|sayın|teşekkür|sipariş|hesap|şifre|onay|doğrulama|bildirim|için|olarak|lütfen|gönder|fatura|güvenlik|bugün|yarın|ödeme|kargo|teslimat|üyelik|destek|giriş|kodunuz|tıklayın|yeni|mesaj|ile|ve|bir|bu|değil|olan|hakkında|tarafından)\b/gi;
+
+    function isLikelyForeign(text) {
+      const s = String(text || "").trim();
+      if (s.length < 4) return false;
+      const trChars = (s.match(/[ğüşıİöçĞÜŞÖÇ]/g) || []).length;
+      const trWords = (s.match(TR_HINT_RE) || []).length;
+      const enWords = (s.match(EN_HINT_RE) || []).length;
+      if (trChars >= 2 && trWords >= 1 && enWords <= trWords) return false;
+      if (trChars >= 4 && enWords < 3) return false;
+      if (enWords >= 2) return true;
+      if (enWords >= 1 && trChars === 0 && trWords === 0) return true;
+      // Catch short English subjects like "Security alert" / "New sign-in" / "Receipt #123"
+      if (trChars === 0 && trWords === 0 && /[A-Za-z]{4,}/.test(s) && s.split(/\s+/).length >= 2) {
+        return /\b(is|to|in|on|at|of|by|an|my|we|us|be|do|go|no|up|out|off|now|all|get|got|new|pay|use|add|app|web|pro|day|end)\b/i.test(s);
+      }
+      return false;
+    }
+
+    function saveTrCache() {
+      try {
+        const keys = Object.keys(trCache);
+        if (keys.length > 220) {
+          keys.slice(0, keys.length - 180).forEach(k => delete trCache[k]);
+        }
+        localStorage.setItem(TR_CACHE_KEY, JSON.stringify(trCache));
+      } catch {}
+    }
+
+    function splitIntoChunks(text, maxLen = 420) {
+      const clean = String(text || "").trim();
+      if (clean.length <= maxLen) return [clean];
+      const chunks = [];
+      const paras = clean.split(/\n+/);
+      let buf = "";
+      for (const p of paras) {
+        if ((buf.length + p.length + 1) <= maxLen) {
+          buf = buf ? (buf + "\n" + p) : p;
+        } else {
+          if (buf) { chunks.push(buf); buf = ""; }
+          if (p.length <= maxLen) {
+            buf = p;
+          } else {
+            const sents = p.match(/[^.!?\n]+[.!?]?\s*/g) || [p];
+            for (const st of sents) {
+              if ((buf.length + st.length) <= maxLen) {
+                buf += st;
+              } else {
+                if (buf) chunks.push(buf.trim());
+                buf = st.length > maxLen ? st.slice(0, maxLen) : st;
+              }
+            }
+          }
+        }
+      }
+      if (buf.trim()) chunks.push(buf.trim());
+      return chunks.slice(0, 12); // Cap at ~5000 chars for fast mobile translation
+    }
+
+    async function translateChunkToTr(chunk) {
+      const q = encodeURIComponent(chunk);
+      // 1) Try Google Translate gtx first (fast, great quality on normal mobile IPs)
+      try {
+        const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=tr&dt=t&q=${q}`);
+        if (r.ok) {
+          const j = await r.json();
+          if (Array.isArray(j) && Array.isArray(j[0])) {
+            const joined = j[0].map(seg => (Array.isArray(seg) && seg[0]) ? seg[0] : "").join("");
+            if (joined.trim()) return joined.trim();
+          }
+        }
+      } catch {}
+      // 2) Reliable CORS-open neural fallback (MyMemory en|tr -> autodetect|tr)
+      const langPairs = /[a-zA-Z]/.test(chunk) ? ["en|tr", "autodetect|tr"] : ["autodetect|tr"];
+      for (const lp of langPairs) {
+        try {
+          const r2 = await fetch(`https://api.mymemory.translated.net/get?q=${q}&langpair=${encodeURIComponent(lp)}`);
+          if (r2.ok) {
+            const j2 = await r2.json();
+            const txt = j2 && j2.responseData && j2.responseData.translatedText;
+            if (txt && !txt.toUpperCase().includes("MYMEMORY WARNING") && !txt.toUpperCase().includes("INVALID LANGUAGE")) {
+              return txt.trim();
+            }
+          }
+        } catch {}
+      }
+      return null;
+    }
+
+    async function translateTextToTr(rawText) {
+      const clean = String(rawText || "").trim();
+      if (!clean) return "";
+      const cacheKey = "tr:" + clean.slice(0, 140) + ":" + clean.length;
+      if (trCache[cacheKey]) return trCache[cacheKey];
+      const chunks = splitIntoChunks(clean, 420);
+      const out = [];
+      for (const ch of chunks) {
+        const res = await translateChunkToTr(ch);
+        out.push(res || ch);
+      }
+      const finalTxt = out.join("\n\n").trim();
+      if (finalTxt && finalTxt !== clean) {
+        trCache[cacheKey] = finalTxt;
+        saveTrCache();
+      }
+      return finalTxt || clean;
+    }
+
+    function toggleAutoTrMail(on) {
+      prefs.autoTranslateMail = !!on;
+      try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {}
+      renderEmails();
+      if (on) autoTranslateVisibleSubjects();
+      say(on ? "🌐 Yabancı mailler otomatik Türkçeye çevrilecek ✓" : "Otomatik çeviri kapatıldı");
+    }
+
+    async function autoTranslateVisibleSubjects() {
+      if (prefs.autoTranslateMail === false || trQueueBusy) return;
+      const list = (window._renderedEmails || allEmails || []).slice(0, 14);
+      const todo = list.filter(m => {
+        const subj = m.subject || "";
+        if (!isLikelyForeign(subj)) return false;
+        const k = "tr:" + subj.trim().slice(0, 140) + ":" + subj.trim().length;
+        return !trCache[k];
+      }).slice(0, 6);
+      if (!todo.length) return;
+      trQueueBusy = true;
+      let changed = false;
+      try {
+        for (const m of todo) {
+          const t = await translateTextToTr(m.subject);
+          if (t && t !== m.subject) changed = true;
+        }
+      } finally {
+        trQueueBusy = false;
+      }
+      if (changed) renderEmails();
+    }
+
+    async function runReaderTranslation(sessId, force = false) {
+      if (!readingMail || sessId !== readingSessionId) return;
+      const bodyToCheck = readingOrigBody || "";
+      const subjToCheck = readingOrigSubj || "";
+      if (!force && !isLikelyForeign(subjToCheck + " " + bodyToCheck.slice(0, 500))) {
+        if ($("mrTrStatus")) $("mrTrStatus").classList.add("hidden");
+        if ($("btnMrTrToggle")) $("btnMrTrToggle").textContent = "🌐 Türkçeye Çevir";
+        return;
+      }
+      if ($("mrTrStatus")) {
+        $("mrTrStatus").textContent = "🌐 Türkçeye çevriliyor...";
+        $("mrTrStatus").classList.remove("hidden");
+      }
+      if ($("btnMrTrToggle")) $("btnMrTrToggle").textContent = "⏳ Çevriliyor...";
+      try {
+        const [trSubj, trBody] = await Promise.all([
+          subjToCheck ? translateTextToTr(subjToCheck) : Promise.resolve(""),
+          bodyToCheck ? translateTextToTr(bodyToCheck) : Promise.resolve("")
+        ]);
+        if (sessId !== readingSessionId) return;
+        readingTrSubj = trSubj || subjToCheck;
+        readingTrBody = trBody || bodyToCheck;
+        readingShowTr = true;
+        applyReaderLanguageView();
+      } catch {
+        if (sessId !== readingSessionId) return;
+        if ($("mrTrStatus")) $("mrTrStatus").textContent = "⚠️ Çeviri alınamadı (internet bağlantını kontrol et).";
+        if ($("btnMrTrToggle")) $("btnMrTrToggle").textContent = "🌐 Türkçeye Çevir";
+      }
+    }
+
+    function applyReaderLanguageView() {
+      if (readingShowTr && readingTrBody) {
+        readingShowHtml = false;
+        $("mrBody").classList.remove("hidden");
+        $("mrHtmlBody").classList.add("hidden");
+        $("mrSubj").textContent = readingTrSubj || readingOrigSubj;
+        $("mrBody").textContent = readingTrBody;
+        if ($("mrTrStatus")) {
+          $("mrTrStatus").textContent = "🌐 Otomatik Türkçeye çevrildi · Orijinalini görmek için sağ üstten dokun";
+          $("mrTrStatus").classList.remove("hidden");
+        }
+        if ($("btnMrTrToggle")) $("btnMrTrToggle").textContent = "🌐 Orijinali Gör";
+      } else {
+        $("mrSubj").textContent = readingOrigSubj;
+        $("mrBody").textContent = readingOrigBody;
+        if ($("mrTrStatus")) $("mrTrStatus").classList.add("hidden");
+        if ($("btnMrTrToggle")) $("btnMrTrToggle").textContent = "🌐 Türkçeye Çevir";
+      }
+    }
+
+    function toggleReadingMailTranslate() {
+      if (!readingMail) return;
+      if (readingShowTr) {
+        readingShowTr = false;
+        applyReaderLanguageView();
+      } else if (readingTrBody) {
+        readingShowTr = true;
+        applyReaderLanguageView();
+      } else {
+        runReaderTranslation(readingSessionId, true);
+      }
+    }
+
     function openMailReader(idx) {
       const m = window._renderedEmails && window._renderedEmails[idx];
       if (!m) return;
       readingMail = m;
+      readingSessionId++;
       readingMailHtml = "";
       readingShowHtml = false;
+      readingOrigSubj = m.subject || "(Konusuz)";
+      readingOrigBody = "";
+      readingTrSubj = "";
+      readingTrBody = "";
+      readingShowTr = false;
       $("mrAccLbl").textContent = m.isGoogleNotif
         ? `🔵 Google · ${m.accountEmail || "Gmail"}`
         : `📧 ${m.accountLabel || m.accountEmail || "E-Posta"}`;
-      $("mrSubj").textContent = m.subject || "(Konusuz)";
+      $("mrSubj").textContent = readingOrigSubj;
       $("mrMeta").textContent = `${m.from || ""} · ${m.dateText || ""}`;
       $("mrBody").classList.remove("hidden");
       $("mrHtmlBody").classList.add("hidden");
+      $("mrTrStatus")?.classList.add("hidden");
       $("btnMrHtmlToggle")?.classList.add("hidden");
+      if ($("btnMrTrToggle")) $("btnMrTrToggle").textContent = "🌐 Türkçeye Çevir";
       if ($("btnMrReadToggle")) $("btnMrReadToggle").textContent = m.unread ? "✓ Okundu İşaretle" : "● Okunmadı Yap";
       if (m.isGoogleNotif) {
-        $("mrBody").textContent = m.bodyPreview || m.subject || "(Gmail bildirimi)";
+        readingOrigBody = m.bodyPreview || m.subject || "(Gmail bildirimi)";
+        $("mrBody").textContent = readingOrigBody;
         $("mailReadBg").classList.remove("hidden");
+        if (prefs.autoTranslateMail !== false) runReaderTranslation(readingSessionId, false);
         return;
       }
       $("mrBody").textContent = "E-posta içeriği indiriliyor...";
@@ -1789,15 +2014,19 @@
         renderTodayStats();
       }
     }
-    function closeMailReader() { $("mailReadBg").classList.add("hidden"); }
+    function closeMailReader() { readingSessionId++; $("mailReadBg").classList.add("hidden"); }
 
     window.onNativeEmailBody = function(res) {
       if (!res) return;
-      $("mrBody").textContent = res.ok ? (res.body || "(Boş içerik)") : `⚠️ ${res.error || "Açılamadı"}`;
+      readingOrigBody = res.ok ? (res.body || "(Boş içerik)") : `⚠️ ${res.error || "Açılamadı"}`;
+      $("mrBody").textContent = readingOrigBody;
       readingMailHtml = (res.ok && res.html) ? res.html : "";
       if ($("btnMrHtmlToggle")) {
         $("btnMrHtmlToggle").classList.toggle("hidden", !readingMailHtml);
         $("btnMrHtmlToggle").textContent = "Zengin Görünüm";
+      }
+      if (res.ok && prefs.autoTranslateMail !== false) {
+        runReaderTranslation(readingSessionId, false);
       }
     };
 
@@ -1883,20 +2112,28 @@
         return true;
       });
       window._renderedEmails = filtered;
+      const autoTrOn = prefs.autoTranslateMail !== false;
       $("mailList").innerHTML = filtered.length
-        ? filtered.map((m, idx) => `
+        ? filtered.map((m, idx) => {
+            const rawSubj = m.subject || "(Konusuz)";
+            const trKey = "tr:" + rawSubj.trim().slice(0, 140) + ":" + rawSubj.trim().length;
+            const trSubj = autoTrOn ? trCache[trKey] : null;
+            return `
             <div class="mail-card ${m.unread ? "unread" : ""}" style="border-left-color:${esc(m.accountColor||"#ff6a00")};" onclick="openMailReader(${idx})">
               <div class="mail-top">
                 <div class="mail-from">${m.unread ? "● " : ""}${esc(m.fromName || m.from)}</div>
                 <div class="mail-date">${esc(m.dateText || "")}</div>
               </div>
-              <div class="mail-subj">${esc(m.subject)}</div>
+              <div class="mail-subj">${esc(trSubj || rawSubj)}</div>
               <div class="p-tags">
                 <span class="tag"><span class="acc-dot" style="background:${esc(m.accountColor||"#ff6a00")};"></span>${esc(m.accountLabel || m.accountEmail)}</span>
-                ${m.isGoogleNotif ? `<span class="tag time">🔵 Canlı Google</span>` : (m.unread ? `<span class="tag time">Yeni</span>` : "")}
+                ${trSubj ? `<span class="tag time">🌐 TR</span>` : ""}
+                ${m.unread ? `<span class="tag time">Yeni</span>` : ""}
               </div>
-            </div>`).join("")
+            </div>`;
+          }).join("")
         : `<div style="text-align:center;padding:20px;color:var(--muted);font-size:12px;">${(mailAccounts.length || googleAccounts.length) ? "Henüz gelen e-posta veya Gmail bildirimi yok." : "Yukarıdan Google hesabını tek dokunuşla bağla veya + IMAP ekle!"}</div>`;
+      if (autoTrOn && filtered.length) autoTranslateVisibleSubjects();
     }
 
     // ===== PLANS & ALARMS =====
@@ -2384,6 +2621,7 @@
     applyPlanPreset(prefs.accent || "#ff6a00", prefs.accent2 || "#ffa048", prefs.amber || "#ffbe55", prefs.bg || "#070606", prefs.bg2 || "#0f0b09", false, true);
     $("chkDefVib").checked = prefs.vibrate !== false;
     $("chkDefSound").checked = prefs.sound !== false;
+    if ($("chkAutoTrMail")) $("chkAutoTrMail").checked = prefs.autoTranslateMail !== false;
     refreshWatchStatus();
     refreshLauncherIconStatus();
     refreshMailBgSyncChips();
