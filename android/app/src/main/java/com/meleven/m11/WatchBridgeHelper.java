@@ -74,6 +74,7 @@ public class WatchBridgeHelper {
     private static final String KEY_BOUND_BRAND = "bound_watch_brand";
     private static final String KEY_BOUND_BLE_ANS = "bound_watch_ble_ans";
     private static final String KEY_BOUND_BLE_IAS = "bound_watch_ble_ias";
+    private static final String KEY_BOUND_PROBED_ADDR = "bound_watch_probed_addr";
     private static final String KEY_BOUND_BATTERY = "bound_watch_battery";
 
     // Standard Bluetooth SIG Smartwatch / Wearable GATT UUIDs
@@ -160,6 +161,13 @@ public class WatchBridgeHelper {
                 .apply();
     }
 
+    public static boolean isDirectBleAlertReady(Context ctx) {
+        if (ctx == null) return false;
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        return !sp.getString(KEY_BOUND_ADDR, "").isEmpty()
+                && (sp.getBoolean(KEY_BOUND_BLE_ANS, false) || sp.getBoolean(KEY_BOUND_BLE_IAS, false));
+    }
+
     public static void clearBoundWatch(Context ctx) {
         if (ctx == null) return;
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -167,6 +175,7 @@ public class WatchBridgeHelper {
                 .remove(KEY_BOUND_ADDR)
                 .remove(KEY_BOUND_NAME)
                 .remove(KEY_BOUND_BRAND)
+                .remove(KEY_BOUND_PROBED_ADDR)
                 .putBoolean(KEY_BOUND_BLE_ANS, false)
                 .putBoolean(KEY_BOUND_BLE_IAS, false)
                 .putInt(KEY_BOUND_BATTERY, -1)
@@ -449,6 +458,7 @@ public class WatchBridgeHelper {
                     for (JSONObject item : pairedWatchList) {
                         item.put("isBound", boundAddr.equalsIgnoreCase(item.optString("address")));
                     }
+                    probeBleCapabilitiesOnceInBackground(ctx, boundAddr);
                 }
             }
 
@@ -687,12 +697,13 @@ public class WatchBridgeHelper {
                 PlanAlarmReceiver.postOsNotification(
                         appCtx,
                         "⌚ " + resolvedName + " Bağlandı!",
-                        "Plan, e-posta ve tüm bildirimlerin artık saatine otomatik iletilecek ✓",
-                        8907,
+                        "Plan bildirimlerin, e-postaların ve tüm hatırlatmaların artık saatine gelecek ✓",
+                        0,
                         "sound_vibrate",
                         "chime",
                         "watch_connected",
-                        false
+                        false,
+                        true
                 );
 
                 res.put("ok", true);
@@ -709,6 +720,24 @@ public class WatchBridgeHelper {
             }
             if (listener != null) listener.onConnectDone(res.toString());
         }, "Meleven-WatchConnect").start();
+    }
+
+    @SuppressLint("MissingPermission")
+    private static void probeBleCapabilitiesOnceInBackground(Context ctx, String address) {
+        if (ctx == null || address == null || address.isEmpty()) return;
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        if (address.equalsIgnoreCase(sp.getString(KEY_BOUND_PROBED_ADDR, ""))) return;
+        sp.edit().putString(KEY_BOUND_PROBED_ADDR, address).apply();
+        final Context appCtx = ctx.getApplicationContext();
+        new Thread(() -> {
+            try {
+                if (!hasBluetoothConnectPermission(appCtx) || !isBluetoothEnabled(appCtx)) return;
+                BluetoothAdapter ad = getAdapter(appCtx);
+                if (ad == null) return;
+                BluetoothDevice dev = ad.getRemoteDevice(address);
+                probeBleCapabilitiesAndBattery(appCtx, dev);
+            } catch (Exception ignored) {}
+        }, "Meleven-AutoBleProbe").start();
     }
 
     @SuppressLint("MissingPermission")

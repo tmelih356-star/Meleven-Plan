@@ -355,16 +355,16 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
         } catch (Exception ignored) {
-            return 230;
+            return 231;
         }
     }
 
     private String getApkVersionName() {
         try {
             String vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            return vn != null ? vn : "23.0";
+            return vn != null ? vn : "23.1";
         } catch (Exception ignored) {
-            return "23.0";
+            return "23.1";
         }
     }
 
@@ -489,22 +489,25 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void scheduleSingleSlotAlarm(String slotKey, String title, Calendar cal, String timeHm, String alertStyle, String soundTone, int repeatDays) {
+    private void scheduleSingleSlotAlarm(String slotKey, String title, String note, Calendar cal, String timeHm, String alertStyle, String soundTone, int repeatDays, boolean sendToWatch) {
         try {
             String basePlanId = slotKey != null ? slotKey.replaceFirst("_s\\d+$", "") : "";
             long epoch = System.currentTimeMillis();
             long trigMs = cal.getTimeInMillis();
             String style = alertStyle != null ? alertStyle : "sound_vibrate";
             String tone = (soundTone != null && !soundTone.isEmpty()) ? soundTone : "chime";
+            String cleanNote = note != null ? note : "";
 
             Intent intent = new Intent(this, PlanAlarmReceiver.class);
             intent.putExtra(PlanAlarmReceiver.EXTRA_PLAN_ID, basePlanId);
             intent.putExtra(PlanAlarmReceiver.EXTRA_SLOT_KEY, slotKey);
             intent.putExtra(PlanAlarmReceiver.EXTRA_TITLE, title);
+            intent.putExtra(PlanAlarmReceiver.EXTRA_NOTE, cleanNote);
             intent.putExtra(PlanAlarmReceiver.EXTRA_TIME, timeHm);
             intent.putExtra(PlanAlarmReceiver.EXTRA_ALERT_STYLE, style);
             intent.putExtra(PlanAlarmReceiver.EXTRA_SOUND_TONE, tone);
             intent.putExtra(PlanAlarmReceiver.EXTRA_REPEAT_DAYS, repeatDays);
+            intent.putExtra(PlanAlarmReceiver.EXTRA_SEND_WATCH, sendToWatch);
             intent.putExtra(PlanAlarmReceiver.EXTRA_EPOCH, epoch);
 
             int flags = PendingIntent.FLAG_UPDATE_CURRENT;
@@ -514,12 +517,16 @@ public class MainActivity extends Activity {
             AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
             if (am != null) {
                 PlanAlarmReceiver.scheduleExactClock(this, am, trigMs, pi);
-                PlanAlarmReceiver.saveSlotToRegistry(this, basePlanId, slotKey, title, timeHm, style, tone, repeatDays, trigMs, epoch);
+                PlanAlarmReceiver.saveSlotToRegistry(this, basePlanId, slotKey, title, cleanNote, timeHm, style, tone, repeatDays, sendToWatch, trigMs, epoch);
             }
         } catch (Exception ignored) {}
     }
 
     private void scheduleNativeAlarmV3(String planId, String title, String datesJson, String weekdaysJson, String timesJson, String alertStyle, String soundTone) {
+        scheduleNativeAlarmV4(planId, title, "", datesJson, weekdaysJson, timesJson, alertStyle, soundTone, true);
+    }
+
+    private void scheduleNativeAlarmV4(String planId, String title, String note, String datesJson, String weekdaysJson, String timesJson, String alertStyle, String soundTone, boolean sendToWatch) {
         if (planId == null || planId.isEmpty()) return;
         cancelNativeAlarm(planId);
         PlanAlarmReceiver.markPlanActive(this, planId);
@@ -550,7 +557,7 @@ public class MainActivity extends Activity {
                         cal.set(Calendar.SECOND, 0);
                         cal.set(Calendar.MILLISECOND, 0);
                         if (cal.getTimeInMillis() > System.currentTimeMillis()) {
-                            scheduleSingleSlotAlarm(planId + "_s" + (slotIdx++), title, cal, timeHm, alertStyle, soundTone, 0);
+                            scheduleSingleSlotAlarm(planId + "_s" + (slotIdx++), title, note, cal, timeHm, alertStyle, soundTone, 0, sendToWatch);
                         }
                     }
                 } else if (wdsArr.length() > 0) {
@@ -566,7 +573,7 @@ public class MainActivity extends Activity {
                         int diff = (calDow - cal.get(Calendar.DAY_OF_WEEK) + 7) % 7;
                         if (diff == 0 && cal.getTimeInMillis() <= System.currentTimeMillis()) diff = 7;
                         cal.add(Calendar.DAY_OF_YEAR, diff);
-                        scheduleSingleSlotAlarm(planId + "_s" + (slotIdx++), title, cal, timeHm, alertStyle, soundTone, 7);
+                        scheduleSingleSlotAlarm(planId + "_s" + (slotIdx++), title, note, cal, timeHm, alertStyle, soundTone, 7, sendToWatch);
                     }
                 } else {
                     Calendar cal = Calendar.getInstance();
@@ -575,7 +582,7 @@ public class MainActivity extends Activity {
                     cal.set(Calendar.SECOND, 0);
                     cal.set(Calendar.MILLISECOND, 0);
                     if (cal.getTimeInMillis() <= System.currentTimeMillis()) cal.add(Calendar.DAY_OF_YEAR, 1);
-                    scheduleSingleSlotAlarm(planId + "_s" + (slotIdx++), title, cal, timeHm, alertStyle, soundTone, 1);
+                    scheduleSingleSlotAlarm(planId + "_s" + (slotIdx++), title, note, cal, timeHm, alertStyle, soundTone, 1, sendToWatch);
                 }
             }
         } catch (Exception ignored) {}
@@ -653,7 +660,24 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void showPlanNotification(String title, String body, int id, String alertStyle, String soundTone) {
-            PlanAlarmReceiver.postOsNotification(MainActivity.this, title, body, id, alertStyle, soundTone, "manual_" + id, false);
+            PlanAlarmReceiver.postOsNotification(MainActivity.this, title, body, 0, alertStyle, soundTone, "manual_" + id, false, true);
+        }
+
+        @JavascriptInterface
+        public boolean hasNotificationPermission() {
+            if (Build.VERSION.SDK_INT < 33) return true;
+            return checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED;
+        }
+
+        @JavascriptInterface
+        public void requestNotificationPermissionNow() {
+            mainHandler.post(() -> {
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIF_PERM);
+                } else {
+                    openSystemNotificationSettings();
+                }
+            });
         }
 
         @JavascriptInterface
@@ -691,6 +715,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void schedulePlanAlarmV3(String planId, String title, String datesJson, String weekdaysJson, String timesJson, String alertStyle, String soundTone) {
             scheduleNativeAlarmV3(planId, title, datesJson, weekdaysJson, timesJson, alertStyle, soundTone);
+        }
+
+        @JavascriptInterface
+        public void schedulePlanAlarmV4(String planId, String title, String note, String datesJson, String weekdaysJson, String timesJson, String alertStyle, String soundTone, boolean sendToWatch) {
+            scheduleNativeAlarmV4(planId, title, note, datesJson, weekdaysJson, timesJson, alertStyle, soundTone, sendToWatch);
         }
 
         @JavascriptInterface
@@ -1003,16 +1032,17 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void sendWatchTestNotification() {
             String wName = WatchBridgeHelper.getBoundWatchName(MainActivity.this);
-            String head = !wName.isEmpty() ? ("⌚ " + wName + " · Test") : "⌚ Akıllı Saat · Test";
+            String head = !wName.isEmpty() ? ("⏰ Örnek Plan · " + wName) : "⏰ Örnek Plan · Saat Testi";
             PlanAlarmReceiver.postOsNotification(
                     MainActivity.this,
                     head,
-                    "Bluetooth akıllı saat bağlantısı aktif! Plan, e-posta ve tüm bildirimlerin artık saatine gider.",
-                    8906,
+                    "📅 Plan bildirimi saatine ulaştı! Buradan +15 dk erteleyebilir veya Tamam diyebilirsin.",
+                    0,
                     "sound_vibrate",
                     "chime",
                     "watch_test",
-                    false
+                    false,
+                    true
             );
         }
 

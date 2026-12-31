@@ -67,12 +67,18 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
     public static final String EXTRA_PLAN_ID     = "plan_id";
     public static final String EXTRA_SLOT_KEY    = "slot_key";
     public static final String EXTRA_TITLE       = "plan_title";
+    public static final String EXTRA_NOTE        = "plan_note";
     public static final String EXTRA_TIME        = "plan_time";
     public static final String EXTRA_ALERT_STYLE = "alert_style";
     public static final String EXTRA_SOUND_TONE  = "sound_tone";
     public static final String EXTRA_REPEAT_DAYS = "repeat_days"; // 0=none, 1=daily, 7=weekly
+    public static final String EXTRA_SEND_WATCH  = "send_to_watch";
     public static final String EXTRA_EPOCH       = "plan_epoch";
     public static final String EXTRA_NOTIF_ID    = "notif_id";
+
+    private static int nextUniqueNotifId() {
+        return (int) (Math.abs(System.currentTimeMillis() ^ System.nanoTime()) % 850000L) + 10000;
+    }
 
     private static final String PREFS_CANCEL    = "meleven_cancelled_plans_v14";
     private static final String KEY_CANCEL_IDS  = "cancelled_ids";
@@ -142,10 +148,12 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
             String planId,
             String slotKey,
             String title,
+            String note,
             String timeHm,
             String alertStyle,
             String soundTone,
             int repeatDays,
+            boolean sendToWatch,
             long triggerAtMs,
             long epochMs
     ) {
@@ -164,10 +172,12 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
             item.put("planId", planId != null ? planId : "");
             item.put("slotKey", slotKey);
             item.put("title", title != null ? title : "");
+            item.put("note", note != null ? note : "");
             item.put("timeHm", timeHm != null ? timeHm : "");
             item.put("alertStyle", alertStyle != null ? alertStyle : "sound_vibrate");
             item.put("soundTone", soundTone != null ? soundTone : "chime");
             item.put("repeatDays", repeatDays);
+            item.put("sendToWatch", sendToWatch);
             item.put("triggerAtMs", triggerAtMs);
             item.put("epochMs", epochMs);
             next.put(item);
@@ -220,10 +230,12 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
                 intent.putExtra(EXTRA_PLAN_ID, o.optString("planId"));
                 intent.putExtra(EXTRA_SLOT_KEY, slotKey);
                 intent.putExtra(EXTRA_TITLE, o.optString("title"));
+                intent.putExtra(EXTRA_NOTE, o.optString("note", ""));
                 intent.putExtra(EXTRA_TIME, o.optString("timeHm"));
                 intent.putExtra(EXTRA_ALERT_STYLE, o.optString("alertStyle", "sound_vibrate"));
                 intent.putExtra(EXTRA_SOUND_TONE, o.optString("soundTone", "chime"));
                 intent.putExtra(EXTRA_REPEAT_DAYS, rep);
+                intent.putExtra(EXTRA_SEND_WATCH, o.optBoolean("sendToWatch", true));
                 intent.putExtra(EXTRA_EPOCH, o.optLong("epochMs", now));
                 PendingIntent pi = PendingIntent.getBroadcast(ctx, Math.abs(slotKey.hashCode()), intent, flags);
                 scheduleExactClock(ctx, am, trig, pi);
@@ -316,6 +328,20 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
             String planId,
             boolean isMailOrGoogle
     ) {
+        postOsNotification(ctx, title, body, notifId, alertStyle, soundTone, planId, isMailOrGoogle, true);
+    }
+
+    public static void postOsNotification(
+            Context ctx,
+            String title,
+            String body,
+            int notifId,
+            String alertStyle,
+            String soundTone,
+            String planId,
+            boolean isMailOrGoogle,
+            boolean allowWatchBridge
+    ) {
         ensureChannel(ctx);
         String style = alertStyle != null ? alertStyle : "sound_vibrate";
         String tone = (soundTone != null && !soundTone.isEmpty()) ? soundTone : "chime";
@@ -333,10 +359,13 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
 
+        // Always use a fresh unique ID when caller passes <= 0 so smartwatches ALWAYS wake & vibrate!
+        int effectiveNotifId = notifId > 0 ? notifId : nextUniqueNotifId();
+
         String chId = isMailOrGoogle
                 ? CH_MAIL_WATCH
                 : ("silent".equals(style) ? CH_SILENT : CH_PLAN_ALERT);
-        boolean watchEnabled = WatchBridgeHelper.isWatchBridgeEnabled(ctx);
+        boolean watchEnabled = allowWatchBridge && WatchBridgeHelper.isWatchBridgeEnabled(ctx);
 
         Intent openIntent = new Intent(ctx, MainActivity.class);
         openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -345,7 +374,7 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
         }
         int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) piFlags |= PendingIntent.FLAG_IMMUTABLE;
-        PendingIntent contentPi = PendingIntent.getActivity(ctx, notifId, openIntent, piFlags);
+        PendingIntent contentPi = PendingIntent.getActivity(ctx, effectiveNotifId, openIntent, piFlags);
 
         Notification.Builder nb;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -364,8 +393,9 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
           .setContentTitle(safeTitle)
           .setContentText(safeBody)
           .setStyle(new Notification.BigTextStyle().bigText(safeBody).setBigContentTitle(safeTitle))
-          .setTicker(safeBody.isEmpty() ? safeTitle : safeBody)
+          .setTicker(safeTitle + (safeBody.isEmpty() ? "" : (" — " + safeBody)))
           .setAutoCancel(true)
+          .setOnlyAlertOnce(false)
           .setShowWhen(true)
           .setWhen(System.currentTimeMillis())
           .setVisibility(Notification.VISIBILITY_PUBLIC)
@@ -384,20 +414,21 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
                     .setContentIntentAvailableOffline(true);
 
             if (!isMailOrGoogle) {
-                String effectivePlanId = (planId != null && !planId.isEmpty()) ? planId : ("n_" + notifId);
+                String effectivePlanId = (planId != null && !planId.isEmpty()) ? planId : ("n_" + effectiveNotifId);
                 Intent snoozeIntent = new Intent(ctx, PlanAlarmReceiver.class);
                 snoozeIntent.setAction(ACTION_WATCH_SNOOZE);
                 snoozeIntent.putExtra(EXTRA_PLAN_ID, effectivePlanId);
-                snoozeIntent.putExtra(EXTRA_TITLE, safeBody.isEmpty() ? safeTitle : safeBody);
-                snoozeIntent.putExtra(EXTRA_NOTIF_ID, notifId);
+                snoozeIntent.putExtra(EXTRA_TITLE, safeTitle);
+                snoozeIntent.putExtra(EXTRA_NOTE, safeBody);
+                snoozeIntent.putExtra(EXTRA_NOTIF_ID, effectiveNotifId);
                 snoozeIntent.putExtra(EXTRA_ALERT_STYLE, style);
                 snoozeIntent.putExtra(EXTRA_SOUND_TONE, tone);
-                PendingIntent snoozePi = PendingIntent.getBroadcast(ctx, notifId + 30001, snoozeIntent, piFlags);
+                PendingIntent snoozePi = PendingIntent.getBroadcast(ctx, effectiveNotifId + 30001, snoozeIntent, piFlags);
 
                 Intent dismissIntent = new Intent(ctx, PlanAlarmReceiver.class);
                 dismissIntent.setAction(ACTION_WATCH_DISMISS);
-                dismissIntent.putExtra(EXTRA_NOTIF_ID, notifId);
-                PendingIntent dismissPi = PendingIntent.getBroadcast(ctx, notifId + 60001, dismissIntent, piFlags);
+                dismissIntent.putExtra(EXTRA_NOTIF_ID, effectiveNotifId);
+                PendingIntent dismissPi = PendingIntent.getBroadcast(ctx, effectiveNotifId + 60001, dismissIntent, piFlags);
 
                 Notification.Action snoozeAct = new Notification.Action.Builder(
                         Icon.createWithResource(ctx, android.R.drawable.ic_lock_idle_alarm),
@@ -418,7 +449,7 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
             nb.extend(wear);
         }
 
-        nm.notify(notifId, nb.build());
+        nm.notify(effectiveNotifId, nb.build());
         if (watchEnabled && !"silent".equals(style)) {
             WatchBridgeHelper.pushDirectBleAlertIfSupported(ctx, safeTitle, safeBody);
         }
@@ -597,7 +628,9 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
             if (nm != null && nid >= 0) nm.cancel(nid);
 
             String planId = intent.getStringExtra(EXTRA_PLAN_ID);
-            String title = intent.getStringExtra(EXTRA_TITLE);
+            String rawTitle = intent.getStringExtra(EXTRA_TITLE);
+            String cleanTitle = rawTitle != null ? rawTitle.replaceFirst("^⏰\\s*", "").trim() : "Hatırlatma";
+            String note = intent.getStringExtra(EXTRA_NOTE);
             String style = intent.getStringExtra(EXTRA_ALERT_STYLE);
             String tone = intent.getStringExtra(EXTRA_SOUND_TONE);
 
@@ -609,11 +642,13 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
             Intent next = new Intent(context, PlanAlarmReceiver.class);
             next.putExtra(EXTRA_PLAN_ID, planId != null ? planId : ("snz_" + triggerMs));
             next.putExtra(EXTRA_SLOT_KEY, "snz_" + Math.abs((planId != null ? planId : "s").hashCode()));
-            next.putExtra(EXTRA_TITLE, (title != null ? title : "Hatırlatma") + " (Ertelendi)");
+            next.putExtra(EXTRA_TITLE, cleanTitle + " (Ertelendi)");
+            next.putExtra(EXTRA_NOTE, note != null ? note : "");
             next.putExtra(EXTRA_TIME, hm);
             next.putExtra(EXTRA_ALERT_STYLE, style != null ? style : "sound_vibrate");
             next.putExtra(EXTRA_SOUND_TONE, tone != null ? tone : "chime");
             next.putExtra(EXTRA_REPEAT_DAYS, 0);
+            next.putExtra(EXTRA_SEND_WATCH, true);
             next.putExtra(EXTRA_EPOCH, System.currentTimeMillis());
 
             int flags = PendingIntent.FLAG_UPDATE_CURRENT;
@@ -640,16 +675,22 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
         String slotKey = intent.getStringExtra(EXTRA_SLOT_KEY);
         if (slotKey == null) slotKey = planId;
         String title = intent.getStringExtra(EXTRA_TITLE);
+        String note = intent.getStringExtra(EXTRA_NOTE);
         String timeStr = intent.getStringExtra(EXTRA_TIME);
         String alertStyle = intent.getStringExtra(EXTRA_ALERT_STYLE);
         String soundTone = intent.getStringExtra(EXTRA_SOUND_TONE);
         int repeatDays = intent.getIntExtra(EXTRA_REPEAT_DAYS, 0);
+        boolean sendToWatch = intent.getBooleanExtra(EXTRA_SEND_WATCH, true);
 
-        // Hold receiver alive briefly while synthesized AudioTrack plays cleanly in background!
+        // Hold receiver alive briefly while synthesized AudioTrack + direct BLE watch push complete cleanly!
         final PendingResult pr = goAsync();
-        int notifId = slotKey != null ? Math.abs(slotKey.hashCode()) % 100000 + 500 : (int) (System.currentTimeMillis() % 100000);
-        String head = "📅 Plan Vakti" + (timeStr != null && !timeStr.isEmpty() ? " (" + timeStr + ")" : "");
-        String body = (title != null && !title.isEmpty()) ? title : "Planlanan hatırlatman geldi!";
+        int notifId = nextUniqueNotifId();
+        String cleanTitle = (title != null && !title.trim().isEmpty()) ? title.trim() : "Plan Vakti";
+        String cleanNote = note != null ? note.trim() : "";
+        // Put exact plan title right in notification headline so even compact smartwatch screens show it instantly!
+        String head = "⏰ " + cleanTitle;
+        String timePart = (timeStr != null && !timeStr.isEmpty()) ? ("📅 " + timeStr) : "📅 Plan Vakti";
+        String body = !cleanNote.isEmpty() ? (timePart + " · " + cleanNote) : (timePart + " · Hatırlatma vaktin geldi!");
         postOsNotification(
                 context,
                 head,
@@ -658,7 +699,8 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
                 alertStyle != null ? alertStyle : "sound_vibrate",
                 soundTone != null ? soundTone : "chime",
                 planId,
-                false
+                false,
+                sendToWatch
         );
 
         if (repeatDays > 0 && slotKey != null && timeStr != null && timeStr.contains(":")) {
@@ -679,14 +721,15 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
                     PendingIntent pi = PendingIntent.getBroadcast(context, Math.abs(slotKey.hashCode()), intent, flags);
                     scheduleExactClock(context, am, cal.getTimeInMillis(), pi);
-                    saveSlotToRegistry(context, planId, slotKey, title, timeStr, alertStyle, soundTone, repeatDays, cal.getTimeInMillis(), alarmEpoch);
+                    saveSlotToRegistry(context, planId, slotKey, cleanTitle, cleanNote, timeStr, alertStyle, soundTone, repeatDays, sendToWatch, cal.getTimeInMillis(), alarmEpoch);
                 }
             } catch (Exception ignored) {}
         }
 
-        // Keep receiver alive for 2.2s so AudioTrack completes cleanly even if screen is off
+        // Keep receiver alive so AudioTrack & optional direct BLE watch push finish cleanly even if screen is off
+        final long keepAliveMs = (sendToWatch && WatchBridgeHelper.isDirectBleAlertReady(context)) ? 3800L : 2300L;
         new Thread(() -> {
-            try { Thread.sleep(2200L); } catch (InterruptedException ignored) {}
+            try { Thread.sleep(keepAliveMs); } catch (InterruptedException ignored) {}
             finally { try { pr.finish(); } catch (Exception ignored) {} }
         }, "Meleven-AlarmKeepAlive").start();
     }
