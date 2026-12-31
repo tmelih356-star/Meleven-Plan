@@ -341,6 +341,26 @@
       opacity: 0; pointer-events: none; transition: opacity 0.2s; max-width: 90vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .toast.show { opacity: 1; }
+    .undo-bar {
+      position: fixed; left: 14px; right: 14px; bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+      max-width: 472px; margin: 0 auto; z-index: 210;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 13px; border-radius: 16px;
+      background: rgba(18, 12, 9, 0.97); backdrop-filter: blur(18px);
+      border: 1px solid rgba(var(--accent-rgb), 0.65);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72);
+    }
+    .undo-bar-txt { font-size: 12px; font-weight: 800; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+    .center-modal-bg {
+      position: fixed; inset: 0; z-index: 230;
+      display: grid; place-items: center; padding: 20px;
+      background: rgba(5, 3, 2, 0.80); backdrop-filter: blur(9px);
+    }
+    .center-modal {
+      width: 100%; max-width: 340px; padding: 18px 16px; border-radius: 22px;
+      background: #140e0b; border: 1px solid rgba(var(--accent-rgb), 0.45);
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.82);
+    }
     .dock {
       position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px));
       max-width: 480px; margin: 0 auto; z-index: 90;
@@ -444,7 +464,10 @@
   <!-- ==================== TAB 2: PLANLAR, EKSİKLER & NOTLAR ==================== -->
   <section id="pane-all" class="hidden">
     <div class="card">
-      <div class="kicker">📋 TÜM PLANLAR, EKSİKLER &amp; NOTLAR</div>
+      <div class="kicker">
+        <span>📋 TÜM PLANLAR, EKSİKLER &amp; NOTLAR</span>
+        <button id="btnOpenTrash" class="btn hidden" style="padding:4px 9px;font-size:10.5px;" onclick="openTrashModal()">♻️ Silinenler (0)</button>
+      </div>
       <input id="inpSearch" class="inp" type="search" placeholder="Plan, eksikler veya not ara..." oninput="renderAll()" style="margin-bottom:9px;" />
       <div class="chip-bar" id="filterChips">
         <button class="chip active" data-f="all" onclick="setFilter('all', this)">Tümü</button>
@@ -719,7 +742,7 @@
       <div id="otaStatusTxt" style="font-size:11px;color:var(--amber);margin-top:10px;min-height:15px;"></div>
       <div style="font-size:10.5px;color:var(--muted);margin-top:8px;display:flex;justify-content:space-between;">
         <span>Meleven Plan · Dinamik Logo #03 · Watch 6</span>
-        <strong id="verLabel" style="color:var(--amber);">v21.1</strong>
+        <strong id="verLabel" style="color:var(--amber);">v21.2</strong>
       </div>
     </div>
   </section>
@@ -888,6 +911,39 @@
     </div>
   </div>
 
+  <!-- FLOATING UNDO BAR (7s after deleting a plan) -->
+  <div id="undoBar" class="undo-bar hidden">
+    <span id="undoBarTxt" class="undo-bar-txt">🗑 Plan silindi</span>
+    <button class="btn primary" style="padding:6px 12px;font-size:11.5px;white-space:nowrap;" onclick="undoLastDelete()">↩ Geri Al</button>
+  </div>
+
+  <!-- CENTERED 1-TIME DELETE CONFIRMATION MODAL -->
+  <div id="delConfirmBg" class="center-modal-bg hidden" onclick="if(event.target===this)closeDelConfirm()">
+    <div class="center-modal">
+      <div style="font-size:15px;font-weight:900;color:var(--text);margin-bottom:6px;text-align:center;" id="delConfirmTitle">🗑 Planı Sil</div>
+      <div style="font-size:12.5px;color:var(--sec);margin-bottom:15px;text-align:center;line-height:1.45;" id="delConfirmMsg">Bu planı silmek istediğine emin misin?</div>
+      <div class="grid2">
+        <button class="btn" type="button" onclick="closeDelConfirm()">Vazgeç</button>
+        <button class="btn danger" type="button" onclick="confirmPendingDelete()">🗑 Evet, Sil</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM SHEET 4: RECENTLY DELETED PLANS (TRASH / RESTORE) -->
+  <div id="trashBg" class="sheet-bg hidden" onclick="if(event.target===this)closeTrashModal()">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="kicker">
+        <span>♻️ SON SİLİNEN PLANLAR (GERİ AL)</span>
+        <div style="display:flex;gap:5px;">
+          <button class="btn danger" style="padding:4px 8px;font-size:10.5px;" onclick="emptyTrash()">Temizle</button>
+          <button class="btn" style="padding:4px 9px;font-size:11px;" onclick="closeTrashModal()">✕</button>
+        </div>
+      </div>
+      <div id="trashList" style="font-size:12px;color:var(--muted);">Silinen plan yok.</div>
+    </div>
+  </div>
+
   <!-- BOTTOM 5-TAB NAVIGATION -->
   <nav class="dock">
     <button class="dock-btn active" data-t="today" onclick="switchTab('today')">
@@ -915,6 +971,7 @@
   <script>
     const STORAGE_KEY = "meleven_plan_v2_items";
     const HIST_KEY = "meleven_plan_v2_history";
+    const TRASH_KEY = "meleven_plan_v2_trash";
     const PREFS_KEY = "meleven_plan_v2_prefs";
     const DAY_SHORT = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
     const SEVEN_DAYS_MS = 7 * 24 * 3600 * 1000;
@@ -932,10 +989,12 @@
     const isoOf = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
     const todayIso = () => isoOf(new Date());
 
-    let plans = [], historyLog = [];
+    let plans = [], historyLog = [], deletedPlans = [];
     let prefs = { accent: "#ff6a00", sound: true, vibrate: true };
     try { plans = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); } catch {}
     try { historyLog = JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); } catch {}
+    try { deletedPlans = JSON.parse(localStorage.getItem(TRASH_KEY) || "[]"); } catch {}
+    let pendingDeleteFn = null, lastDeletedBatch = null, undoTmr = null;
     try {
       const sp = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}");
       if (sp.accent && sp.accent.toLowerCase() === "#00e664") sp.accent = "#ff6a00"; // migrate old green default to Blaze Orange!
@@ -967,6 +1026,7 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(plans));
         localStorage.setItem(HIST_KEY, JSON.stringify(historyLog.slice(0, 50)));
+        localStorage.setItem(TRASH_KEY, JSON.stringify(deletedPlans.slice(0, 20)));
       } catch {}
     }
 
@@ -1982,6 +2042,10 @@
       });
       list.sort((a, b) => Number(a.done) - Number(b.done) || (b.createdAt || 0) - (a.createdAt || 0));
       $("allList").innerHTML = list.length ? list.map(renderPlanCard).join("") : `<div style="text-align:center;padding:20px;color:var(--muted);font-size:12px;">Kayıt bulunamadı.</div>`;
+      if ($("btnOpenTrash")) {
+        $("btnOpenTrash").classList.toggle("hidden", !deletedPlans.length);
+        $("btnOpenTrash").textContent = `♻️ Silinenler (${deletedPlans.length})`;
+      }
     }
     function renderAlarms() {
       const upcoming = plans.map(p => ({ p, nxt: nextOccurrenceMs(p) })).filter(x => x.nxt).sort((a, b) => a.nxt.ms - b.nxt.ms);
@@ -2091,11 +2155,109 @@
       if (window.M11Android && window.M11Android.vibratePhone) try { window.M11Android.vibratePhone(35); } catch {}
       persist(); syncNativeAlarm(p); renderEverything();
     }
+    function openDelConfirm(title, msg, onConfirm) {
+      pendingDeleteFn = onConfirm;
+      if ($("delConfirmTitle")) $("delConfirmTitle").textContent = title || "🗑 Planı Sil";
+      if ($("delConfirmMsg")) $("delConfirmMsg").textContent = msg || "Bu planı silmek istediğine emin misin?";
+      $("delConfirmBg")?.classList.remove("hidden");
+    }
+    function closeDelConfirm() {
+      pendingDeleteFn = null;
+      $("delConfirmBg")?.classList.add("hidden");
+    }
+    function confirmPendingDelete() {
+      const fn = pendingDeleteFn;
+      closeDelConfirm();
+      if (typeof fn === "function") fn();
+    }
+    function showUndoBar(label, batchItems) {
+      lastDeletedBatch = batchItems;
+      if ($("undoBarTxt")) $("undoBarTxt").textContent = label;
+      $("undoBar")?.classList.remove("hidden");
+      clearTimeout(undoTmr);
+      undoTmr = setTimeout(() => { $("undoBar")?.classList.add("hidden"); }, 8000);
+    }
+    function undoLastDelete() {
+      if (!lastDeletedBatch || !lastDeletedBatch.length) return;
+      const toRestore = lastDeletedBatch;
+      lastDeletedBatch = null;
+      clearTimeout(undoTmr);
+      $("undoBar")?.classList.add("hidden");
+      const restoreIds = new Set(toRestore.map(x => x.item.id));
+      deletedPlans = deletedPlans.filter(d => !restoreIds.has(d.id));
+      toRestore.forEach(({ item, idx }) => {
+        if (plans.some(x => x.id === item.id)) return;
+        const pos = Math.max(0, Math.min(plans.length, idx));
+        plans.splice(pos, 0, item);
+        syncNativeAlarm(item);
+      });
+      persist();
+      renderEverything();
+      say("↩ Silinen plan geri alındı!");
+    }
+    function openTrashModal() {
+      renderTrashList();
+      $("trashBg")?.classList.remove("hidden");
+    }
+    function closeTrashModal() { $("trashBg")?.classList.add("hidden"); }
+    function renderTrashList() {
+      if (!$("trashList")) return;
+      $("trashList").innerHTML = deletedPlans.length
+        ? deletedPlans.map(d => `
+            <div class="plan-card" style="align-items:center;">
+              <div class="p-body">
+                <div class="p-title">${esc(d.title)}</div>
+                <div class="p-tags">
+                  <span class="tag">${(CAT_META[d.cat] || CAT_META.personal).label}</span>
+                  ${d.times?.length ? `<span class="tag time">⏰ ${esc(d.times.join(", "))}</span>` : ""}
+                </div>
+              </div>
+              <button class="btn primary" style="padding:6px 10px;font-size:11px;white-space:nowrap;" onclick="restoreFromTrash('${esc(d.id)}')">↩ Geri Al</button>
+            </div>`).join("")
+        : `<div style="text-align:center;padding:18px;color:var(--muted);">Silinen plan yok.</div>`;
+    }
+    function restoreFromTrash(id) {
+      const idx = deletedPlans.findIndex(x => x.id === id);
+      if (idx < 0) return;
+      const item = deletedPlans.splice(idx, 1)[0];
+      delete item._deletedAt;
+      if (!plans.some(x => x.id === item.id)) {
+        plans.unshift(item);
+        syncNativeAlarm(item);
+      }
+      persist();
+      renderTrashList();
+      renderEverything();
+      if (!deletedPlans.length) closeTrashModal();
+      say(`↩ "${item.title}" geri alındı!`);
+    }
+    function emptyTrash() {
+      deletedPlans = [];
+      persist();
+      renderTrashList();
+      renderEverything();
+      closeTrashModal();
+      say("Silinenler listesi temizlendi ✓");
+    }
     function deletePlan(id) {
-      const p = plans.find(x => x.id === id);
-      plans = plans.filter(x => x.id !== id);
-      if (p && window.M11Android && window.M11Android.cancelPlanAlarm) try { window.M11Android.cancelPlanAlarm(p.id); } catch {}
-      persist(); renderEverything(); say("Plan silindi");
+      const idx = plans.findIndex(x => x.id === id);
+      if (idx < 0) return;
+      const p = plans[idx];
+      openDelConfirm(
+        "🗑 Planı Sil",
+        `"${p.title}" planını silmek istediğine emin misin?`,
+        () => {
+          const curIdx = plans.findIndex(x => x.id === id);
+          if (curIdx < 0) return;
+          const removed = plans.splice(curIdx, 1)[0];
+          if (window.M11Android && window.M11Android.cancelPlanAlarm) try { window.M11Android.cancelPlanAlarm(removed.id); } catch {}
+          deletedPlans.unshift({ ...removed, _deletedAt: Date.now() });
+          if (deletedPlans.length > 20) deletedPlans = deletedPlans.slice(0, 20);
+          persist();
+          renderEverything();
+          showUndoBar(`🗑 "${removed.title}" silindi`, [{ item: removed, idx: curIdx }]);
+        }
+      );
     }
     function snoozePlan(id, mins) {
       const p = plans.find(x => x.id === id);
@@ -2113,7 +2275,25 @@
     }
     function openSysNotifSettings() { if (window.M11Android && window.M11Android.openSystemNotificationSettings) window.M11Android.openSystemNotificationSettings(); }
     function clearHistory() { historyLog = []; persist(); renderAlarms(); say("Geçmiş temizlendi"); }
-    function clearCompleted() { plans = plans.filter(p => !p.done); persist(); renderEverything(); say("Bitenler temizlendi ✓"); }
+    function clearCompleted() {
+      const doneItems = plans.map((item, idx) => ({ item, idx })).filter(x => x.item.done);
+      if (!doneItems.length) { say("Temizlenecek bitmiş plan yok."); return; }
+      openDelConfirm(
+        "🗑 Bitenleri Temizle",
+        `Tamamlanan ${doneItems.length} plan silinsin mi?`,
+        () => {
+          doneItems.forEach(({ item }) => {
+            if (window.M11Android && window.M11Android.cancelPlanAlarm) try { window.M11Android.cancelPlanAlarm(item.id); } catch {}
+            deletedPlans.unshift({ ...item, _deletedAt: Date.now() });
+          });
+          if (deletedPlans.length > 20) deletedPlans = deletedPlans.slice(0, 20);
+          plans = plans.filter(p => !p.done);
+          persist();
+          renderEverything();
+          showUndoBar(`🗑 ${doneItems.length} biten plan temizlendi`, doneItems);
+        }
+      );
+    }
     function exportBackup() {
       const data = JSON.stringify({ plans, prefs, exportedAt: new Date().toISOString() });
       if (window.M11Android && window.M11Android.copyToPhoneClipboard) { window.M11Android.copyToPhoneClipboard(data); say("📤 Yedek kopyalandı!"); }

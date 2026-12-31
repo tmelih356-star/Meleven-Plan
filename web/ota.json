@@ -1,8 +1,8 @@
 {
-  "uiVersion": "21.1.0",
-  "minApkCode": 211,
-  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v21.1/MelevenPlan-v21.1.apk",
-  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v21.1",
+  "uiVersion": "21.2.0",
+  "minApkCode": 212,
+  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v21.2/MelevenPlan-v21.2.apk",
+  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v21.2",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v21.1: E-Posta sekmesindeki gereksiz çift/boş hesap etiketi kaldırıldı."
+  "notes": "Meleven Plan v21.2: Plan silerken 1 kez onay kutusu ('Emin misin?') + anında '↩ Geri Al' çubuğu ve Son Silinenler geri yükleme listesi!"
 }
