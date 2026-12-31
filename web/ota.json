@@ -1,8 +1,8 @@
 {
-  "uiVersion": "21.0.0",
-  "minApkCode": 210,
-  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v21.0/MelevenPlan-v21.apk",
-  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v21.0",
+  "uiVersion": "21.1.0",
+  "minApkCode": 211,
+  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v21.1/MelevenPlan-v21.1.apk",
+  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v21.1",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v21.0: Baştan yazılmış byte-exact Gmail/IMAP motoru, kolay 2 adımlı Google bağlama sihirbazı, Gelen Kutusu + Tüm Postalar, tam Türkçe MIME okuyucu ve arka plan otomatik mail kontrolü!"
+  "notes": "Meleven Plan v21.1: E-Posta sekmesindeki gereksiz çift/boş hesap etiketi kaldırıldı."
 }

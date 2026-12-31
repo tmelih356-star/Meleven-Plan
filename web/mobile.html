@@ -719,7 +719,7 @@
       <div id="otaStatusTxt" style="font-size:11px;color:var(--amber);margin-top:10px;min-height:15px;"></div>
       <div style="font-size:10.5px;color:var(--muted);margin-top:8px;display:flex;justify-content:space-between;">
         <span>Meleven Plan · Dinamik Logo #03 · Watch 6</span>
-        <strong id="verLabel" style="color:var(--amber);">v21.0</strong>
+        <strong id="verLabel" style="color:var(--amber);">v21.1</strong>
       </div>
     </div>
   </section>
@@ -1224,8 +1224,24 @@
           }).join("")
         : `<div style="font-size:11.5px;color:var(--sec);line-height:1.45;padding:4px 0;">Henüz bağlı Google hesabı yok. <strong>+ Google Bağla</strong> ile telefondaki Google hesabını şifresiz, tek dokunuşla bağla!</div>`;
 
-      if ($("googleAccountsMailBox")) $("googleAccountsMailBox").innerHTML = accHtml;
       if ($("googleAccListNotifs")) $("googleAccListNotifs").innerHTML = accHtml;
+      if ($("googleAccountsMailBox")) {
+        const imapSet = new Set(mailAccounts.map(x => (x.email || "").toLowerCase()));
+        const onlyUnlinkedGoogle = googleAccounts.filter(a => !imapSet.has((a.email || "").toLowerCase()));
+        $("googleAccountsMailBox").innerHTML = onlyUnlinkedGoogle.length
+          ? onlyUnlinkedGoogle.map(a => `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:7px;padding:8px 10px;border-radius:13px;background:rgba(66,133,244,0.10);border:1px solid rgba(66,133,244,0.34);margin-bottom:6px;">
+                <div style="min-width:0;flex:1;">
+                  <div style="font-size:12px;font-weight:900;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                    <span class="acc-dot" style="background:${esc(a.color||"#4285f4")};"></span>${esc(a.email)}
+                  </div>
+                  <div style="font-size:10px;color:var(--sec);margin-top:1px;">E-posta akışı için 16 haneli şifre ile bağla</div>
+                </div>
+                <button class="btn primary" style="padding:5px 8px;font-size:10px;white-space:nowrap;" onclick="openImapForGoogle('${esc(a.email).replace(/'/g,"\\'")}')">🔗 Bağla</button>
+                <button class="btn danger" style="padding:5px 7px;font-size:10px;" onclick="disconnectGoogleAccount('${esc(a.email).replace(/'/g,"\\'")}')">✕</button>
+              </div>`).join("")
+          : "";
+      }
 
       // Render upcoming Google Calendar events
       if ($("googleCalList")) {
@@ -1776,30 +1792,17 @@
     }
 
     function renderEmails() {
-      // Merge directly-captured Gmail notifications from connected mobile Google accounts + IMAP emails!
-      const googleGmailItems = googleNotifs
-        .filter(n => n.serviceKey === "gmail")
-        .map(n => ({
-          isGoogleNotif: true,
-          accountId: "g_" + (n.accountEmail || ""),
-          accountEmail: n.accountEmail || "",
-          accountLabel: "Google · " + ((n.accountEmail || "").split("@")[0] || "Gmail"),
-          accountColor: "#4285f4",
-          fromName: n.title || "Gmail",
-          from: n.title || "Gmail",
-          subject: (n.body || n.title || "(Yeni Gmail)").split("\n")[0],
-          bodyPreview: n.body || "",
-          dateText: fmtRelTime(n.ts),
-          unread: (Date.now() - (n.ts || 0)) < 3600_000,
-          sortTs: n.ts || 0
-        }));
-
-      const combined = [...googleGmailItems, ...allEmails].sort((a, b) => (b.sortTs || 0) - (a.sortTs || 0));
+      const combined = [...allEmails].sort((a, b) => (b.sortTs || 0) - (a.sortTs || 0));
+      if (activeMailAcc !== "all" && !mailAccounts.some(a => a.id === activeMailAcc)) {
+        activeMailAcc = "all";
+      }
 
       $("mailAccBar").innerHTML = [
         `<button class="chip ${activeMailAcc === "all" ? "active" : ""}" onclick="pickMailAcc('all')">Tümü (${combined.length})</button>`,
-        ...googleAccounts.map(g => `<button class="chip ${activeMailAcc === ("g_" + g.email) ? "active" : ""}" onclick="pickMailAcc('g_${esc(g.email).replace(/'/g,"\\'")}')"><span class="acc-dot" style="background:${esc(g.color||"#4285f4")};"></span>🔵 ${esc(g.label || g.email)}</button>`),
-        ...mailAccounts.map(a => `<button class="chip ${activeMailAcc === a.id ? "active" : ""}" onclick="pickMailAcc('${esc(a.id)}')"><span class="acc-dot" style="background:${esc(a.color||"#ff6a00")};"></span>${esc(a.label || a.email)}</button>`)
+        ...mailAccounts.map(a => {
+          const cnt = combined.filter(m => m.accountId === a.id).length;
+          return `<button class="chip ${activeMailAcc === a.id ? "active" : ""}" onclick="pickMailAcc('${esc(a.id)}')"><span class="acc-dot" style="background:${esc(a.color||"#ff6a00")};"></span>${esc(a.label || a.email)} (${cnt})</button>`;
+        })
       ].join("");
 
       $("mailAccountsList").innerHTML = mailAccounts.length
@@ -1811,7 +1814,7 @@
               </div>
               <button class="btn danger" style="padding:5px 8px;font-size:10.5px;" onclick="removeMailAcc('${esc(a.id)}')">Kaldır</button>
             </div>`).join("")
-        : `Tam arşiv için <strong>+ IMAP</strong> ekleyebilir veya yukarıdan <strong>+ Google Bağla</strong> ile şifresiz canlı Gmail akışı alabilirsin.`;
+        : `Henüz bağlı e-posta hesabı yok — yukarıdan <strong>🔵 Google (Gmail) Bağla</strong> ile kolayca ekle.`;
 
       const q = ($("inpMailSearch")?.value || "").trim().toLowerCase();
       const filtered = combined.filter(m => {
