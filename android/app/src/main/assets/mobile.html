@@ -464,43 +464,52 @@
     </div>
   </section>
 
-  <!-- ==================== TAB 3: GOOGLE HESABI & ÇOKLU E-POSTA MERKEZİ ==================== -->
+  <!-- ==================== TAB 3: GOOGLE (GMAIL) & ÇOKLU E-POSTA MERKEZİ ==================== -->
   <section id="pane-mail" class="hidden">
-    <div class="card glow">
-      <div class="kicker">
-        <span>🔵 DİREKT GOOGLE HESABI (MOBİL)</span>
-        <div style="display:flex;gap:5px;">
-          <button class="btn" style="padding:4px 8px;font-size:10.5px;" onclick="syncGoogleNow()">🔄</button>
-          <button class="btn google" style="padding:4px 9px;font-size:10.5px;" onclick="connectGoogleAccount()">+ Google Bağla</button>
-        </div>
-      </div>
-      <div id="googleAccountsMailBox" style="font-size:11.5px;color:var(--sec);margin-bottom:8px;">
-        Telefondaki Google hesabını şifre girmeden tek dokunuşla bağla; Gmail, Takvim ve Google bildirimleri anında buraya ve saatine gelsin.
-      </div>
-      <div class="grid2">
-        <button class="btn google" style="padding:8px 10px;font-size:11px;" onclick="connectGoogleAccount()">🔵 Google Hesabı Seç</button>
-        <button class="btn" style="padding:8px 10px;font-size:11px;" onclick="syncGoogleCalendarNow()">📅 Google Takvim Çek</button>
-      </div>
-    </div>
-
     <div class="card glow">
       <div class="kicker">
         <span>📧 E-POSTA &amp; GMAIL GELEN KUTUSU</span>
         <div style="display:flex;gap:5px;">
           <button class="btn" style="padding:4px 9px;font-size:10.5px;" onclick="syncEmailsNow(false)">🔄 Yenile</button>
-          <button class="btn primary" style="padding:4px 9px;font-size:10.5px;" onclick="openMailAddModal()">+ IMAP</button>
+          <button class="btn google" style="padding:4px 9px;font-size:10.5px;" onclick="startEasyGoogleMailConnect()">🔵 + Google</button>
         </div>
       </div>
 
+      <div id="mailQuickConnectBox" style="margin-bottom:10px;">
+        <div class="grid2">
+          <button class="btn google" style="padding:9px 8px;font-size:11.5px;" onclick="startEasyGoogleMailConnect()">🔵 Google (Gmail) Bağla</button>
+          <button class="btn" style="padding:9px 8px;font-size:11.5px;" onclick="openMailAddModal('other')">➕ Outlook / Diğer</button>
+        </div>
+      </div>
+
+      <div class="seg-tabs" style="grid-template-columns:1fr 1fr;margin-bottom:8px;">
+        <button id="btnFolderInbox" class="seg-t active" onclick="switchMailFolder('inbox')">📥 Gelen Kutusu</button>
+        <button id="btnFolderAll" class="seg-t" onclick="switchMailFolder('all')">📂 Tüm Postalar</button>
+      </div>
+
       <div id="mailAccBar" class="chip-bar"></div>
-      <input id="inpMailSearch" class="inp" type="search" placeholder="E-posta veya Gmail bildirimlerinde ara..." oninput="renderEmails()" style="margin-bottom:9px;" />
-      <div id="mailSyncInfo" style="font-size:11px;color:var(--sec);margin-bottom:8px;">Bağlı Google ve IMAP e-posta hesapların anlık olarak buraya düşer.</div>
+      <input id="inpMailSearch" class="inp" type="search" placeholder="Gönderen, konu veya hesap ara..." oninput="renderEmails()" style="margin-bottom:8px;" />
+      <div id="mailSyncInfo" style="font-size:11px;color:var(--sec);margin-bottom:8px;">Google hesabını bağlayınca bütün maillerin anında buraya düşer.</div>
       <div id="mailList"></div>
+      <button id="btnLoadMoreMail" class="btn hidden" style="width:100%;margin-top:8px;" onclick="loadMoreEmails()">⬇ Daha Fazla E-Posta Yükle (+50)</button>
     </div>
 
     <div class="card">
-      <div class="kicker">🔗 BAĞLI IMAP HESAPLARIN</div>
-      <div id="mailAccountsList" style="font-size:12px;color:var(--muted);">Tam arşiv okumak için yukarıdan <strong>+ IMAP</strong> ekleyebilir veya Google hesabını tek dokunuşla bağlayabilirsin.</div>
+      <div class="kicker">
+        <span>🔗 BAĞLI HESAPLAR &amp; ARKA PLAN KONTROLÜ</span>
+        <button class="btn" style="padding:4px 8px;font-size:10px;" onclick="syncGoogleCalendarNow()">📅 Takvim</button>
+      </div>
+      <div class="row" style="margin-bottom:9px;">
+        <span style="font-size:11.5px;">⏱ Arka Plan Oto Kontrol</span>
+        <div id="bgSyncChips" style="display:flex;gap:4px;">
+          <button class="chip" data-m="2" style="padding:4px 8px;font-size:10px;" onclick="setMailBgSync(2)">2dk</button>
+          <button class="chip active" data-m="5" style="padding:4px 8px;font-size:10px;" onclick="setMailBgSync(5)">5dk</button>
+          <button class="chip" data-m="15" style="padding:4px 8px;font-size:10px;" onclick="setMailBgSync(15)">15dk</button>
+          <button class="chip" data-m="0" style="padding:4px 8px;font-size:10px;" onclick="setMailBgSync(0)">Kapalı</button>
+        </div>
+      </div>
+      <div id="mailAccountsList" style="font-size:12px;color:var(--muted);">Henüz e-posta hesabı bağlanmadı.</div>
+      <div id="googleAccountsMailBox" style="margin-top:6px;"></div>
     </div>
   </section>
 
@@ -710,7 +719,7 @@
       <div id="otaStatusTxt" style="font-size:11px;color:var(--amber);margin-top:10px;min-height:15px;"></div>
       <div style="font-size:10.5px;color:var(--muted);margin-top:8px;display:flex;justify-content:space-between;">
         <span>Meleven Plan · Dinamik Logo #03 · Watch 6</span>
-        <strong id="verLabel" style="color:var(--amber);">v20.0</strong>
+        <strong id="verLabel" style="color:var(--amber);">v21.0</strong>
       </div>
     </div>
   </section>
@@ -811,45 +820,69 @@
     </div>
   </div>
 
-  <!-- BOTTOM SHEET 2: ADD EMAIL ACCOUNT (MULTI-ACCOUNT IMAP) -->
+  <!-- BOTTOM SHEET 2: EASY 2-STEP GOOGLE (GMAIL) & MULTI-EMAIL CONNECT -->
   <div id="mailAddBg" class="sheet-bg hidden" onclick="if(event.target===this)closeMailAddModal()">
     <div class="sheet">
       <div class="sheet-handle"></div>
       <div class="kicker">
-        <span>📧 E-POSTA HESABI BAĞLA</span>
+        <span id="mailAddTitle">🔵 GOOGLE (GMAIL) KOLAY BAĞLANTI</span>
         <button class="btn" style="padding:4px 9px;font-size:11px;" onclick="closeMailAddModal()">✕</button>
       </div>
-      <div style="font-size:11.5px;color:var(--sec);margin-bottom:10px;line-height:1.45;">
-        Tam gelen kutusu arşivi için Gmail, Outlook, Yahoo, iCloud veya Yandex bağlayabilirsin.<br/>
-        <strong style="color:var(--amber);">Gmail için:</strong> Aşağıdaki butondan 16 haneli Google Uygulama Şifreni alabilir veya şifresiz bildirim akışı için <em>Direkt Google Bağla</em>'yı kullanabilirsin.
+
+      <div style="padding:10px 11px;border-radius:14px;background:rgba(66,133,244,0.10);border:1px solid rgba(66,133,244,0.34);font-size:11.5px;color:var(--text);margin-bottom:10px;line-height:1.45;">
+        <strong>1.</strong> Telefondan Google hesabını seç (e-postan otomatik dolar).<br/>
+        <strong>2.</strong> Aşağıdan <strong>Google Uygulama Şifresi</strong> oluşturup kopyala (16 harf, tek seferlik).<br/>
+        <strong>3.</strong> <strong>Panodan Yapıştır ve Bağla</strong>'ya dokun — bütün maillerin anında gelsin!
       </div>
-      <button class="btn google" type="button" style="width:100%;margin-bottom:9px;padding:8px;font-size:11.5px;" onclick="openGoogleAppPw()">🔑 Google Uygulama Şifresi Sayfasını Aç</button>
-      <input id="mAccEmail" class="inp" type="email" placeholder="E-posta adresi (örn: adin@gmail.com)" style="margin-bottom:8px;" />
-      <input id="mAccPass" class="inp" type="password" placeholder="Uygulama Şifresi (16 haneli veya IMAP şifresi)" style="margin-bottom:8px;" />
-      <input id="mAccLabel" class="inp" placeholder="Etiket (örn: Kişisel, İş, Okul)" style="margin-bottom:8px;" />
-      <div class="row" style="margin-bottom:8px;">
-        <span>🎨 Hesap Rengi</span>
-        <input id="mAccColor" type="color" value="#ff6a00" style="width:40px;height:30px;border-radius:9px;background:none;border:1px solid var(--border-hi);" />
+
+      <div class="grid2" style="margin-bottom:9px;">
+        <button class="btn google" type="button" style="padding:9px 6px;font-size:11px;" onclick="pickGoogleIntoMailWizard()">1️⃣ Google Hesabı Seç</button>
+        <button class="btn google" type="button" style="padding:9px 6px;font-size:11px;" onclick="openGoogleAppPw()">2️⃣ 16 Haneli Şifre Al</button>
       </div>
-      <input id="mAccHost" class="inp" placeholder="Özel IMAP Sunucu (boş bırak = Gmail/Outlook oto)" style="margin-bottom:10px;" />
-      <div id="mailAddStatus" style="font-size:11.5px;color:var(--amber);margin-bottom:8px;min-height:16px;"></div>
-      <button id="btnSubmitMailAcc" class="btn primary" style="width:100%;padding:12px;" onclick="submitMailAccount()">🔗 Test Et ve Bağla</button>
+
+      <input id="mAccEmail" class="inp" type="email" placeholder="E-posta (örn: adin@gmail.com)" style="margin-bottom:8px;" />
+      <input id="mAccPass" class="inp" type="text" autocomplete="off" placeholder="16 haneli Google Uygulama Şifresi (boşluklu olabilir)" style="margin-bottom:8px;letter-spacing:1px;" />
+
+      <button class="btn primary" type="button" style="width:100%;padding:11px;margin-bottom:8px;font-size:12.5px;" onclick="pasteAndConnectMail()">📋 Panodan Yapıştır ve Hemen Bağla</button>
+
+      <details style="margin-bottom:8px;">
+        <summary style="font-size:11px;color:var(--sec);cursor:pointer;padding:4px 2px;">⚙️ Etiket, Renk ve Özel IMAP Ayarları (Outlook / Yahoo / Diğer)</summary>
+        <div style="margin-top:8px;">
+          <input id="mAccLabel" class="inp" placeholder="Etiket (örn: Kişisel, İş, Okul)" style="margin-bottom:8px;" />
+          <div class="row" style="margin-bottom:8px;">
+            <span>🎨 Hesap Rengi</span>
+            <input id="mAccColor" type="color" value="#4285f4" style="width:40px;height:30px;border-radius:9px;background:none;border:1px solid var(--border-hi);" />
+          </div>
+          <input id="mAccHost" class="inp" placeholder="Özel IMAP Sunucu (boş bırak = Gmail/Outlook oto)" />
+        </div>
+      </details>
+
+      <div id="mailAddStatus" style="font-size:11.5px;color:var(--amber);margin-bottom:8px;min-height:16px;line-height:1.4;"></div>
+      <button id="btnSubmitMailAcc" class="btn" style="width:100%;padding:10px;" onclick="submitMailAccount()">🔗 Test Et ve Bağla</button>
     </div>
   </div>
 
-  <!-- BOTTOM SHEET 3: EMAIL READER -->
+  <!-- BOTTOM SHEET 3: UPGRADED EMAIL READER (PLAIN + HTML + READ/DELETE/PLAN) -->
   <div id="mailReadBg" class="sheet-bg hidden" onclick="if(event.target===this)closeMailReader()">
     <div class="sheet">
       <div class="sheet-handle"></div>
       <div class="kicker">
         <span id="mrAccLbl">📧 E-POSTA</span>
-        <button class="btn" style="padding:4px 9px;font-size:11px;" onclick="closeMailReader()">✕</button>
+        <div style="display:flex;gap:5px;">
+          <button id="btnMrHtmlToggle" class="btn hidden" style="padding:4px 8px;font-size:10px;" onclick="toggleMailHtmlMode()">HTML</button>
+          <button class="btn" style="padding:4px 9px;font-size:11px;" onclick="closeMailReader()">✕</button>
+        </div>
       </div>
       <h3 id="mrSubj" style="font-size:15px;font-weight:900;margin-bottom:5px;line-height:1.3;"></h3>
-      <div id="mrMeta" style="font-size:11px;color:var(--sec);margin-bottom:12px;"></div>
-      <div id="mrBody" style="font-size:12.5px;line-height:1.55;color:var(--text);white-space:pre-wrap;word-break:break-word;padding:12px;border-radius:14px;background:rgba(10,7,5,0.85);border:1px solid var(--border);max-height:52vh;overflow-y:auto;">Yükleniyor...</div>
-      <div class="grid2" style="margin-top:10px;">
+      <div id="mrMeta" style="font-size:11px;color:var(--sec);margin-bottom:10px;"></div>
+      <div id="mrBody" style="font-size:12.5px;line-height:1.58;color:var(--text);white-space:pre-wrap;word-break:break-word;padding:12px;border-radius:14px;background:rgba(10,7,5,0.88);border:1px solid var(--border);max-height:50vh;overflow-y:auto;">Yükleniyor...</div>
+      <div id="mrHtmlBody" class="hidden" style="font-size:12.5px;line-height:1.55;color:#111;background:#fafafa;padding:12px;border-radius:14px;max-height:50vh;overflow-y:auto;word-break:break-word;"></div>
+      <div class="grid2" style="margin-top:10px;margin-bottom:6px;">
+        <button id="btnMrReadToggle" class="btn" onclick="toggleReadingMailSeen()">✓ Okunmadı Yap</button>
         <button class="btn primary" onclick="turnEmailIntoPlan()">📌 Plana Dönüştür</button>
+      </div>
+      <div class="grid2">
+        <button class="btn danger" onclick="deleteReadingMail()">🗑 E-Postayı Sil</button>
         <button class="btn google" onclick="openGmailNative()">📧 Gmail'de Aç</button>
       </div>
     </div>
@@ -913,6 +946,8 @@
     let activeFilter = "all";
     let notifSubTab = "google";
     let mailAccounts = [], allEmails = [], activeMailAcc = "all", readingMail = null;
+    let mailFolderMode = "inbox", mailFetchLimit = 50, readingMailHtml = "", readingShowHtml = false;
+    let pendingGoogleForMailWizard = false;
     let vaultItems = [], activeVaultApp = "all";
     let googleAccounts = [], googleNotifs = [], googleCalEvents = [], activeGoogleAcc = "all";
     let watchStatus = { enabled: true, googleForward: true };
@@ -1015,16 +1050,27 @@
 
     window.onNativeGoogleAccountAdded = function(res) {
       if (!res || !res.ok) {
+        pendingGoogleForMailWizard = false;
         say(`⚠️ ${(res && res.error) || "Google hesabı bağlanamadı"}`);
         return;
       }
       refreshGoogleData();
+      const alreadyImap = mailAccounts.some(a => (a.email || "").toLowerCase() === (res.email || "").toLowerCase());
+      if (pendingGoogleForMailWizard || !alreadyImap) {
+        pendingGoogleForMailWizard = false;
+        if (!alreadyImap) {
+          openImapForGoogle(res.email);
+          $("mailAddStatus").textContent = `✓ ${res.email} seçildi! Şimdi "2️⃣ 16 Haneli Şifre Al"a dokunup kopyala, sonra "Panodan Yapıştır ve Hemen Bağla"ya bas.`;
+          say(`🔵 ${res.email} seçildi — 16 haneli şifreyi yapıştırıp bağla!`);
+        } else {
+          say(`✅ ${res.email} zaten bağlı, mailler yenileniyor...`);
+          syncEmailsNow(false);
+        }
+      } else {
+        say(`🔵 ${res.email} bağlandı!`);
+      }
       renderEmails();
       renderTodayStats();
-      say(`🔵 ${res.email} bağlandı!`);
-      if (window.M11Android && window.M11Android.isNotificationListenerEnabled && !window.M11Android.isNotificationListenerEnabled()) {
-        setTimeout(() => say("🔔 Bildirim akışı için 'İzni Aç' butonuna dokun!"), 1600);
-      }
     };
 
     window.onNativeGoogleUpdated = function() {
@@ -1489,12 +1535,48 @@
     }
 
     function syncEmailsNow(notifyNew) {
-      if (window.M11Android && window.M11Android.syncAllEmailsAsync) {
+      if (window.M11Android && window.M11Android.syncAllEmailsWithOptionsAsync) {
+        if (mailAccounts.length) {
+          $("mailSyncInfo").textContent = `🔄 ${mailFolderMode === "all" ? "Tüm Postalar" : "Gelen Kutusu"} senkronize ediliyor...`;
+        }
+        window.M11Android.syncAllEmailsWithOptionsAsync(!!notifyNew, mailFolderMode, mailFetchLimit);
+      } else if (window.M11Android && window.M11Android.syncAllEmailsAsync) {
         if (mailAccounts.length) $("mailSyncInfo").textContent = "🔄 Tüm e-posta hesapları senkronize ediliyor...";
         window.M11Android.syncAllEmailsAsync(!!notifyNew);
       } else {
-        $("mailSyncInfo").textContent = "E-posta senkronizasyonu için üstteki v15 APK güncellemesini kur.";
+        $("mailSyncInfo").textContent = "E-posta senkronizasyonu Android uygulamasında çalışır.";
       }
+    }
+
+    function switchMailFolder(mode) {
+      mailFolderMode = mode === "all" ? "all" : "inbox";
+      mailFetchLimit = 50;
+      $("btnFolderInbox")?.classList.toggle("active", mailFolderMode === "inbox");
+      $("btnFolderAll")?.classList.toggle("active", mailFolderMode === "all");
+      if (mailAccounts.length) syncEmailsNow(false);
+    }
+
+    function loadMoreEmails() {
+      mailFetchLimit = Math.min(150, mailFetchLimit + 50);
+      syncEmailsNow(false);
+    }
+
+    function setMailBgSync(mins) {
+      if (window.M11Android && window.M11Android.setEmailBgSyncMinutes) {
+        window.M11Android.setEmailBgSyncMinutes(mins);
+      }
+      refreshMailBgSyncChips(mins);
+      say(mins > 0 ? `✓ Arka plan e-posta kontrolü: her ${mins} dk` : "Arka plan e-posta kontrolü kapatıldı");
+    }
+
+    function refreshMailBgSyncChips(overrideMins) {
+      let cur = typeof overrideMins === "number" ? overrideMins : 5;
+      if (typeof overrideMins !== "number" && window.M11Android && window.M11Android.getEmailBgSyncMinutes) {
+        try { cur = window.M11Android.getEmailBgSyncMinutes(); } catch {}
+      }
+      document.querySelectorAll("#bgSyncChips .chip").forEach(b => {
+        b.classList.toggle("active", Number(b.dataset.m) === cur);
+      });
     }
 
     window.onNativeEmailsSynced = function(res) {
@@ -1502,35 +1584,74 @@
       if (Array.isArray(res.emails)) allEmails = res.emails;
       const errCnt = Array.isArray(res.errors) ? res.errors.length : 0;
       const nowHm = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+      const fldLbl = (res.folderMode || mailFolderMode) === "all" ? "Tüm Postalar" : "Gelen Kutusu";
       $("mailSyncInfo").textContent = res.accountCount
-        ? `✓ ${res.accountCount} hesap senkronize edildi (${nowHm})${errCnt ? " · " + res.errors[0] : ""}`
-        : "Henüz bağlı e-posta hesabı yok — sağ üstten + Hesap'a dokun!";
+        ? `✓ ${res.accountCount} hesap · ${allEmails.length} mail (${fldLbl} · ${nowHm})${errCnt ? " · ⚠️ " + res.errors[0] : ""}`
+        : "Henüz bağlı e-posta hesabı yok — yukarıdan 🔵 Google (Gmail) Bağla'ya dokun!";
+      $("btnLoadMoreMail")?.classList.toggle("hidden", !res.accountCount || mailFetchLimit >= 150);
       renderEmails();
       renderTodayStats();
     };
 
-    function openMailAddModal() {
+    function startEasyGoogleMailConnect() {
+      pendingGoogleForMailWizard = true;
+      if (window.M11Android && window.M11Android.pickGoogleAccount) {
+        window.M11Android.pickGoogleAccount();
+      } else {
+        openMailAddModal("google");
+      }
+    }
+
+    function pickGoogleIntoMailWizard() {
+      pendingGoogleForMailWizard = true;
+      if (window.M11Android && window.M11Android.pickGoogleAccount) {
+        window.M11Android.pickGoogleAccount();
+      } else {
+        say("E-posta adresini doğrudan aşağıya yazabilirsin.");
+      }
+    }
+
+    function openMailAddModal(kind = "google") {
       if (!window.M11Android || !window.M11Android.addEmailAccountAsync) {
         $("apkUpgradeBanner")?.classList.remove("hidden");
-        say("Önce üstteki 'Yükle' butonundan v15 APK'yı kur!");
+        say("Önce üstteki 'Yükle' butonundan yeni APK'yı kur!");
         return;
+      }
+      if ($("mailAddTitle")) {
+        $("mailAddTitle").textContent = kind === "other" ? "📧 OUTLOOK / DİĞER E-POSTA BAĞLA" : "🔵 GOOGLE (GMAIL) KOLAY BAĞLANTI";
       }
       $("mailAddStatus").textContent = "";
       $("mAccEmail").value = "";
       $("mAccPass").value = "";
       $("mAccLabel").value = "";
       $("mAccHost").value = "";
+      $("mAccColor").value = kind === "other" ? "#ff6a00" : "#4285f4";
       $("mailAddBg").classList.remove("hidden");
     }
     function closeMailAddModal() { $("mailAddBg").classList.add("hidden"); }
 
+    function pasteAndConnectMail() {
+      if (window.M11Android && window.M11Android.readClipboardText) {
+        const clip = (window.M11Android.readClipboardText() || "").trim();
+        if (clip) {
+          $("mAccPass").value = clip;
+          say("📋 Pano yapıştırıldı, bağlanıyor...");
+        } else if (!$("mAccPass").value.trim()) {
+          $("mailAddStatus").textContent = "⚠️ Pano boş! Önce '2️⃣ 16 Haneli Şifre Al'a basıp Google'daki şifreyi kopyala.";
+          return;
+        }
+      }
+      submitMailAccount();
+    }
+
     function submitMailAccount() {
       const em = $("mAccEmail").value.trim();
       const pw = $("mAccPass").value.trim();
-      if (!em || !pw) { $("mailAddStatus").textContent = "E-posta ve şifre gerekli!"; return; }
+      if (!em || !em.includes("@")) { $("mailAddStatus").textContent = "Önce Google hesabını seç veya e-posta adresini yaz!"; return; }
+      if (!pw) { $("mailAddStatus").textContent = "16 haneli Google Uygulama Şifresini yapıştır!"; return; }
       $("btnSubmitMailAcc").disabled = true;
-      $("mailAddStatus").textContent = "🔐 IMAP sunucusuna bağlanılıyor...";
-      window.M11Android.addEmailAccountAsync(em, pw, $("mAccLabel").value.trim(), $("mAccHost").value.trim(), 993, $("mAccColor").value || "#ff6a00");
+      $("mailAddStatus").textContent = "🔐 TLS IMAP sunucusuna bağlanılıyor ve doğrulanıyor...";
+      window.M11Android.addEmailAccountAsync(em, pw, $("mAccLabel").value.trim(), $("mAccHost").value.trim(), 993, $("mAccColor").value || "#4285f4");
     }
 
     window.onNativeEmailAddResult = function(res) {
@@ -1539,6 +1660,7 @@
         closeMailAddModal();
         say(`✅ ${res.message || "E-posta bağlandı!"}`);
         loadNativeEmailsFromCache();
+        refreshGoogleData();
         syncEmailsNow(false);
       } else {
         $("mailAddStatus").textContent = `⚠️ ${(res && res.error) || "Bağlanamadı"}`;
@@ -1559,11 +1681,17 @@
       const m = window._renderedEmails && window._renderedEmails[idx];
       if (!m) return;
       readingMail = m;
+      readingMailHtml = "";
+      readingShowHtml = false;
       $("mrAccLbl").textContent = m.isGoogleNotif
         ? `🔵 Google · ${m.accountEmail || "Gmail"}`
         : `📧 ${m.accountLabel || m.accountEmail || "E-Posta"}`;
       $("mrSubj").textContent = m.subject || "(Konusuz)";
       $("mrMeta").textContent = `${m.from || ""} · ${m.dateText || ""}`;
+      $("mrBody").classList.remove("hidden");
+      $("mrHtmlBody").classList.add("hidden");
+      $("btnMrHtmlToggle")?.classList.add("hidden");
+      if ($("btnMrReadToggle")) $("btnMrReadToggle").textContent = m.unread ? "✓ Okundu İşaretle" : "● Okunmadı Yap";
       if (m.isGoogleNotif) {
         $("mrBody").textContent = m.bodyPreview || m.subject || "(Gmail bildirimi)";
         $("mailReadBg").classList.remove("hidden");
@@ -1571,8 +1699,18 @@
       }
       $("mrBody").textContent = "E-posta içeriği indiriliyor...";
       $("mailReadBg").classList.remove("hidden");
-      if (window.M11Android && window.M11Android.fetchEmailBodyAsync) {
+      if (window.M11Android && window.M11Android.fetchEmailBodyWithFolderAsync) {
+        window.M11Android.fetchEmailBodyWithFolderAsync(m.accountId, m.uid, m.folder || "INBOX");
+      } else if (window.M11Android && window.M11Android.fetchEmailBodyAsync) {
         window.M11Android.fetchEmailBodyAsync(m.accountId, m.uid);
+      }
+      // Auto-mark as read on server when opening an unread email!
+      if (m.unread && window.M11Android && window.M11Android.markEmailReadAsync) {
+        m.unread = false;
+        if ($("btnMrReadToggle")) $("btnMrReadToggle").textContent = "● Okunmadı Yap";
+        window.M11Android.markEmailReadAsync(m.accountId, m.uid, m.folder || "INBOX", true);
+        renderEmails();
+        renderTodayStats();
       }
     }
     function closeMailReader() { $("mailReadBg").classList.add("hidden"); }
@@ -1580,6 +1718,51 @@
     window.onNativeEmailBody = function(res) {
       if (!res) return;
       $("mrBody").textContent = res.ok ? (res.body || "(Boş içerik)") : `⚠️ ${res.error || "Açılamadı"}`;
+      readingMailHtml = (res.ok && res.html) ? res.html : "";
+      if ($("btnMrHtmlToggle")) {
+        $("btnMrHtmlToggle").classList.toggle("hidden", !readingMailHtml);
+        $("btnMrHtmlToggle").textContent = "Zengin Görünüm";
+      }
+    };
+
+    function toggleMailHtmlMode() {
+      if (!readingMailHtml) return;
+      readingShowHtml = !readingShowHtml;
+      $("mrBody").classList.toggle("hidden", readingShowHtml);
+      $("mrHtmlBody").classList.toggle("hidden", !readingShowHtml);
+      if (readingShowHtml) $("mrHtmlBody").innerHTML = readingMailHtml;
+      if ($("btnMrHtmlToggle")) $("btnMrHtmlToggle").textContent = readingShowHtml ? "Düz Metin" : "Zengin Görünüm";
+    }
+
+    function toggleReadingMailSeen() {
+      if (!readingMail || readingMail.isGoogleNotif) return;
+      const targetSeen = !!readingMail.unread;
+      readingMail.unread = !targetSeen;
+      if ($("btnMrReadToggle")) $("btnMrReadToggle").textContent = readingMail.unread ? "✓ Okundu İşaretle" : "● Okunmadı Yap";
+      if (window.M11Android && window.M11Android.markEmailReadAsync) {
+        window.M11Android.markEmailReadAsync(readingMail.accountId, readingMail.uid, readingMail.folder || "INBOX", targetSeen);
+      }
+      renderEmails();
+      renderTodayStats();
+      say(targetSeen ? "✓ Okundu işaretlendi" : "● Okunmadı işaretlendi");
+    }
+
+    function deleteReadingMail() {
+      if (!readingMail || readingMail.isGoogleNotif) return;
+      if (!confirm("Bu e-posta kalıcı olarak silinsin mi?")) return;
+      const target = readingMail;
+      closeMailReader();
+      allEmails = allEmails.filter(x => !(x.accountId === target.accountId && x.uid === target.uid));
+      renderEmails();
+      renderTodayStats();
+      if (window.M11Android && window.M11Android.deleteEmailAsync) {
+        window.M11Android.deleteEmailAsync(target.accountId, target.uid, target.folder || "INBOX");
+      }
+      say("🗑 E-posta silindi");
+    }
+
+    window.onNativeEmailActionDone = function(act, res) {
+      if (res && !res.ok && res.error) say(`⚠️ ${res.error}`);
     };
 
     function turnEmailIntoPlan() {
@@ -2020,6 +2203,7 @@
     $("chkDefSound").checked = prefs.sound !== false;
     refreshWatchStatus();
     refreshLauncherIconStatus();
+    refreshMailBgSyncChips();
     refreshGoogleData();
     loadNativeEmailsFromCache();
     refreshCapturedNotifs();

@@ -5,7 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 
 /**
- * Ensures Watch 6 / Plan notification channels exist after device reboot or app update.
+ * Ensures Watch 6 / Plan notification channels and periodic background email checks resume after reboot.
  */
 public class BootReceiver extends BroadcastReceiver {
     @Override
@@ -17,6 +17,7 @@ public class BootReceiver extends BroadcastReceiver {
         }
         try {
             PlanAlarmReceiver.ensureChannel(context);
+            EmailSyncReceiver.ensureScheduled(context);
         } catch (Exception ignored) {}
     }
 }

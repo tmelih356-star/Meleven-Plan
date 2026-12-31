@@ -245,6 +245,9 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
 
         Intent openIntent = new Intent(ctx, MainActivity.class);
         openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        if (isMailOrGoogle) {
+            openIntent.putExtra("open_tab", "mail");
+        }
         int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) piFlags |= PendingIntent.FLAG_IMMUTABLE;
         PendingIntent contentPi = PendingIntent.getActivity(ctx, notifId, openIntent, piFlags);

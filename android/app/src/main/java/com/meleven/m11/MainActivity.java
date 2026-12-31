@@ -60,6 +60,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingReleaseUrl = OtaUpdateManager.RELEASES_PAGE_URL;
+    private String pendingOpenTab = "";
     private long lastBackPressMs = 0L;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private static volatile MainActivity foregroundActivity = null;
@@ -84,6 +85,15 @@ public class MainActivity extends Activity {
         });
     }
 
+    public void notifyEmailsUpdated(String resJson) {
+        final String safe = safeJson(resJson);
+        mainHandler.post(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript("if(window.onNativeEmailsSynced){window.onNativeEmailsSynced(" + safe + ");}", null);
+            }
+        });
+    }
+
     private void applySystemBarColors(String bgHex) {
         if (bgHex == null || bgHex.trim().isEmpty()) return;
         mainHandler.post(() -> {
@@ -101,8 +111,12 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // Initialize Watch 6 & Plan notification channels immediately
+        // Initialize Watch 6 & Plan notification channels + background email polling
         PlanAlarmReceiver.ensureChannel(this);
+        EmailSyncReceiver.ensureScheduled(this);
+        if (getIntent() != null && getIntent().hasExtra("open_tab")) {
+            pendingOpenTab = getIntent().getStringExtra("open_tab");
+        }
 
         // Ask Android 13+ notification permission once on first launch
         SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
@@ -180,6 +194,11 @@ public class MainActivity extends Activity {
                 super.onPageFinished(view, url);
                 if (url != null && url.startsWith("file://")) {
                     triggerOtaCheck(false);
+                    if (pendingOpenTab != null && !pendingOpenTab.isEmpty()) {
+                        final String tab = jsEscape(pendingOpenTab);
+                        pendingOpenTab = "";
+                        view.evaluateJavascript("if(window.switchTab){window.switchTab('" + tab + "');}", null);
+                    }
                 }
             }
 
@@ -199,6 +218,17 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         loadOfflineStandalone();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent != null && intent.hasExtra("open_tab")) {
+            final String tab = jsEscape(intent.getStringExtra("open_tab"));
+            if (webView != null && !tab.isEmpty()) {
+                mainHandler.post(() -> webView.evaluateJavascript("if(window.switchTab){window.switchTab('" + tab + "');}", null));
+            }
+        }
     }
 
     @Override
@@ -227,16 +257,16 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
         } catch (Exception ignored) {
-            return 200;
+            return 210;
         }
     }
 
     private String getApkVersionName() {
         try {
             String vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            return vn != null ? vn : "20.0";
+            return vn != null ? vn : "21.0";
         } catch (Exception ignored) {
-            return "20.0";
+            return "21.0";
         }
     }
 
@@ -562,6 +592,21 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String readClipboardText() {
+            try {
+                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null && cm.hasPrimaryClip()) {
+                    ClipData clip = cm.getPrimaryClip();
+                    if (clip != null && clip.getItemCount() > 0) {
+                        CharSequence cs = clip.getItemAt(0).coerceToText(MainActivity.this);
+                        return cs != null ? cs.toString().trim() : "";
+                    }
+                }
+            } catch (Exception ignored) {}
+            return "";
+        }
+
+        @JavascriptInterface
         public void openSystemNotificationSettings() {
             mainHandler.post(() -> {
                 try {
@@ -650,8 +695,13 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void syncAllEmailsAsync(boolean notifyNew) {
+            syncAllEmailsWithOptionsAsync(notifyNew, "inbox", 50);
+        }
+
+        @JavascriptInterface
+        public void syncAllEmailsWithOptionsAsync(boolean notifyNew, String folderMode, int limit) {
             new Thread(() -> {
-                String resJson = safeJson(StandaloneImapClient.syncAllAccounts(MainActivity.this, notifyNew));
+                String resJson = safeJson(StandaloneImapClient.syncAllAccounts(MainActivity.this, notifyNew, folderMode, limit));
                 mainHandler.post(() -> {
                     if (webView != null) {
                         webView.evaluateJavascript("if(window.onNativeEmailsSynced){window.onNativeEmailsSynced(" + resJson + ");}", null);
@@ -662,14 +712,53 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void fetchEmailBodyAsync(String accountId, String uid) {
+            fetchEmailBodyWithFolderAsync(accountId, uid, "INBOX");
+        }
+
+        @JavascriptInterface
+        public void fetchEmailBodyWithFolderAsync(String accountId, String uid, String folder) {
             new Thread(() -> {
-                String resJson = safeJson(StandaloneImapClient.fetchEmailBody(MainActivity.this, accountId, uid));
+                String resJson = safeJson(StandaloneImapClient.fetchEmailBody(MainActivity.this, accountId, uid, folder));
                 mainHandler.post(() -> {
                     if (webView != null) {
                         webView.evaluateJavascript("if(window.onNativeEmailBody){window.onNativeEmailBody(" + resJson + ");}", null);
                     }
                 });
             }).start();
+        }
+
+        @JavascriptInterface
+        public void markEmailReadAsync(String accountId, String uid, String folder, boolean seen) {
+            new Thread(() -> {
+                String resJson = safeJson(StandaloneImapClient.setEmailSeen(MainActivity.this, accountId, uid, folder, seen));
+                mainHandler.post(() -> {
+                    if (webView != null) {
+                        webView.evaluateJavascript("if(window.onNativeEmailActionDone){window.onNativeEmailActionDone('seen'," + resJson + ");}", null);
+                    }
+                });
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void deleteEmailAsync(String accountId, String uid, String folder) {
+            new Thread(() -> {
+                String resJson = safeJson(StandaloneImapClient.deleteEmail(MainActivity.this, accountId, uid, folder));
+                mainHandler.post(() -> {
+                    if (webView != null) {
+                        webView.evaluateJavascript("if(window.onNativeEmailActionDone){window.onNativeEmailActionDone('delete'," + resJson + ");}", null);
+                    }
+                });
+            }).start();
+        }
+
+        @JavascriptInterface
+        public int getEmailBgSyncMinutes() {
+            return EmailSyncReceiver.getIntervalMinutes(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void setEmailBgSyncMinutes(int mins) {
+            EmailSyncReceiver.setIntervalMinutes(MainActivity.this, mins);
         }
 
         // ===== DYNAMIC LOGO #03 LAUNCHER ICON & SYSTEM THEME BRIDGE =====

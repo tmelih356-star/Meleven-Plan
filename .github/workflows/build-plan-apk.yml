@@ -56,30 +56,29 @@ jobs:
       - name: Prepare Release Files
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v20.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v21.apk
           cp android/app/build/outputs/apk/release/app-release.apk dist/Meleven-Plan.apk
-          (cd dist && zip -9 MelevenPlan-v20-APK.zip MelevenPlan-v20.apk)
+          (cd dist && zip -9 MelevenPlan-v21-APK.zip MelevenPlan-v21.apk)
           ls -lh dist/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Meleven-Plan-v20-APK
+          name: Meleven-Plan-v21-APK
           path: dist/
 
-      - name: Publish Clean v20.0 GitHub Release
+      - name: Publish Clean v21.0 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v20.0
-          name: Meleven Plan v20.0 — Android APK
+          tag_name: v21.0
+          name: Meleven Plan v21.0 — Android APK
           body: |
-            ## Meleven Plan v20.0 — Play Protect Engelsiz Temiz APK
-            - **Sıfır Play Protect Engeli:** Play Protect'in dış kurulumda engellediği tüm hassas izinler (`BIND_NOTIFICATION_LISTENER_SERVICE`, `BIND_ACCESSIBILITY_SERVICE`, `REQUEST_INSTALL_PACKAGES`, `MEDIA_PROJECTION`) tamamen kaldırıldı.
-            - **Adaptive Logo #03 + Dinamik Renk Senkronu:** Arayüz tema rengini değiştirdiğinde hem uygulama içi hem ana ekran logosu otomatik renk değiştirir.
-            - **Samsung Galaxy Watch 6 / Wear OS Bildirimleri:** Gerçek zil tonları, titreşim ve saatten `+15 dk Ertele` / `Tamam` aksiyonları.
-            - **Direkt Mobil Google Hesabı & Çoklu E-Posta:** Telefondaki Google hesabını bağla; Google Takvim etkinlikleri, Gmail/IMAP e-postaları ve 7 günlük bildirim kasası telefon + saatte çalışsın.
+            ## Meleven Plan v21.0 — Yenilenmiş Gmail / Çoklu E-Posta Motoru
+            - **Kolay Google (Gmail) Bağlantısı:** Telefondan Google hesabını tek dokunuşla seç → 16 haneli şifreyi kopyala → Panodan Yapıştır ve Bağla.
+            - **Tam E-Posta Senkronizasyonu:** Byte-exact TLS IMAP motoru, Gelen Kutusu & Tüm Postalar görünümü, tam Türkçe MIME/HTML okuyucu, Okundu/Sil senkronizasyonu ve arka planda otomatik kontrol (Watch 6 bildirimli!).
+            - **Play Protect Engelsiz Kurulum:** Sıfır hassas sistem izni, kalıcı v1+v2 geliştirici imzası.
           files: |
-            dist/MelevenPlan-v20.apk
-            dist/MelevenPlan-v20-APK.zip
+            dist/MelevenPlan-v21.apk
+            dist/MelevenPlan-v21-APK.zip
             dist/Meleven-Plan.apk
           make_latest: true
