@@ -189,9 +189,12 @@ public class M11AssistantEngine {
                 if ("ADD_PLAN".equals(type)) {
                     JSONArray one = sanitizePlansArray(new JSONArray().put(act), msg);
                     for (int k = 0; k < one.length(); k++) plansToAdd.put(one.optJSONObject(k));
-                } else if ("EDIT_PLAN".equals(type) || "COMPLETE_PLAN".equals(type)
+                } else if ("EDIT_PLAN".equals(type) || "RESCHEDULE_PLAN".equals(type)) {
+                    sanitizeEditOrRescheduleAction(act, msg);
+                    appActions.put(act);
+                } else if ("COMPLETE_PLAN".equals(type)
                         || "DELETE_PLAN".equals(type) || "CLEAR_PLANS".equals(type)
-                        || "RESCHEDULE_PLAN".equals(type) || "UNDO_DELETE".equals(type)
+                        || "UNDO_DELETE".equals(type)
                         || "EMPTY_TRASH".equals(type) || "OPEN_COMPOSER".equals(type)
                         || "NAVIGATE_TAB".equals(type) || "JUMP_DATE".equals(type)
                         || "CHANGE_THEME".equals(type) || "SET_APP_PREF".equals(type)
@@ -546,7 +549,7 @@ public class M11AssistantEngine {
                 + "ALTIN ZEKÂ VE KONTROL KURALLARI:\n"
                 + "1. BAĞLAM VE ZAMİR ZEKÂSI (ASLA İSİM SORMA!): Kullanıcı 'az önce eklediğimizi sil', 'onu sil', 'bunu 21:00 yap', 'onu 20 dk ertele', 'onu tamamla', 'notuna şunu ekle', 'geri al' dediğinde ASLA 'hangi hatırlatma, ismini yaz' DEME! SON EKLENEN PLAN(LAR) ve sohbet geçmişine bakıp doğrudan `scope: \"last_added\"` (veya exact plan id) ile işlemi HEMEN yap!\n"
                 + "2. TAM UYGULAMA KONTROLÜ: Kullanıcının uygulamada elle yapabildiği HER ŞEYİ tek mesajda yap (plan ekle/düzenle/ertele/tamamla/sil/temizle/geri al, e-posta oku/ara/okundu yap/sil/süre ayarla, akıllı saat durumu/bağla/test, tema/renk/ses/titreşim/sesli yanıt/çeviri ayarları, takvim tarihine git, sekmelere geç, görevleri duraklat/tara/sil, bildirim kasası, güncelleme, yedekleme). Aynı mesajda birden fazla şey istenirse HEPSİNİ actions dizisine koy!\n"
-                + "3. TEMİZ BAŞLIK & TARİH KURALI (ÇOK ÖNEMLİ!): ADD_PLAN oluştururken `title` alanına SADECE saf görev/başlık adını yaz! ASLA 'adında', 'isminde', 'diye', 'başlıklı', 'tarihinde', 'o tarihte', 'yarın', '15 Ocak', 'saat 18:00', 'hatırlatma' kelimelerini `title` içine koyma! Tarih mutlaka `date` ('YYYY-MM-DD') alanına, saat mutlaka `times` (['HH:MM']) alanına yazılır. Örnek: '15 Ocak'ta Melih adında saat 18:00 hatırlatma ekle' -> title:'Melih', date:'2027-01-15', times:['18:00']. Sil/temizle/kaldır/iptal isteğinde ASLA ADD_PLAN kullanma!\n"
+                + "3. TEMİZ BAŞLIK, SESLİ DOLGU & SABAH/AKŞAM SAAT KURALI (ÇOK ÖNEMLİ!): ADD_PLAN/EDIT_PLAN oluştururken `title` alanına SADECE saf görev/başlık adını yaz! ASLA 'eee', 'aaa', 'ııı', 'hmm', 'şey', 'yani', 'işte', 'm11', 'adında', 'isminde', 'diye', 'başlıklı', 'tarihinde', 'o tarihte', 'sabah', 'akşam', 'gece', 'yarın', '15 Ocak', 'saat 18:00', 'hatırlatma' gibi sesli dolgu veya ekleri `title` içine koyma! Saatlerde sabah=01:00-11:59, öğlen=12:00-13:59, öğleden sonra/ikindi=13:00-18:59, akşam=17:00-23:59 (örn. 'akşam 8' -> '20:00', 'akşam 8:30' -> '20:30'), gece ('gece 11' -> '23:00', 'gece 12' -> '00:00', 'gece 2' -> '02:00') olarak kesin çevir! Örnek: 'eee yarın akşam saat 8 buçukta aaa Melih adında hatırlatma ekle' -> title:'Melih', date:'" + tomIso + "', times:['20:30']. Sil/temizle/kaldır/iptal isteğinde ASLA ADD_PLAN kullanma!\n"
                 + "4. DERİN ZEKA & SOHBET: Analiz, program oluşturma, özetleme, kodlama, matematik, tavsiye, yazı veya karmaşık sorularda yüzeysel kalma — net, derin, yapılandırılmış, gerçekten amiral gemisi kalitesinde Türkçe yanıt ver!\n"
                 + "5. CANLI VERİ: Güncel olay/gündem -> GET_AGENDA/TRACK_AGENDA, maç -> TRACK_TEAM, YouTube -> TRACK_YOUTUBE, e-posta -> CHECK_EMAILS/SEARCH_EMAILS/READ_EMAIL/MARK_EMAIL_READ/DELETE_EMAIL, güncel internet bilgisi -> WEB_SEARCH.";
     }
@@ -2735,6 +2738,154 @@ public class M11AssistantEngine {
         return false;
     }
 
+    private static final String[][] TR_SPOKEN_HOURS = {
+            {"yirmi uc", "23"}, {"yirmi iki", "22"}, {"yirmi bir", "21"}, {"yirmi", "20"},
+            {"on dokuz", "19"}, {"on sekiz", "18"}, {"on yedi", "17"}, {"on alti", "16"},
+            {"on bes", "15"}, {"on dort", "14"}, {"on uc", "13"}, {"on iki", "12"},
+            {"on bir", "11"}, {"dokuz", "9"}, {"sekiz", "8"}, {"yedi", "7"},
+            {"alti", "6"}, {"bes", "5"}, {"dort", "4"}, {"uc", "3"}, {"iki", "2"},
+            {"bir", "1"}, {"on", "10"}
+    };
+
+    private static String normalizeSpokenTurkishNumbersForTime(String folded) {
+        if (folded == null || folded.isEmpty()) return "";
+        String s = folded;
+        for (String[] pair : TR_SPOKEN_HOURS) {
+            String word = pair[0];
+            String num = pair[1];
+            // Convert spoken Turkish number words when preceded by a time/period keyword (e.g. "aksam sekizde" -> "aksam 8de")
+            s = s.replaceAll("((?:ogleden\\s+sonra|sabah|oglen|ikindi|aksam|gece|saat)\\s+)" + word + "(?=$|\\s|['’]?(?:da|de|ta|te|a|e)\\b)", "$1" + num);
+            // Also handle "sekiz bucuk" / "dokuz ceyrek"
+            s = s.replaceAll("\\b" + word + "(?=\\s+(?:bucuk|ceyrek))", num);
+        }
+        return s;
+    }
+
+    private static String detectTurkishDayPeriod(String low) {
+        if (low == null || low.isEmpty()) return "";
+        boolean hasSabah = low.contains("sabah");
+        boolean hasAksam = low.contains("aksam");
+        boolean hasGece = low.contains("gece");
+        boolean hasOglSonra = low.contains("ogleden sonra") || low.contains("ikindi");
+        boolean hasOglen = low.contains("oglen") && !hasOglSonra;
+        int cnt = (hasSabah ? 1 : 0) + (hasAksam ? 1 : 0) + (hasGece ? 1 : 0) + (hasOglSonra ? 1 : 0) + (hasOglen ? 1 : 0);
+        if (cnt != 1) return ""; // Multiple periods (e.g. "sabah 8 ve akşam 8") -> handle per occurrence!
+        if (hasSabah) return "sabah";
+        if (hasAksam) return "aksam";
+        if (hasGece) return "gece";
+        if (hasOglSonra) return "ogleden_sonra";
+        if (hasOglen) return "oglen";
+        return "";
+    }
+
+    private static int adjustHourForTurkishPeriod(int h, String period) {
+        if (h < 0 || h > 23 || period == null || period.isEmpty()) return h;
+        String p = period.replace(' ', '_');
+        if ("aksam".equals(p)) {
+            if (h >= 1 && h <= 11) return h + 12;
+        } else if ("gece".equals(p)) {
+            if (h == 12) return 0;
+            if (h >= 6 && h <= 11) return h + 12;
+        } else if ("ogleden_sonra".equals(p) || "ikindi".equals(p) || "oglen".equals(p)) {
+            if (h >= 1 && h <= 7) return h + 12;
+        } else if ("sabah".equals(p)) {
+            if (h >= 13 && h <= 23) return h - 12;
+        }
+        return h;
+    }
+
+    private static List<String> extractTurkishTimes(String rawMsg, Calendar cal) {
+        List<String> times = new ArrayList<>();
+        if (rawMsg == null || rawMsg.trim().isEmpty()) return times;
+        String low = normalizeSpokenTurkishNumbersForTime(foldTr(rawMsg));
+        String globalPeriod = detectTurkishDayPeriod(low);
+
+        // 1) Relative offsets ("15 dk sonra", "2 saat sonra")
+        Matcher mRelMin = Pattern.compile("\\b(\\d{1,3})\\s*(dk|dakika)\\s*sonra\\b").matcher(low);
+        Matcher mRelHr = Pattern.compile("\\b(\\d{1,2})\\s*(sa|saat)\\s*sonra\\b").matcher(low);
+        if (mRelMin.find()) {
+            cal.add(Calendar.MINUTE, Integer.parseInt(mRelMin.group(1)));
+            times.add(fmtHm(cal));
+            return times;
+        }
+        if (mRelHr.find()) {
+            cal.add(Calendar.HOUR_OF_DAY, Integer.parseInt(mRelHr.group(1)));
+            times.add(fmtHm(cal));
+            return times;
+        }
+
+        // 2) Full Turkish clock matcher handling ALL orders:
+        //    "akşam 8", "akşam saat 8", "akşam 8:30", "akşam saat 8 buçuk", "sabah 7'de",
+        //    "sabah saat 9 çeyrek geçe", "8 akşam", "saat 9 akşam", "19:45", "öğleden sonra 3"
+        Pattern clockPat = Pattern.compile(
+                "(?:\\b(ogleden\\s+sonra|sabah|oglen|ikindi|aksam|gece)(?:ki)?\\s+)?(?:\\b(saat)\\s+)?\\b([01]?\\d|2[0-3])(?:([:.])([0-5]\\d)|\\s*(bucuk|ceyrek\\s+gece|ceyrek\\s+kala))?(?:['’]?(da|de|ta|te))?(?:\\s+(ogleden\\s+sonra|sabah|oglen|ikindi|aksam|gece)\\b)?"
+        );
+        Matcher m = clockPat.matcher(low);
+        Set<String> seen = new HashSet<>();
+        while (m.find()) {
+            String prePeriod = m.group(1);
+            String saatKw = m.group(2);
+            String hStr = m.group(3);
+            String sep = m.group(4);
+            String mStr = m.group(5);
+            String frac = m.group(6);
+            String locative = m.group(7);
+            String postPeriod = m.group(8);
+
+            boolean hasStrongClockSignal = (prePeriod != null) || (saatKw != null) || (":".equals(sep))
+                    || (frac != null) || (postPeriod != null);
+            if (!hasStrongClockSignal) {
+                // Only accept "10.30" if it doesn't look like a date ("10.02") — i.e., minute > 12 or locative present without year
+                if (".".equals(sep) && mStr != null) {
+                    int mVal = Integer.parseInt(mStr);
+                    if (mVal <= 12) continue;
+                } else {
+                    continue;
+                }
+            }
+
+            // Avoid eating day number of "15 ocak" when matched only by locative
+            int afterIdx = m.end();
+            String tail = afterIdx < low.length() ? low.substring(afterIdx).trim() : "";
+            if (saatKw == null && sep == null && frac == null && prePeriod == null && postPeriod == null) continue;
+            if (saatKw == null && sep == null && frac == null && tail.matches("^(ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik|gun|hafta|dk|dakika|yil)\\b.*")) {
+                continue;
+            }
+
+            int h = Integer.parseInt(hStr);
+            int min = 0;
+            if (mStr != null) {
+                min = Integer.parseInt(mStr);
+            } else if (frac != null) {
+                if (frac.contains("bucuk")) min = 30;
+                else if (frac.contains("gece")) min = 15;
+                else if (frac.contains("kala")) {
+                    h = (h + 23) % 24;
+                    min = 45;
+                }
+            }
+
+            String effPeriod = prePeriod != null ? prePeriod.replaceAll("\\s+", "_")
+                    : (postPeriod != null ? postPeriod.replaceAll("\\s+", "_") : globalPeriod);
+            h = adjustHourForTurkishPeriod(h, effPeriod);
+
+            if (h >= 0 && h <= 23 && min >= 0 && min <= 59) {
+                String hm = String.format(Locale.ROOT, "%02d:%02d", h, min);
+                if (seen.add(hm)) times.add(hm);
+            }
+        }
+
+        // 3) Standalone day period with no number ("akşam ilaç hatırlat" -> 20:00, "yarın sabah ..." -> 09:00)
+        if (times.isEmpty() && !globalPeriod.isEmpty()) {
+            if ("sabah".equals(globalPeriod)) times.add("09:00");
+            else if ("oglen".equals(globalPeriod)) times.add("12:30");
+            else if ("ogleden_sonra".equals(globalPeriod)) times.add("15:00");
+            else if ("aksam".equals(globalPeriod)) times.add("20:00");
+            else if ("gece".equals(globalPeriod)) times.add("22:30");
+        }
+        return times;
+    }
+
     public static String cleanPlanTitle(String rawTitle) {
         if (rawTitle == null) return "";
         String s = rawTitle.trim();
@@ -2743,22 +2894,30 @@ public class M11AssistantEngine {
         // 0) If user quoted a specific title ("Melih" adında / 'Melih' isminde)
         Matcher mQuote = Pattern.compile("[\"'“”‘’]([^\"'“”‘’]{1,80})[\"'“”‘’]\\s*(?:ad[ıi]nda|isminde|ad[ıi]yla|ismiyle|diye|ba[şs]l[ıi]kl[ıi])", Pattern.CASE_INSENSITIVE).matcher(s);
         if (mQuote.find()) {
-            String q = mQuote.group(1).trim();
+            String q = stripTurkishVoiceFillers(mQuote.group(1).trim());
             if (!q.isEmpty()) return capitalizeTr(q);
         }
 
-        // 1) Remove explicit dates, relative days, weekday markers & times
+        // 1) Strip vocal hesitation fillers FIRST (eee, aaa, ııı, hmm, şey, yani, işte, m11, hey...)
+        s = stripTurkishVoiceFillers(s);
+
+        // 2) Remove explicit dates, relative days, weekday markers & ALL sabah/akşam/spoken times
         s = s.replaceAll("(?i)\\b20\\d{2}-(0?[1-9]|1[0-2])-(0?[1-9]|[12]\\d|3[01])(?:['’]?(?:da|de|ta|te|nda|nde))?\\b", " ");
         s = s.replaceAll("(?i)\\b(0?[1-9]|[12]\\d|3[01])[./-](0?[1-9]|1[0-2])(?:[./-]20\\d{2})?(?:['’]?(?:da|de|ta|te|nda|nde))?\\b", " ");
         s = s.replaceAll("(?i)\\b(0?[1-9]|[12]\\d|3[01])\\s+(?:ocak|[şs]ubat|mart|nisan|may[ıi]s|haziran|temmuz|a[ğg]ustos|eyl[üu]l|ekim|kas[ıi]m|aral[ıi]k)(?:\\s+20\\d{2})?(?:['’]?(?:ta|te|da|de|a|e))?\\b", " ");
         s = s.replaceAll("(?i)\\b\\d{1,3}\\s*(?:dk|dakika|sa|saat|g[üu]n|hafta)\\s*sonra\\b", " ");
-        s = s.replaceAll("(?i)\\b(?:saat|sabah|[öo][ğg]len|ak[şs]am|gece)\\s*\\d{1,2}(?:[:.]\\d{2}|\\s*bu[çc]uk)?(?:['’]?(?:da|de|ta|te|a|e))?\\b", " ");
-        s = s.replaceAll("(?i)\\b([01]?\\d|2[0-3])[:.]\\d{2}(?:['’]?(?:da|de|ta|te|a|e))?\\b", " ");
-        s = s.replaceAll("(?i)\\b(?:her\\s+g[üu]n|hafta\\s*i[çc]i|[öo]b[üu]r\\s+g[üu]n|ertesi\\s+g[üu]n|yar[ıi]n|bug[üu]n|haftaya|bu\\s+ak[şs]am|bu\\s+gece)\\b", " ");
+        s = s.replaceAll("(?i)\\b(?:[öo][ğg]leden\\s+sonra|sabah|[öo][ğg]len|ikindi|ak[şs]am|gece|saat)\\s+(?:saat\\s+)?(?:yirmi\\s+(?:[üu][çc]|iki|bir)|on\\s+(?:dokuz|sekiz|yedi|alt[ıi]|be[şs]|d[öo]rt|[üu][çc]|iki|bir)|yirmi|dokuz|sekiz|yedi|alt[ıi]|be[şs]|d[öo]rt|[üu][çc]|iki|bir|on)(?:\\s*(?:bu[çc]uk|[çc]eyrek\\s+ge[çc]e|[çc]eyrek\\s+kala))?(?:['’]?(?:da|de|ta|te|a|e))?\\b", " ");
+        s = s.replaceAll("(?i)\\b(?:[öo][ğg]leden\\s+sonra|sabah|[öo][ğg]len|ikindi|ak[şs]am|gece)(?:ki)?\\s+(?:saat\\s+)?\\d{1,2}(?:[:.]\\d{2}|\\s*(?:bu[çc]uk|[çc]eyrek\\s+ge[çc]e|[çc]eyrek\\s+kala))?(?:['’]?(?:da|de|ta|te|a|e))?\\b", " ");
+        s = s.replaceAll("(?i)\\bsaat\\s+\\d{1,2}(?:[:.]\\d{2}|\\s*(?:bu[çc]uk|[çc]eyrek\\s+ge[çc]e|[çc]eyrek\\s+kala))?(?:['’]?(?:da|de|ta|te|a|e))?(?:\\s+(?:[öo][ğg]leden\\s+sonra|sabah|[öo][ğg]len|ikindi|ak[şs]am|gece))?\\b", " ");
+        s = s.replaceAll("(?i)\\b([01]?\\d|2[0-3])[:.]\\d{2}(?:['’]?(?:da|de|ta|te|a|e))?(?:\\s+(?:[öo][ğg]leden\\s+sonra|sabah|[öo][ğg]len|ikindi|ak[şs]am|gece))?\\b", " ");
+        s = s.replaceAll("(?i)\\b([01]?\\d|2[0-3])(?:\\s*(?:bu[çc]uk|[çc]eyrek\\s+ge[çc]e|[çc]eyrek\\s+kala))?(?:['’]?(?:da|de|ta|te))?\\s+(?:[öo][ğg]leden\\s+sonra|sabah|[öo][ğg]len|ikindi|ak[şs]am|gece)\\b", " ");
+        s = s.replaceAll("(?i)\\b(?:her\\s+g[üu]n|hafta\\s*i[çc]i|[öo]b[üu]r\\s+g[üu]n|ertesi\\s+g[üu]n|yar[ıi]n|bug[üu]n|haftaya|bu\\s+ak[şs]am|bu\\s+gece|bu\\s+sabah|[öo][ğg]leden\\s+sonra|sabah|[öo][ğg]len|ikindi|ak[şs]am|gece)\\b", " ");
         s = s.replaceAll("(?i)\\b(?:pazartesi|sal[ıi]|[çc]ar[şs]amba|per[şs]embe|cuma|cumartesi|pazar)\\s*(?:g[üu]n[üu](?:nde|ne)?)?\\b", " ");
 
-        // 2) Strip Turkish naming & date framing words ("adında", "isminde", "o tarihte", "tarihinde", "diye", "olarak", "olsun", "hatırlatma ekle")
-        s = s.replaceAll("(?i)(?:^|\\s)(?:ad[ıi]nda|isminde|ad[ıi]yla|ismiyle|ba[şs]l[ıi]kl[ıi]|ba[şs]l[ıi][ğg][ıi]yla|konulu|diye|olarak|olsun|olacak\\s+[şs]ekilde|ad[ıi]|ismi|o\\s+tarihte|o\\s+tarihde|bu\\s+tarihte|bu\\s+tarihde|tarihinde|tarihde|tarihte|tarihine|tarihli|g[üu]n[üu]nde|g[üu]n[üu]ne|hat[ıi]rlatmas[ıi]n[ıi]|hat[ıi]rlatmay[ıi]|hat[ıi]rlatma|hat[ıi]rlat|hat[ıi]rlar|alarm\\s+kur|alarm[ıi]|alarm|plan\\s+ekle|plan[ıi]|plan|ekler\\s*misin|ekle|kurar\\s*m[ıi]s[ıi]n|kur|olu[şs]tur|yapar\\s*m[ıi]s[ıi]n|yap|koy|kaydet|unutma|bana|benim\\s+i[çc]in|l[üu]tfen|bir\\s+tane|bir\\s+adet)(?=$|\\s|[.,!?;:])", " ");
+        // 3) Strip Turkish naming, request & date framing words
+        s = s.replaceAll("(?i)(?:^|\\s)(?:hat[ıi]rlatman[ıi]n\\s+ad[ıi]|hat[ıi]rlatma\\s+ad[ıi]|ad[ıi]nda|isminde|ad[ıi]yla|ismiyle|ba[şs]l[ıi]kl[ıi]|ba[şs]l[ıi][ğg][ıi]yla|konulu|diye|olarak|olsun|olacak\\s+[şs]ekilde|ad[ıi]n[ıi]|ismini|ad[ıi]|ismi|o\\s+tarihte|o\\s+tarihde|bu\\s+tarihte|bu\\s+tarihde|tarihinde|tarihde|tarihte|tarihine|tarihli|g[üu]n[üu]nde|g[üu]n[üu]ne|hat[ıi]rlatmas[ıi]n[ıi]|hat[ıi]rlatmay[ıi]|hat[ıi]rlatma|hat[ıi]rlat[ıi]r\\s*m[ıi]s[ıi]n|hat[ıi]rlatabilir\\s*misin|hat[ıi]rlat|hat[ıi]rlar|alarm\\s+kur|alarm[ıi]|alarm|plan\\s+ekle|plan[ıi]|plan|ekleyebilir\\s*misin|ekler\\s*misin|ekleyelim|ekle|kurabilir\\s*misin|kurar\\s*m[ıi]s[ıi]n|kur|olu[şs]tur\\w*|yapar\\s*m[ıi]s[ıi]n|yap|koy|kaydet|unutma|not\\s+al|not\\s+et|bana|benim\\s+i[çc]in|l[üu]tfen|bir\\s+tane|bir\\s+adet|saat)(?=$|\\s|[.,!?;:])", " ");
+        // Run voice filler cleaner a second time in case fillers sat right after a removed date/time!
+        s = stripTurkishVoiceFillers(s);
         s = s.replaceAll("(?i)^\\s*(?:bir|yeni|olan|i[çc]in|ve|ile|de|da|ta|te)\\s+", " ");
         s = s.replaceAll("(?i)\\s+(?:olan|bir|yeni|i[çc]in|de|da|ta|te)\\s*$", " ");
         s = s.replaceAll("(?i)(?:^|\\s)['’](?:da|de|ta|te|nda|nde|a|e)\\b", " ");
@@ -2767,6 +2926,46 @@ public class M11AssistantEngine {
         s = s.replaceAll("\\s+", " ").trim();
 
         return s.isEmpty() ? "" : capitalizeTr(s);
+    }
+
+    public static String stripTurkishVoiceFillers(String raw) {
+        if (raw == null || raw.trim().isEmpty()) return "";
+        String s = " " + raw.trim() + " ";
+        // Repeat up to 3 passes so stacked fillers ("eee aaa ııı şey yani melih") vanish completely!
+        for (int pass = 0; pass < 3; pass++) {
+            // Elongated hesitation vowels/hum sounds & spoken fillers (word-bounded so real words are NEVER harmed!)
+            s = s.replaceAll("(?i)(?<=\\s|[.,!?;:])(?:e{2,}|a{2,}|[ıi]{2,}|[öo]{2,}|[üu]{2,}|m{2,}|h+[ıi]?m+|e+h+|u+f+|o+f+|y+a+|[şs]+e+y+|yani|i[şs]te|hadi|hey|merhaba|selam|alo|m11|asistan|bi\\s+de|bide|bir\\s+de|mesela|hani|asl[ıi]nda|galiba|san[ıi]r[ıi]m|b[öo]yle|[şs][öo]yle|dinle|bak)(?=\\s|[.,!?;:]|$)", " ");
+            // Single-letter vocal stutter ONLY at the very start ("e melih", "a yarın", "ı saat")
+            s = s.replaceAll("(?i)^\\s+(?:e|a|ı|i|o|ö|u|ü|bi)(?=\\s+)", " ");
+            s = s.replaceAll("\\s+", " ");
+        }
+        return s.trim();
+    }
+
+    private static void sanitizeEditOrRescheduleAction(JSONObject act, String originalUserMsg) {
+        if (act == null) return;
+        try {
+            if (act.has("newTitle")) {
+                String nt = cleanPlanTitle(act.optString("newTitle", ""));
+                if (!nt.isEmpty()) act.put("newTitle", nt);
+            }
+            if (originalUserMsg != null && act.optJSONArray("times") != null) {
+                String period = detectTurkishDayPeriod(foldTr(originalUserMsg));
+                if (!period.isEmpty()) {
+                    JSONArray ts = act.optJSONArray("times");
+                    JSONArray fixed = new JSONArray();
+                    for (int i = 0; i < ts.length(); i++) {
+                        String hm = ts.optString(i, "").trim();
+                        if (hm.matches("^([01]?\\d|2[0-3]):[0-5]\\d$")) {
+                            String[] sp = hm.split(":");
+                            int h = adjustHourForTurkishPeriod(Integer.parseInt(sp[0]), period);
+                            fixed.put(String.format(Locale.ROOT, "%02d:%02d", h, Integer.parseInt(sp[1])));
+                        }
+                    }
+                    if (fixed.length() > 0) act.put("times", fixed);
+                }
+            }
+        } catch (Exception ignored) {}
     }
 
     private static String capitalizeTr(String s) {
@@ -2787,20 +2986,7 @@ public class M11AssistantEngine {
             }
             Calendar cal = Calendar.getInstance();
             String repeat = "once";
-            List<String> times = new ArrayList<>();
             boolean hasTimeSignal = false;
-
-            Matcher mRelMin = Pattern.compile("(\\d{1,3})\\s*(dk|dakika)\\s*sonra").matcher(low);
-            Matcher mRelHr = Pattern.compile("(\\d{1,2})\\s*(sa|saat)\\s*sonra").matcher(low);
-            if (mRelMin.find()) {
-                cal.add(Calendar.MINUTE, Integer.parseInt(mRelMin.group(1)));
-                times.add(fmtHm(cal));
-                hasTimeSignal = true;
-            } else if (mRelHr.find()) {
-                cal.add(Calendar.HOUR_OF_DAY, Integer.parseInt(mRelHr.group(1)));
-                times.add(fmtHm(cal));
-                hasTimeSignal = true;
-            }
 
             if (low.contains("her gun")) repeat = "daily";
             else if (low.contains("hafta ici")) repeat = "weekdays";
@@ -2810,26 +2996,8 @@ public class M11AssistantEngine {
                 }
             }
 
-            if (times.isEmpty()) {
-                Matcher mHm = Pattern.compile("\\b([01]?\\d|2[0-3]):([0-5]\\d)\\b").matcher(low);
-                while (mHm.find()) {
-                    times.add(String.format(Locale.ROOT, "%02d:%02d", Integer.parseInt(mHm.group(1)), Integer.parseInt(mHm.group(2))));
-                    hasTimeSignal = true;
-                }
-            }
-            if (times.isEmpty()) {
-                Matcher mSaat = Pattern.compile("(saat|sabah|oglen|aksam|gece)\\s*(\\d{1,2})(?:[:.](\\d{2})|(\\s*bucuk))?").matcher(low);
-                if (mSaat.find()) {
-                    String part = mSaat.group(1);
-                    int h = Integer.parseInt(mSaat.group(2));
-                    int m = mSaat.group(3) != null ? Integer.parseInt(mSaat.group(3)) : (mSaat.group(4) != null ? 30 : 0);
-                    if (("aksam".equals(part) || "gece".equals(part)) && h >= 1 && h <= 11) h += 12;
-                    if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
-                        times.add(String.format(Locale.ROOT, "%02d:%02d", h, m));
-                        hasTimeSignal = true;
-                    }
-                }
-            }
+            List<String> times = extractTurkishTimes(msg, cal);
+            if (!times.isEmpty()) hasTimeSignal = true;
 
             boolean wantsReminder = hasTimeSignal || low.contains("hatirlat") || low.contains("ekle") || low.contains("unutma") || low.contains("alarm");
             if (!wantsReminder) return null;
@@ -2889,6 +3057,8 @@ public class M11AssistantEngine {
         Calendar extractedFromMsg = Calendar.getInstance();
         boolean msgHadExplicitDate = originalUserMsg != null && extractTurkishExplicitDate(originalUserMsg, extractedFromMsg);
         String msgDateIso = fmtDate(extractedFromMsg);
+        String msgDayPeriod = originalUserMsg != null ? detectTurkishDayPeriod(foldTr(originalUserMsg)) : "";
+        List<String> msgExtractedTimes = originalUserMsg != null ? extractTurkishTimes(originalUserMsg, Calendar.getInstance()) : new ArrayList<>();
 
         for (int i = 0; i < raw.length(); i++) {
             JSONObject p = raw.optJSONObject(i);
@@ -2927,9 +3097,18 @@ public class M11AssistantEngine {
                         String hm = ts.optString(k, "").trim();
                         if (hm.matches("^([01]?\\d|2[0-3]):[0-5]\\d$")) {
                             String[] sp = hm.split(":");
-                            validTs.put(String.format(Locale.ROOT, "%02d:%02d", Integer.parseInt(sp[0]), Integer.parseInt(sp[1])));
+                            int h = Integer.parseInt(sp[0]);
+                            int m = Integer.parseInt(sp[1]);
+                            // Auto-correct AM/PM if LLM ignored "akşam" or "sabah" in user's prompt!
+                            if (raw.length() == 1 && !msgDayPeriod.isEmpty()) {
+                                h = adjustHourForTurkishPeriod(h, msgDayPeriod);
+                            }
+                            validTs.put(String.format(Locale.ROOT, "%02d:%02d", h, m));
                         }
                     }
+                }
+                if (validTs.length() == 0 && raw.length() == 1 && !msgExtractedTimes.isEmpty()) {
+                    for (String mt : msgExtractedTimes) validTs.put(mt);
                 }
                 clean.put("times", validTs);
                 clean.put("repeat", p.optString("repeat", "once"));

@@ -56,29 +56,28 @@ jobs:
       - name: Prepare Release Files
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v33.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v34.apk
           cp android/app/build/outputs/apk/release/app-release.apk dist/Meleven-Plan.apk
-          (cd dist && zip -9 MelevenPlan-v33-APK.zip MelevenPlan-v33.apk)
+          (cd dist && zip -9 MelevenPlan-v34-APK.zip MelevenPlan-v34.apk)
           ls -lh dist/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Meleven-Plan-v33.0-APK
+          name: Meleven-Plan-v34.0-APK
           path: dist/
 
-      - name: Publish Clean v33.0 GitHub Release
+      - name: Publish Clean v34.0 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v33.0
-          name: Meleven Plan v33.0 — Android APK (Temiz M11 Başlık/Tarih + Sonsuz Dönen Saat/Dakika Çarkı)
+          tag_name: v34.0
+          name: Meleven Plan v34.0 — Android APK (M11 Sabah/Akşam Saat + Sesli Dolgu Filtresi)
           body: |
-            ## Meleven Plan v33.0 — Temiz Hatırlatma Başlığı/Tarih & Sonsuz Dönen Saat Çarkı
-            - **Temiz Hatırlatma Başlığı (`Melih adında` → `Melih`):** M11 artık `adında`, `isminde`, `diye`, `tarihinde`, `o tarihte`, `15 Ocak`, `saat 18:00` gibi ekleri başlıktan otomatik ayıklayıp gerçek tarih/saat alanlarına yazar.
-            - **Tam Türkçe Tarih Algılama:** `15 Ocak`, `20 Mart 2027`, `10.02.2027`, `cuma günü`, `3 gün sonra`, `haftaya` gibi tüm tarihleri doğrudan doğru güne kaydeder; tarih asla hatırlatma ismi olarak yazılmaz!
-            - **Sonsuz Dönen Saat & Dakika Çarkı:** Saat kaydırma çarkı `23`'ten sonra `00` olarak (geriye doğru `00`'dan `23`'e), dakika çarkı da `59`'dan sonra `00` olarak (ve geriye `00`'dan `59`'a) kesintisiz döngüyle devam eder!
+            ## Meleven Plan v34.0 — Sabah/Akşam Saat Zekâsı & Sesli Dolgu Temizleme
+            - **Sabah / Öğlen / İkindi / Akşam / Gece Tam Saat Algılama:** *"akşam saat 8"* → `20:00`, *"akşam 8:30"* → `20:30`, *"akşam dokuz buçuk"* → `21:30`, *"sabah 8"* → `08:00`, *"öğleden sonra 3"* → `15:00`, *"gece 12"* → `00:00`, *"sabah 8 ve akşam 9"* → `08:00, 21:00` — hem sesli hem yazılı komutlarda tam doğru algılar.
+            - **Akıllı İsim Algılama (Sesli Dolgu Temizleme):** Konuşurken söylenen `eee`, `aaa`, `ııı`, `hmm`, `şey`, `yani`, `işte`, `m11`, `hey` gibi tüm duraksama/dolgu sesleri hatırlatma adından otomatik ayıklanır (`"eee aaa şey melih adında akşam 8'de hatırlatma ekle"` → Başlık: **`Melih`**, Saat: **`20:00`**).
           files: |
-            dist/MelevenPlan-v33.apk
-            dist/MelevenPlan-v33-APK.zip
+            dist/MelevenPlan-v34.apk
+            dist/MelevenPlan-v34-APK.zip
             dist/Meleven-Plan.apk
           make_latest: true

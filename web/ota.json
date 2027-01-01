@@ -1,8 +1,8 @@
 {
-  "uiVersion": "33.0.0",
-  "minApkCode": 330,
-  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v33.0/MelevenPlan-v33.apk",
-  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v33.0",
+  "uiVersion": "34.0.0",
+  "minApkCode": 340,
+  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v34.0/MelevenPlan-v34.apk",
+  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v34.0",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v33.0: M11 temiz hatırlatma adı & tam Türkçe tarih ayrıştırma ('Melih adında' -> 'Melih', tarih başlığa karışmaz!) + sonsuz dönen saat/dakika kaydırma çarkı (23→00 ve 59→00)!"
+  "notes": "Meleven Plan v34.0: M11 artık sabah/akşam/öğlen/gece saatlerini tüm söylenişlerle (akşam 8 -> 20:00, akşam 8:30 -> 20:30, sabah 7 buçuk -> 07:30) anlar ve konuşma dolgularını (eee, aaa, ııı, hmm, şey, yani) hatırlatma adından otomatik temizler!"
 }
