@@ -56,29 +56,31 @@ jobs:
       - name: Prepare Release Files
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v24.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v25.apk
           cp android/app/build/outputs/apk/release/app-release.apk dist/Meleven-Plan.apk
-          (cd dist && zip -9 MelevenPlan-v24-APK.zip MelevenPlan-v24.apk)
+          (cd dist && zip -9 MelevenPlan-v25-APK.zip MelevenPlan-v25.apk)
           ls -lh dist/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Meleven-Plan-v24.0-APK
+          name: Meleven-Plan-v25.0-APK
           path: dist/
 
-      - name: Publish Clean v24.0 GitHub Release
+      - name: Publish Clean v25.0 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v24.0
-          name: Meleven Plan v24.0 — Android APK
+          tag_name: v25.0
+          name: Meleven Plan v25.0 — Android APK (M11 AI)
           body: |
-            ## Meleven Plan v24.0 — Tam Otomatik Uygulama İçi Güncelleme Motoru
-            - **Otomatik İndirme & Kurulum (`PackageInstaller`):** İnternete bağlıyken uygulamayı açtığında hem arayüz güncellemelerini hem de yeni APK sürümlerini tarayıcı açmadan doğrudan uygulama içinde otomatik indirir ve Android `PackageInstaller` (`USER_ACTION_NOT_REQUIRED` + `setRequestUpdateOwnership`) ile kurar.
-            - **1 Kez Kurulum İzni:** Ayarlar'dan (veya ilk güncellemede) "Bu kaynaktan izin ver" iznini 1 kez açınca bundan sonraki tüm güncellemeler otomatik iner ve kurulur; izin ekranından dönünce bekleyen güncelleme anında devam eder.
-            - **Play Protect Güvenli:** 4 hassas sistem izninden (SMS, Erişilebilirlik, Bildirim Dinleyici) tamamen arındırılmış, kalıcı v1+v2 geliştirici imzalı.
+            ## Meleven Plan v25.0 — ✨ M11 Yapay Zeka Asistanı & Canlı Seri Takip
+            - **Ayrı `✨ M11` Sekmesi:** Yazarak veya mikrofonla konuşarak M11'e istediğin hatırlatmayı ve takibi söyle!
+            - **Canlı Takım Maçları & Oto Planlama:** "Beşiktaş'ın maçlarını hatırlat", "Real Madrid fikstür" gibi komutlarla canlı ESPN fikstüründen yaklaşan tüm maçları (Türkiye saatiyle) çekip telefon + Bluetooth saat alarmlı planlarına otomatik ekler; yeni maçlar açıklandıkça arka planda otomatik yeniler.
+            - **Canlı YouTube Kanal & Web Takibi:** "Daha 17 YouTube kanalındaki gelişmeleri hatırlat" gibi komutlarla kanalın resmi Atom akışını 30 dakikada bir arka planda izler, yeni video düşünce anında telefon ve akıllı saatine bildirim atar.
+            - **Güçlü 3 Katmanlı AI Beyni:** Varsayılan ücretsiz canlı LLM + canlı web araması + çevrimdışı Türkçe doğal dil motoru (artı isteğe bağlı Gemini 2.5 Pro anahtarı desteği!).
+            - **Otomatik İndirme & Kurulum:** v24.0 kurulu cihazlarda uygulama açılınca otomatik inip kurulur.
           files: |
-            dist/MelevenPlan-v24.apk
-            dist/MelevenPlan-v24-APK.zip
+            dist/MelevenPlan-v25.apk
+            dist/MelevenPlan-v25-APK.zip
             dist/Meleven-Plan.apk
           make_latest: true

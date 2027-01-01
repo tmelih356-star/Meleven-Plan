@@ -26,6 +26,7 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.provider.Settings;
+import android.speech.RecognizerIntent;
 import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -61,6 +62,7 @@ public class MainActivity extends Activity {
     private static final int REQ_CALENDAR_PERM = 4002;
     private static final int REQ_BT_CONNECT_PERM = 4003;
     private static final int REQ_BT_ENABLE = 4004;
+    private static final int REQ_VOICE_INPUT = 4005;
 
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
@@ -199,6 +201,15 @@ public class MainActivity extends Activity {
         });
     }
 
+    public void notifyM11TrackersSynced(String resJson) {
+        final String safe = safeJson(resJson);
+        mainHandler.post(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript("if(window.onNativeM11TrackersSynced){window.onNativeM11TrackersSynced(" + safe + ");}", null);
+            }
+        });
+    }
+
     private void applySystemBarColors(String bgHex) {
         if (bgHex == null || bgHex.trim().isEmpty()) return;
         mainHandler.post(() -> {
@@ -216,9 +227,10 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // Initialize Watch 6 & Plan notification channels + background email polling
+        // Initialize notification channels, background email polling & M11 live trackers
         PlanAlarmReceiver.ensureChannel(this);
         EmailSyncReceiver.ensureScheduled(this);
+        M11TrackerReceiver.ensureScheduled(this);
         if (getIntent() != null && getIntent().hasExtra("open_tab")) {
             pendingOpenTab = getIntent().getStringExtra("open_tab");
         }
@@ -365,7 +377,7 @@ public class MainActivity extends Activity {
         }
         mainHandler.post(() -> {
             if (webView != null) {
-                webView.evaluateJavascript("if(window.refreshInstallPermStatus){window.refreshInstallPermStatus();}", null);
+                webView.evaluateJavascript("if(window.refreshInstallPermStatus){window.refreshInstallPermStatus();}if(window.drainPendingM11Plans){window.drainPendingM11Plans();}", null);
             }
         });
     }
@@ -392,16 +404,16 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
         } catch (Exception ignored) {
-            return 240;
+            return 250;
         }
     }
 
     private String getApkVersionName() {
         try {
             String vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            return vn != null ? vn : "24.0";
+            return vn != null ? vn : "25.0";
         } catch (Exception ignored) {
-            return "24.0";
+            return "25.0";
         }
     }
 
@@ -475,11 +487,33 @@ public class MainActivity extends Activity {
             if (filePathCallback == null) return;
             Uri[] results = null;
             if (resultCode == Activity.RESULT_OK && data != null) {
-                Uri uri = data.getData();
-                if (uri != null) results = new Uri[]{uri};
+                if (data.getClipData() != null && data.getClipData().getItemCount() > 0) {
+                    int cnt = Math.min(3, data.getClipData().getItemCount());
+                    results = new Uri[cnt];
+                    for (int i = 0; i < cnt; i++) {
+                        results[i] = data.getClipData().getItemAt(i).getUri();
+                    }
+                } else {
+                    Uri uri = data.getData();
+                    if (uri != null) results = new Uri[]{uri};
+                }
             }
             filePathCallback.onReceiveValue(results);
             filePathCallback = null;
+            return;
+        }
+        if (requestCode == REQ_VOICE_INPUT) {
+            if (resultCode == Activity.RESULT_OK && data != null) {
+                java.util.ArrayList<String> spoken = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+                if (spoken != null && !spoken.isEmpty() && spoken.get(0) != null) {
+                    final String text = jsEscape(spoken.get(0).trim());
+                    mainHandler.post(() -> {
+                        if (webView != null) {
+                            webView.evaluateJavascript("if(window.onNativeM11VoiceText){window.onNativeM11VoiceText('" + text + "');}", null);
+                        }
+                    });
+                }
+            }
             return;
         }
         if (requestCode == REQ_BT_ENABLE) {
@@ -1258,6 +1292,83 @@ public class MainActivity extends Activity {
             } catch (Exception ignored) {
                 return false;
             }
+        }
+
+        // ===== M11 AI ASSISTANT, LIVE WEB/SPORTS/YOUTUBE TRACKERS & VOICE =====
+        @JavascriptInterface
+        public void askM11Async(String userMessage, String contextJson) {
+            new Thread(() -> {
+                String resJson = safeJson(M11AssistantEngine.handleUserPrompt(MainActivity.this, userMessage, contextJson));
+                mainHandler.post(() -> {
+                    if (webView != null) {
+                        webView.evaluateJavascript("if(window.onNativeM11Reply){window.onNativeM11Reply(" + resJson + ");}", null);
+                    }
+                });
+            }, "Meleven-M11Ask").start();
+        }
+
+        @JavascriptInterface
+        public String getM11TrackersJson() {
+            return M11TrackerStore.getTrackersJson(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public boolean removeM11Tracker(String trackerId) {
+            return M11TrackerStore.removeTracker(MainActivity.this, trackerId);
+        }
+
+        @JavascriptInterface
+        public void syncM11TrackersNowAsync() {
+            new Thread(() -> {
+                String resJson = safeJson(M11AssistantEngine.syncAllTrackersInBackground(MainActivity.this, false));
+                mainHandler.post(() -> {
+                    if (webView != null) {
+                        webView.evaluateJavascript("if(window.onNativeM11TrackersSynced){window.onNativeM11TrackersSynced(" + resJson + ");}", null);
+                    }
+                });
+            }, "Meleven-M11Sync").start();
+        }
+
+        @JavascriptInterface
+        public String consumePendingM11PlansJson() {
+            return M11TrackerStore.consumePendingPlansJson(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void setM11GeminiKey(String apiKey) {
+            M11TrackerStore.setGeminiApiKey(MainActivity.this, apiKey);
+        }
+
+        @JavascriptInterface
+        public boolean hasM11GeminiKey() {
+            return M11TrackerStore.hasGeminiApiKey(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void startM11VoiceInput() {
+            mainHandler.post(() -> {
+                try {
+                    Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                    i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                    i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR");
+                    i.putExtra(RecognizerIntent.EXTRA_PROMPT, "M11 dinliyor — ne hatırlatayım?");
+                    startActivityForResult(i, REQ_VOICE_INPUT);
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "Sesli giriş bu cihazda kullanılamıyor.", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openExternalUrl(String url) {
+            if (url == null || (!url.startsWith("https://") && !url.startsWith("http://"))) return;
+            mainHandler.post(() -> {
+                try {
+                    Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                } catch (Exception ignored) {}
+            });
         }
     }
 }

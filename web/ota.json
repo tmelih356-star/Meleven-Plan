@@ -1,8 +1,8 @@
 {
-  "uiVersion": "24.0.2",
-  "minApkCode": 240,
-  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v24.0/MelevenPlan-v24.apk",
-  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v24.0",
+  "uiVersion": "25.0.0",
+  "minApkCode": 250,
+  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v25.0/MelevenPlan-v25.apk",
+  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v25.0",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v24.0.2 (Oto Güncelleme): Planlara fotoğraf ekleme (tam ekran önizleme) + çok daha sade, düzenli plan ekleme ekranı!"
+  "notes": "Meleven Plan v25.0: Yeni ✨ M11 Yapay Zeka sekmesi! Canlı maç fikstürü (Beşiktaş vb.), YouTube kanal takibi, canlı web araması, sesli komut ve otomatik plan/alarm ekleme!"
 }

@@ -23,6 +23,7 @@ public class BootReceiver extends BroadcastReceiver {
             PlanAlarmReceiver.ensureChannel(context);
             PlanAlarmReceiver.rescheduleAllSavedAlarms(context);
             EmailSyncReceiver.ensureScheduled(context);
+            M11TrackerReceiver.ensureScheduled(context);
         } catch (Exception ignored) {}
     }
 }

@@ -496,23 +496,93 @@
       box-shadow: 0 22px 54px rgba(0, 0, 0, 0.82);
     }
     .dock {
-      position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-      max-width: 480px; margin: 0 auto; z-index: 90;
-      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px;
-      padding: 6px; border-radius: 24px;
-      background: rgba(16, 12, 9, 0.94); backdrop-filter: blur(24px);
-      border: 1px solid rgba(255, 165, 90, 0.14); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.78);
+      position: fixed; left: 8px; right: 8px; bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+      max-width: 484px; margin: 0 auto; z-index: 90;
+      display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px;
+      padding: 5px; border-radius: 23px;
+      background: rgba(16, 12, 9, 0.95); backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 165, 90, 0.16); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.78);
     }
     .dock-btn {
       min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px;
-      padding: 8px 2px; border-radius: 16px; border: 1px solid transparent;
-      background: transparent; color: var(--muted); font-size: 9.5px; font-weight: 800; cursor: pointer;
+      padding: 7px 1px; border-radius: 15px; border: 1px solid transparent;
+      background: transparent; color: var(--muted); font-size: 9px; font-weight: 800; cursor: pointer;
     }
-    .dock-btn svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 2; }
+    .dock-btn svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; }
+    .dock-btn.m11-btn { color: var(--accent-2); }
     .dock-btn.active {
       background: linear-gradient(155deg, rgba(var(--accent-rgb), 0.28), rgba(var(--accent-rgb), 0.10));
       border-color: rgba(var(--accent-rgb), 0.56); color: var(--amber);
     }
+
+    /* ===== M11 AI ASSISTANT TAB ===== */
+    .m11-head-card {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 11px 12px; border-radius: 20px; margin-bottom: 9px;
+      background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.20), rgba(16, 11, 8, 0.92));
+      border: 1px solid rgba(var(--accent-rgb), 0.44);
+    }
+    .m11-avatar {
+      width: 38px; height: 38px; border-radius: 13px; flex-shrink: 0;
+      display: grid; place-items: center; font-size: 13.5px; font-weight: 900; letter-spacing: -0.4px;
+      background: linear-gradient(135deg, var(--accent-2), var(--accent)); color: #190802;
+      box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.42);
+    }
+    .m11-chat-log {
+      display: flex; flex-direction: column; gap: 9px;
+      padding-bottom: 72px; min-height: 46vh;
+    }
+    .m11-bubble {
+      max-width: 90%; padding: 10px 12px; border-radius: 17px;
+      font-size: 12.8px; line-height: 1.48; word-break: break-word; white-space: pre-wrap;
+    }
+    .m11-bubble.user {
+      align-self: flex-end; border-bottom-right-radius: 5px;
+      background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.34), rgba(var(--accent-rgb), 0.18));
+      border: 1px solid rgba(var(--accent-rgb), 0.56); color: var(--text); font-weight: 700;
+    }
+    .m11-bubble.ai {
+      align-self: flex-start; border-bottom-left-radius: 5px;
+      background: var(--surface); border: 1px solid var(--border); color: var(--text);
+    }
+    .m11-src-tag { font-size: 9.5px; font-weight: 800; color: var(--muted); margin-top: 6px; display: block; }
+    .m11-added-box { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+    .m11-added-item {
+      padding: 6px 9px; border-radius: 11px; font-size: 11px; font-weight: 800;
+      background: rgba(34, 197, 94, 0.12); border: 1px solid rgba(34, 197, 94, 0.38); color: #86efac;
+    }
+    .m11-links-box { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
+    .m11-link-btn {
+      text-align: left; padding: 7px 9px; border-radius: 11px; font-size: 11px; font-weight: 800;
+      background: rgba(56, 189, 248, 0.10); border: 1px solid rgba(56, 189, 248, 0.34); color: #bae6fd;
+      cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .m11-input-bar {
+      position: fixed; left: 10px; right: 10px; bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+      max-width: 480px; margin: 0 auto; z-index: 88;
+      display: flex; align-items: center; gap: 6px;
+      padding: 6px 7px; border-radius: 20px;
+      background: rgba(16, 12, 9, 0.96); backdrop-filter: blur(22px);
+      border: 1px solid rgba(var(--accent-rgb), 0.45);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72);
+    }
+    .m11-input-bar input {
+      flex: 1; min-width: 0; border: 0; background: transparent;
+      color: var(--text); font-size: 13px; padding: 8px 6px; outline: none;
+    }
+    .m11-send-btn {
+      width: 38px; height: 38px; border-radius: 13px; border: 0; flex-shrink: 0;
+      display: grid; place-items: center; font-size: 16px; font-weight: 900; cursor: pointer;
+    }
+    .m11-send-btn.mic { background: rgba(255, 255, 255, 0.07); color: var(--sec); border: 1px solid var(--border); }
+    .m11-send-btn.go { background: linear-gradient(135deg, var(--accent-2), var(--accent)); color: #190802; }
+    .m11-prompt-grid { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+    .m11-prompt-btn {
+      text-align: left; padding: 10px 12px; border-radius: 14px;
+      background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(var(--accent-rgb), 0.28);
+      color: var(--text); font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .m11-prompt-btn:active { transform: scale(0.98); background: rgba(var(--accent-rgb), 0.16); }
   </style>
 </head>
 <body>
@@ -546,8 +616,8 @@
   <!-- NATIVE APK AUTO-UPDATE BANNER -->
   <div id="apkUpgradeBanner" class="banner hidden">
     <div class="banner-txt">
-      <div id="apkBannerTitle">⚡ Yeni v24.0 Güncellemesi Hazır!</div>
-      <span id="apkBannerSub">Uygulama içi otomatik indirme ve tek dokunuşla kurulum motoru</span>
+      <div id="apkBannerTitle">⚡ Yeni v25.0 Güncellemesi Hazır!</div>
+      <span id="apkBannerSub">M11 Yapay Zeka Asistanı · Canlı Takım Maçları, YouTube &amp; Web Takibi ile Oto Planlama!</span>
       <div id="apkProgTrack" class="upd-prog-track hidden"><div id="apkProgFill" class="upd-prog-fill"></div></div>
     </div>
     <button id="apkBannerBtn" class="btn primary" style="padding:7px 11px;font-size:11px;white-space:nowrap;" onclick="installNativeApk()">⬆ Yükle</button>
@@ -625,7 +695,41 @@
     </div>
   </section>
 
-  <!-- ==================== TAB 3: GOOGLE (GMAIL) & ÇOKLU E-POSTA MERKEZİ ==================== -->
+  <!-- ==================== TAB 3: M11 YAPAY ZEKA & CANLI SERİ TAKİP ==================== -->
+  <section id="pane-m11" class="hidden">
+    <div class="m11-head-card">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+        <div class="m11-avatar">M11</div>
+        <div style="min-width:0;">
+          <div style="font-size:14.5px;font-weight:900;color:var(--text);">M11 Yapay Zeka</div>
+          <div id="m11ModeSub" style="font-size:10.5px;color:var(--sec);">⚡ Canlı Web · Maç · YouTube · Oto Plan</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:5px;flex-shrink:0;">
+        <button class="mini-btn" type="button" onclick="syncM11TrackersNow()" title="Takipleri şimdi tara">🔄</button>
+        <button class="mini-btn" type="button" onclick="openM11KeyModal()" title="Gemini Pro Ayarı">⚙</button>
+        <button class="mini-btn del" type="button" onclick="clearM11Chat()" title="Sohbeti temizle">🗑</button>
+      </div>
+    </div>
+
+    <div id="m11TrackersWrap" class="card hidden" style="padding:10px 12px;margin-bottom:9px;">
+      <div class="kicker" style="margin-bottom:6px;">
+        <span>📡 AKTİF CANLI TAKİPLER (OTO BİLDİRİM)</span>
+        <span id="m11TrackerCnt" style="color:var(--sec);">0</span>
+      </div>
+      <div id="m11TrackersChips" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+    </div>
+
+    <div id="m11ChatLog" class="m11-chat-log"></div>
+
+    <div id="m11InputBar" class="m11-input-bar">
+      <input id="inpM11Msg" type="text" placeholder="M11'e yaz... (örn: Beşiktaş maçlarını hatırlat)" onkeydown="if(event.key==='Enter')sendM11Message()" />
+      <button class="m11-send-btn mic" type="button" onclick="startM11Voice()" title="Sesle söyle">🎤</button>
+      <button id="btnM11Send" class="m11-send-btn go" type="button" onclick="sendM11Message()" title="Gönder">➤</button>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 4: GOOGLE (GMAIL) & ÇOKLU E-POSTA MERKEZİ ==================== -->
   <section id="pane-mail" class="hidden">
     <div class="card glow">
       <div class="kicker">
@@ -931,8 +1035,8 @@
       </div>
       <div id="otaStatusTxt" style="font-size:11px;color:var(--amber);margin-top:10px;min-height:15px;"></div>
       <div style="font-size:10.5px;color:var(--muted);margin-top:8px;display:flex;justify-content:space-between;">
-        <span>Meleven Plan · Dinamik Logo #03 · Bluetooth Saat</span>
-        <strong id="verLabel" style="color:var(--amber);">v24.0.2</strong>
+        <span>Meleven Plan · Dinamik Logo #03 · M11 AI · Bluetooth Saat</span>
+        <strong id="verLabel" style="color:var(--amber);">v25.0</strong>
       </div>
     </div>
   </section>
@@ -1168,7 +1272,23 @@
     </div>
   </div>
 
-  <!-- BOTTOM 5-TAB NAVIGATION -->
+  <!-- OPTIONAL GEMINI 2.5 PRO KEY MODAL FOR M11 -->
+  <div id="m11KeyModalBg" class="center-modal-bg hidden" onclick="if(event.target===this)closeM11KeyModal()">
+    <div class="center-modal">
+      <div style="font-size:15px;font-weight:900;color:var(--text);margin-bottom:6px;text-align:center;">🚀 M11 AI Motor Ayarı</div>
+      <div style="font-size:11.5px;color:var(--sec);margin-bottom:11px;line-height:1.45;text-align:center;">
+        M11 varsayılan olarak <strong>ücretsiz canlı AI + web/maç/YouTube motoruyla</strong> anahtarsız çalışır. İstersen ücretsiz Google Gemini 2.5 Flash anahtarı ekleyerek ekstra hızlandırabilirsin.
+      </div>
+      <input id="inpM11GeminiKey" class="inp" type="password" placeholder="AIza... (isteğe bağlı Gemini API anahtarı)" style="margin-bottom:9px;" />
+      <button class="btn google" type="button" style="width:100%;margin-bottom:8px;font-size:11.5px;" onclick="openGeminiKeyPage()">🔑 Ücretsiz Gemini Anahtarı Al</button>
+      <div class="grid2">
+        <button class="btn" type="button" onclick="closeM11KeyModal()">Kapat</button>
+        <button class="btn primary" type="button" onclick="saveM11GeminiKey()">💾 Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM 6-TAB NAVIGATION (WITH DEDICATED M11 AI TAB) -->
   <nav class="dock">
     <button class="dock-btn active" data-t="today" onclick="switchTab('today')">
       <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
@@ -1177,6 +1297,10 @@
     <button class="dock-btn" data-t="all" onclick="switchTab('all')">
       <svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
       <span>Planlar</span>
+    </button>
+    <button class="dock-btn m11-btn" data-t="m11" onclick="switchTab('m11')">
+      <svg viewBox="0 0 24 24"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/></svg>
+      <span>M11</span>
     </button>
     <button class="dock-btn" data-t="mail" onclick="switchTab('mail')">
       <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><polyline points="22,6 12,13 2,6"/></svg>
@@ -1291,10 +1415,12 @@
     }
 
     function switchTab(tab) {
-      const valid = ["today", "all", "mail", "notifs", "settings"];
+      const valid = ["today", "all", "m11", "mail", "notifs", "settings"];
       const target = valid.includes(tab) ? tab : "today";
-      valid.forEach(k => $("pane-" + k).classList.toggle("hidden", k !== target));
+      valid.forEach(k => $("pane-" + k)?.classList.toggle("hidden", k !== target));
       document.querySelectorAll(".dock-btn").forEach(b => b.classList.toggle("active", b.dataset.t === target));
+      document.querySelector(".fab")?.classList.toggle("hidden", target === "m11");
+      if (target === "m11") { refreshM11Trackers(); drainPendingM11Plans(); renderM11Chat(true); }
       if (target === "mail") { refreshGoogleData(); loadNativeEmailsFromCache(); syncEmailsNow(false); }
       if (target === "notifs") { refreshGoogleData(); refreshCapturedNotifs(); }
       if (target === "settings") { refreshWatchStatus(); refreshLauncherIconStatus(); refreshInstallPermStatus(); }
@@ -3630,14 +3756,288 @@
     enableSheetSwipeDismiss("mailReadBg", closeMailReader);
     enableSheetSwipeDismiss("trashBg", closeTrashModal);
 
+    // ===== M11 AI ASSISTANT, LIVE TRACKERS & AUTO-PLANNER =====
+    const M11_CHAT_KEY = "meleven_m11_chat_v1";
+    let m11Messages = [], m11Trackers = [], m11Busy = false;
+    try { m11Messages = JSON.parse(localStorage.getItem(M11_CHAT_KEY) || "[]"); } catch { m11Messages = []; }
+    window._m11Links = [];
+
+    function saveM11Chat() {
+      try { localStorage.setItem(M11_CHAT_KEY, JSON.stringify(m11Messages.slice(-40))); } catch {}
+    }
+
+    function refreshM11Trackers() {
+      if (window.M11Android && window.M11Android.getM11TrackersJson) {
+        try { m11Trackers = JSON.parse(window.M11Android.getM11TrackersJson() || "[]"); } catch { m11Trackers = []; }
+      }
+      if ($("m11ModeSub")) {
+        const hasPro = window.M11Android && window.M11Android.hasM11GeminiKey && window.M11Android.hasM11GeminiKey();
+        $("m11ModeSub").textContent = hasPro
+          ? "🚀 Gemini 2.5 Pro · Canlı Web · Maç · YouTube"
+          : "⚡ M11 AI + Canlı Web · Maç · YouTube · Oto Plan";
+      }
+      renderM11Trackers();
+    }
+
+    function renderM11Trackers() {
+      const wrap = $("m11TrackersWrap");
+      const chips = $("m11TrackersChips");
+      if (!wrap || !chips) return;
+      wrap.classList.toggle("hidden", !m11Trackers.length);
+      if ($("m11TrackerCnt")) $("m11TrackerCnt").textContent = String(m11Trackers.length);
+      chips.innerHTML = m11Trackers.map(t => {
+        const ico = t.type === "team" ? "⚽" : (t.type === "youtube" ? "📺" : "📰");
+        return `<span class="tag time" style="padding:5px 9px;font-size:11px;cursor:pointer;" onclick="removeM11TrackerItem('${esc(t.id)}','${esc(t.name).replace(/'/g,"\\'")}')">${ico} ${esc(t.name)} ✕</span>`;
+      }).join("");
+    }
+
+    function removeM11TrackerItem(id, name) {
+      if (window.M11Android && window.M11Android.removeM11Tracker) {
+        window.M11Android.removeM11Tracker(id);
+      }
+      m11Trackers = m11Trackers.filter(x => x.id !== id);
+      renderM11Trackers();
+      say(`🗑️ ${name || "Takip"} kaldırıldı`);
+    }
+
+    function ingestM11Plans(newPlansArr) {
+      if (!Array.isArray(newPlansArr) || !newPlansArr.length) return [];
+      const existingKeys = new Set(plans.map(p => p.sourceKey).filter(Boolean));
+      const added = [];
+      for (const np of newPlansArr) {
+        if (!np || !np.title) continue;
+        if (np.sourceKey && existingKeys.has(np.sourceKey)) continue;
+        const times = Array.isArray(np.times) ? np.times.filter(Boolean) : [];
+        const item = {
+          id: "pl_m11_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+          sourceKey: np.sourceKey || "",
+          title: String(np.title).trim(),
+          note: String(np.note || "").trim(),
+          cat: CAT_META[np.cat] ? np.cat : "personal",
+          hasAlarm: times.length > 0,
+          times,
+          images: [],
+          repeat: np.repeat || "once",
+          weekdays: Array.isArray(np.weekdays) ? np.weekdays : [],
+          date: np.date || todayIso(),
+          tone: "chime",
+          sendToWatch: np.sendToWatch !== false,
+          autoDelete: false,
+          done: false,
+          createdAt: Date.now()
+        };
+        plans.unshift(item);
+        if (item.sourceKey) existingKeys.add(item.sourceKey);
+        syncNativeAlarm(item);
+        added.push(item);
+      }
+      if (added.length) {
+        persist();
+        renderEverything();
+      }
+      return added;
+    }
+
+    function drainPendingM11Plans() {
+      if (!window.M11Android || !window.M11Android.consumePendingM11PlansJson) return;
+      try {
+        const pending = JSON.parse(window.M11Android.consumePendingM11PlansJson() || "[]");
+        if (Array.isArray(pending) && pending.length) {
+          const added = ingestM11Plans(pending);
+          if (added.length) say(`✨ M11 yeni ${added.length} hatırlatmayı planlarına ekledi!`);
+        }
+      } catch {}
+    }
+    window.drainPendingM11Plans = drainPendingM11Plans;
+
+    function buildM11ContextJson() {
+      const activePlans = plans.filter(p => !p.done).slice(0, 8)
+        .map(p => `${p.title} (${p.date || ""} ${(p.times || []).join(",")})`).join("; ");
+      const hist = m11Messages.slice(-6).map(m => ({ role: m.role, text: m.text }));
+      return JSON.stringify({
+        plansSummary: activePlans || "Yok",
+        unreadMails: allEmails.filter(m => m.unread).length,
+        history: hist
+      });
+    }
+
+    function quickAskM11(promptText) {
+      if ($("inpM11Msg")) $("inpM11Msg").value = promptText;
+      sendM11Message();
+    }
+
+    function sendM11Message() {
+      if (m11Busy) return;
+      const inp = $("inpM11Msg");
+      const msg = (inp?.value || "").trim();
+      if (!msg) return;
+      inp.value = "";
+      m11Messages.push({ role: "user", text: msg, ts: Date.now() });
+      saveM11Chat();
+      m11Busy = true;
+      renderM11Chat(true);
+
+      if (window.M11Android && window.M11Android.askM11Async) {
+        window.M11Android.askM11Async(msg, buildM11ContextJson());
+      } else {
+        m11Busy = false;
+        m11Messages.push({ role: "ai", text: "M11 canlı web, maç ve YouTube motoru Android uygulamasında çalışır (v25.0 APK gerekli).", aiSource: "M11" });
+        saveM11Chat();
+        renderM11Chat(true);
+      }
+    }
+
+    window.onNativeM11Reply = function(res) {
+      m11Busy = false;
+      if (!res) { renderM11Chat(true); return; }
+      const added = ingestM11Plans(res.plansToAdd || []);
+      if (Array.isArray(res.trackers)) {
+        m11Trackers = res.trackers;
+        renderM11Trackers();
+      } else {
+        refreshM11Trackers();
+      }
+      m11Messages.push({
+        role: "ai",
+        text: res.reply || "Tamamdır!",
+        aiSource: res.aiSource || "M11 AI",
+        addedPlans: added.map(a => `${a.title} · ${a.date} ${(a.times || []).join(",")}`),
+        links: Array.isArray(res.links) ? res.links : []
+      });
+      saveM11Chat();
+      renderM11Chat(true);
+      if (added.length) say(`✨ ${added.length} plan & alarm otomatik eklendi!`);
+    };
+
+    window.onNativeM11VoiceText = function(spoken) {
+      if (!spoken) return;
+      if ($("inpM11Msg")) $("inpM11Msg").value = spoken;
+      sendM11Message();
+    };
+
+    window.onNativeM11TrackersSynced = function(res) {
+      drainPendingM11Plans();
+      if (res && Array.isArray(res.trackers)) {
+        m11Trackers = res.trackers;
+        renderM11Trackers();
+      }
+      if (res && res.ok) {
+        const tot = (res.newMatchesAdded || 0) + (res.newAlerts || 0);
+        say(tot > 0 ? `✨ M11 taradı: ${tot} yeni güncelleme bulundu!` : `✓ ${res.trackerCount || 0} canlı takip güncel`);
+      }
+    };
+
+    function syncM11TrackersNow() {
+      if (!isAppOnline()) { say("📵 Çevrimdışı mod — canlı tarama için internet gerekir."); return; }
+      if (window.M11Android && window.M11Android.syncM11TrackersNowAsync) {
+        say("📡 M11 tüm takipleri (maç / YouTube / haber) tarıyor...");
+        window.M11Android.syncM11TrackersNowAsync();
+      }
+    }
+
+    function startM11Voice() {
+      if (window.M11Android && window.M11Android.startM11VoiceInput) {
+        window.M11Android.startM11VoiceInput();
+      } else {
+        say("Sesli komut Android uygulamasında çalışır.");
+      }
+    }
+
+    function openM11Link(idx) {
+      const u = window._m11Links && window._m11Links[idx];
+      if (!u) return;
+      if (window.M11Android && window.M11Android.openExternalUrl) window.M11Android.openExternalUrl(u);
+      else window.open(u, "_blank");
+    }
+
+    function openM11KeyModal() {
+      if ($("inpM11GeminiKey")) $("inpM11GeminiKey").value = "";
+      $("m11KeyModalBg")?.classList.remove("hidden");
+    }
+    function closeM11KeyModal() { $("m11KeyModalBg")?.classList.add("hidden"); }
+    function openGeminiKeyPage() {
+      const u = "https://aistudio.google.com/apikey";
+      if (window.M11Android && window.M11Android.openExternalUrl) window.M11Android.openExternalUrl(u);
+      else window.open(u, "_blank");
+    }
+    function saveM11GeminiKey() {
+      const k = ($("inpM11GeminiKey")?.value || "").trim();
+      if (window.M11Android && window.M11Android.setM11GeminiKey) {
+        window.M11Android.setM11GeminiKey(k);
+      }
+      closeM11KeyModal();
+      refreshM11Trackers();
+      say(k ? "🚀 Gemini 2.5 Pro anahtarı kaydedildi!" : "Varsayılan ücretsiz M11 AI motoruna geçildi");
+    }
+
+    function clearM11Chat() {
+      m11Messages = [];
+      saveM11Chat();
+      renderM11Chat(false);
+      say("M11 sohbeti temizlendi ✓");
+    }
+
+    function renderM11Chat(scrollBottom = false) {
+      const box = $("m11ChatLog");
+      if (!box) return;
+      window._m11Links = [];
+      if (!m11Messages.length && !m11Busy) {
+        box.innerHTML = `
+          <div class="card" style="margin-bottom:0;">
+            <div style="font-size:14px;font-weight:900;color:var(--text);margin-bottom:5px;">👋 Merhaba, ben M11!</div>
+            <div style="font-size:12px;color:var(--sec);line-height:1.45;">
+              Bana ne takip etmek veya hatırlamak istediğini doğal şekilde yaz ya da mikrofona söyle. Canlı web'den, maç fikstürlerinden veya YouTube kanallarından bilgi çekip <strong>otomatik plan &amp; alarm</strong> kurarım!
+            </div>
+            <div class="m11-prompt-grid">
+              <button class="m11-prompt-btn" type="button" onclick="quickAskM11('Beşiktaş\\'ın maçlarını hatırlat')">⚽ "Beşiktaş'ın maçlarını hatırlat"</button>
+              <button class="m11-prompt-btn" type="button" onclick="quickAskM11('Daha 17 YouTube kanalındaki gelişmeleri hatırlat')">📺 "Daha 17 YouTube kanalındaki gelişmeleri hatırlat"</button>
+              <button class="m11-prompt-btn" type="button" onclick="quickAskM11('Yarın sabah 9da su ve vitamin hatırlat')">⏰ "Yarın sabah 9'da su ve vitamin hatırlat"</button>
+              <button class="m11-prompt-btn" type="button" onclick="quickAskM11('Bugünkü önemli teknoloji haberlerini bul')">🌐 "Bugünkü önemli teknoloji haberlerini bul"</button>
+            </div>
+          </div>`;
+        return;
+      }
+
+      let html = m11Messages.map(m => {
+        if (m.role === "user") {
+          return `<div class="m11-bubble user">${esc(m.text)}</div>`;
+        }
+        const addedHtml = Array.isArray(m.addedPlans) && m.addedPlans.length
+          ? `<div class="m11-added-box">${m.addedPlans.map(a => `<div class="m11-added-item">✅ ${esc(a)}</div>`).join("")}</div>`
+          : "";
+        const linksHtml = Array.isArray(m.links) && m.links.length
+          ? `<div class="m11-links-box">${m.links.map(l => {
+              const li = window._m11Links.length;
+              window._m11Links.push(l.url);
+              return `<button class="m11-link-btn" type="button" onclick="openM11Link(${li})">${esc(l.label || l.url)}</button>`;
+            }).join("")}</div>`
+          : "";
+        return `
+          <div class="m11-bubble ai">
+            <div>${esc(m.text)}</div>
+            ${addedHtml}
+            ${linksHtml}
+            ${m.aiSource ? `<span class="m11-src-tag">✨ ${esc(m.aiSource)}</span>` : ""}
+          </div>`;
+      }).join("");
+
+      if (m11Busy) {
+        html += `<div class="m11-bubble ai" style="color:var(--amber);font-weight:800;">✨ M11 düşünüyor &amp; canlı web kaynaklarını tarıyor...</div>`;
+      }
+      box.innerHTML = html;
+      if (scrollBottom) {
+        try { window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" }); } catch {}
+      }
+    }
+
     // BOOT
     if (window.M11Android) {
       try {
         if (window.M11Android.setAutoConnect) window.M11Android.setAutoConnect(false);
         if (window.M11Android.setBgServiceEnabled) window.M11Android.setBgServiceEnabled(false);
         if (location.protocol !== "file:" && window.M11Android.disconnectToOffline) window.M11Android.disconnectToOffline();
-        // If running on older APK (lacks v24 in-app PackageInstaller auto-updater), show 1-tap upgrade pill!
-        if (!window.M11Android.canInstallApkUpdates || !window.M11Android.openInstallPermissionSettings) {
+        // If running on older APK (lacks v25 M11 AI engine), show 1-tap upgrade pill!
+        if (!window.M11Android.askM11Async || !window.M11Android.getM11TrackersJson) {
           $("apkUpgradeBanner")?.classList.remove("hidden");
         }
         if (window.M11Android.getOtaVersion && $("verLabel")) $("verLabel").textContent = "v" + window.M11Android.getOtaVersion();
@@ -3651,6 +4051,8 @@
     refreshWatchStatus();
     refreshLauncherIconStatus();
     refreshInstallPermStatus();
+    refreshM11Trackers();
+    drainPendingM11Plans();
     refreshMailBgSyncChips();
     refreshGoogleData();
     loadNativeEmailsFromCache();
