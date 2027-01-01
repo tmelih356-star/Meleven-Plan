@@ -56,31 +56,29 @@ jobs:
       - name: Prepare Release Files
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v25.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v25.1.apk
           cp android/app/build/outputs/apk/release/app-release.apk dist/Meleven-Plan.apk
-          (cd dist && zip -9 MelevenPlan-v25-APK.zip MelevenPlan-v25.apk)
+          (cd dist && zip -9 MelevenPlan-v25.1-APK.zip MelevenPlan-v25.1.apk)
           ls -lh dist/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Meleven-Plan-v25.0-APK
+          name: Meleven-Plan-v25.1-APK
           path: dist/
 
-      - name: Publish Clean v25.0 GitHub Release
+      - name: Publish Clean v25.1 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v25.0
-          name: Meleven Plan v25.0 — Android APK (M11 AI)
+          tag_name: v25.1
+          name: Meleven Plan v25.1 — Android APK (M11 Gündem + AI)
           body: |
-            ## Meleven Plan v25.0 — ✨ M11 Yapay Zeka Asistanı & Canlı Seri Takip
-            - **Ayrı `✨ M11` Sekmesi:** Yazarak veya mikrofonla konuşarak M11'e istediğin hatırlatmayı ve takibi söyle!
-            - **Canlı Takım Maçları & Oto Planlama:** "Beşiktaş'ın maçlarını hatırlat", "Real Madrid fikstür" gibi komutlarla canlı ESPN fikstüründen yaklaşan tüm maçları (Türkiye saatiyle) çekip telefon + Bluetooth saat alarmlı planlarına otomatik ekler; yeni maçlar açıklandıkça arka planda otomatik yeniler.
-            - **Canlı YouTube Kanal & Web Takibi:** "Daha 17 YouTube kanalındaki gelişmeleri hatırlat" gibi komutlarla kanalın resmi Atom akışını 30 dakikada bir arka planda izler, yeni video düşünce anında telefon ve akıllı saatine bildirim atar.
-            - **Güçlü 3 Katmanlı AI Beyni:** Varsayılan ücretsiz canlı LLM + canlı web araması + çevrimdışı Türkçe doğal dil motoru (artı isteğe bağlı Gemini 2.5 Pro anahtarı desteği!).
-            - **Otomatik İndirme & Kurulum:** v24.0 kurulu cihazlarda uygulama açılınca otomatik inip kurulur.
+            ## Meleven Plan v25.1 — M11 Canlı Türkiye Gündemi & Son Dakika Takibi
+            - **Anlık Gündem Özeti (`🗞️ Gündem`):** M11'e *"Gündemde ne var?"*, *"Ekonomi gündemi"*, *"Spor gündemi"*, *"Teknoloji gündemi"* de veya üstteki `🗞️ Gündem` tuşuna bas — canlı Türkiye başlıklarını yapay zekayla madde madde özetleyip kaynak linkleriyle sunar.
+            - **Sürekli Son Dakika Gündem Takibi:** *"Gündemi takip et"* dediğinde arka planda yeni son dakika gelişmelerini izler, telefonuna ve Bluetooth akıllı saatine anında bildirim gönderir.
+            - **Otomatik Kurulum:** v24.0+ yüklü cihazlarda uygulama açıldığında kendiliğinden inip kurulur.
           files: |
-            dist/MelevenPlan-v25.apk
-            dist/MelevenPlan-v25-APK.zip
+            dist/MelevenPlan-v25.1.apk
+            dist/MelevenPlan-v25.1-APK.zip
             dist/Meleven-Plan.apk
           make_latest: true

@@ -706,6 +706,7 @@
         </div>
       </div>
       <div style="display:flex;gap:5px;flex-shrink:0;">
+        <button class="btn primary" type="button" style="padding:5px 9px;font-size:10.5px;white-space:nowrap;" onclick="quickAskM11('Bugün gündemde ne var özetle')">🗞️ Gündem</button>
         <button class="mini-btn" type="button" onclick="syncM11TrackersNow()" title="Takipleri şimdi tara">🔄</button>
         <button class="mini-btn" type="button" onclick="openM11KeyModal()" title="Gemini Pro Ayarı">⚙</button>
         <button class="mini-btn del" type="button" onclick="clearM11Chat()" title="Sohbeti temizle">🗑</button>
@@ -1036,7 +1037,7 @@
       <div id="otaStatusTxt" style="font-size:11px;color:var(--amber);margin-top:10px;min-height:15px;"></div>
       <div style="font-size:10.5px;color:var(--muted);margin-top:8px;display:flex;justify-content:space-between;">
         <span>Meleven Plan · Dinamik Logo #03 · M11 AI · Bluetooth Saat</span>
-        <strong id="verLabel" style="color:var(--amber);">v25.0</strong>
+        <strong id="verLabel" style="color:var(--amber);">v25.1</strong>
       </div>
     </div>
   </section>
@@ -3786,7 +3787,7 @@
       wrap.classList.toggle("hidden", !m11Trackers.length);
       if ($("m11TrackerCnt")) $("m11TrackerCnt").textContent = String(m11Trackers.length);
       chips.innerHTML = m11Trackers.map(t => {
-        const ico = t.type === "team" ? "⚽" : (t.type === "youtube" ? "📺" : "📰");
+        const ico = t.type === "team" ? "⚽" : (t.type === "youtube" ? "📺" : (t.type === "agenda" ? "🗞️" : "📰"));
         return `<span class="tag time" style="padding:5px 9px;font-size:11px;cursor:pointer;" onclick="removeM11TrackerItem('${esc(t.id)}','${esc(t.name).replace(/'/g,"\\'")}')">${ico} ${esc(t.name)} ✕</span>`;
       }).join("");
     }
@@ -3989,10 +3990,10 @@
               Bana ne takip etmek veya hatırlamak istediğini doğal şekilde yaz ya da mikrofona söyle. Canlı web'den, maç fikstürlerinden veya YouTube kanallarından bilgi çekip <strong>otomatik plan &amp; alarm</strong> kurarım!
             </div>
             <div class="m11-prompt-grid">
+              <button class="m11-prompt-btn" type="button" onclick="quickAskM11('Bugün gündemde ne var özetle')">🗞️ "Bugün gündemde ne var?"</button>
+              <button class="m11-prompt-btn" type="button" onclick="quickAskM11('Gündemi canlı takip et son dakikaları bildir')">📡 "Gündemi canlı takip et"</button>
               <button class="m11-prompt-btn" type="button" onclick="quickAskM11('Beşiktaş\\'ın maçlarını hatırlat')">⚽ "Beşiktaş'ın maçlarını hatırlat"</button>
               <button class="m11-prompt-btn" type="button" onclick="quickAskM11('Daha 17 YouTube kanalındaki gelişmeleri hatırlat')">📺 "Daha 17 YouTube kanalındaki gelişmeleri hatırlat"</button>
-              <button class="m11-prompt-btn" type="button" onclick="quickAskM11('Yarın sabah 9da su ve vitamin hatırlat')">⏰ "Yarın sabah 9'da su ve vitamin hatırlat"</button>
-              <button class="m11-prompt-btn" type="button" onclick="quickAskM11('Bugünkü önemli teknoloji haberlerini bul')">🌐 "Bugünkü önemli teknoloji haberlerini bul"</button>
             </div>
           </div>`;
         return;
