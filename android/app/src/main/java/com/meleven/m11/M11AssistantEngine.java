@@ -176,6 +176,7 @@ public class M11AssistantEngine {
             List<String> toolSummaries = new ArrayList<>();
             boolean replaceReplyWithTool = false;
             boolean emailsChanged = false;
+            boolean notifsChanged = false;
 
             for (int i = 0; i < actions.length(); i++) {
                 JSONObject act = actions.optJSONObject(i);
@@ -188,11 +189,66 @@ public class M11AssistantEngine {
                 if ("ADD_PLAN".equals(type)) {
                     JSONArray one = sanitizePlansArray(new JSONArray().put(act));
                     for (int k = 0; k < one.length(); k++) plansToAdd.put(one.optJSONObject(k));
-                } else if ("COMPLETE_PLAN".equals(type) || "DELETE_PLAN".equals(type)
-                        || "CLEAR_PLANS".equals(type)
-                        || "RESCHEDULE_PLAN".equals(type) || "CHANGE_THEME".equals(type)
-                        || "SYNC_EMAILS".equals(type) || "SEND_WATCH_TEST".equals(type)) {
+                } else if ("EDIT_PLAN".equals(type) || "COMPLETE_PLAN".equals(type)
+                        || "DELETE_PLAN".equals(type) || "CLEAR_PLANS".equals(type)
+                        || "RESCHEDULE_PLAN".equals(type) || "UNDO_DELETE".equals(type)
+                        || "EMPTY_TRASH".equals(type) || "OPEN_COMPOSER".equals(type)
+                        || "NAVIGATE_TAB".equals(type) || "JUMP_DATE".equals(type)
+                        || "CHANGE_THEME".equals(type) || "SET_APP_PREF".equals(type)
+                        || "SYNC_EMAILS".equals(type) || "OPEN_EMAIL".equals(type)
+                        || "SEND_WATCH_TEST".equals(type) || "CONNECT_WATCH".equals(type)
+                        || "TOGGLE_WATCH_BRIDGE".equals(type) || "SYNC_GOOGLE_CALENDAR".equals(type)
+                        || "CHECK_UPDATE".equals(type) || "EXPORT_BACKUP".equals(type)
+                        || "CLEAR_CHAT".equals(type)) {
                     appActions.put(act);
+                } else if ("TOGGLE_MISSION".equals(type) && !query.isEmpty()) {
+                    JSONObject tRes = executeToggleMission(ctx, query, act.has("enabled") ? act.optBoolean("enabled") : null);
+                    toolSummaries.add(tRes.optString("summary", ""));
+                    replaceReplyWithTool = true;
+                } else if ("SYNC_MISSIONS".equals(type)) {
+                    if (!online) {
+                        toolSummaries.add("📵 Görevleri taramak için internet bağlantısı gerekir.");
+                    } else {
+                        String sr = syncAllTrackersInBackground(ctx, false);
+                        JSONObject sj = new JSONObject(sr);
+                        int tot = sj.optInt("newMatchesAdded", 0) + sj.optInt("newAlerts", 0);
+                        toolSummaries.add(tot > 0
+                                ? ("🔄 Tüm görevler tarandı: " + tot + " yeni güncelleme bulundu!")
+                                : ("✅ Tüm M11 görevleri (" + sj.optInt("trackerCount", 0) + ") canlı tarandı ve güncel."));
+                    }
+                    replaceReplyWithTool = true;
+                } else if ("CLEAR_MISSION_LOGS".equals(type)) {
+                    M11TrackerStore.clearMissionLogs(ctx);
+                    toolSummaries.add("🗑️ M11 görev geçmişi temizlendi.");
+                    replaceReplyWithTool = true;
+                } else if ("SET_EMAIL_INTERVAL".equals(type)) {
+                    int mins = act.optInt("minutes", 15);
+                    if (mins != 5 && mins != 15 && mins != 30 && mins != 60) mins = mins <= 10 ? 5 : (mins <= 22 ? 15 : (mins <= 45 ? 30 : 60));
+                    EmailSyncReceiver.setIntervalMinutes(ctx, mins);
+                    appActions.put(new JSONObject().put("type", "REFRESH_EMAIL_INTERVAL").put("minutes", mins));
+                    toolSummaries.add("📧 Arka plan e-posta kontrol aralığı " + mins + " dakika olarak ayarlandı.");
+                    replaceReplyWithTool = true;
+                } else if ("CHECK_NOTIFICATIONS".equals(type)) {
+                    toolSummaries.add(executeCheckNotifications(ctx, query));
+                    replaceReplyWithTool = true;
+                } else if ("CLEAR_NOTIFICATIONS".equals(type)) {
+                    String trg = act.optString("target", "all").toLowerCase(Locale.ROOT);
+                    if ("google".equals(trg)) {
+                        GoogleAccountManager.clearGoogleNotifications(ctx);
+                        toolSummaries.add("🗑️ Google bildirimleri temizlendi.");
+                    } else if ("vault".equals(trg)) {
+                        NotificationVaultStore.clearAll(ctx);
+                        toolSummaries.add("🗑️ 7 günlük bildirim kasası temizlendi.");
+                    } else {
+                        NotificationVaultStore.clearAll(ctx);
+                        GoogleAccountManager.clearGoogleNotifications(ctx);
+                        toolSummaries.add("🗑️ Tüm bildirimler ve 7 günlük bildirim kasası temizlendi.");
+                    }
+                    notifsChanged = true;
+                    replaceReplyWithTool = true;
+                } else if ("CHECK_WATCH_STATUS".equals(type)) {
+                    toolSummaries.add(executeCheckWatchStatus(ctx));
+                    replaceReplyWithTool = true;
                 } else if ("CHECK_EMAILS".equals(type)) {
                     String filter = act.optString("filter", "all");
                     boolean refresh = act.optBoolean("refresh", true);
@@ -310,6 +366,15 @@ public class M11AssistantEngine {
             }
 
             String baseReply = decision.optString("reply", "").trim();
+            // If we executed a concrete plan action (delete/clear/edit/reschedule/complete/undo), NEVER show a lazy LLM reply asking "hangi hatırlatma / ismini söyle"!
+            if (appActions.length() > 0 && hasActionType(appActions, "DELETE_PLAN", "CLEAR_PLANS", "EDIT_PLAN", "RESCHEDULE_PLAN", "COMPLETE_PLAN", "UNDO_DELETE")) {
+                String rLow = foldTr(baseReply);
+                if (rLow.contains("ismini") || rLow.contains("hangi hatirlatma") || rLow.contains("hangi plan")
+                        || rLow.contains("hangisini") || rLow.contains("belirtir misin") || rLow.contains("adini yaz")
+                        || rLow.contains("adini soyle") || rLow.contains("uygulaniyor")) {
+                    baseReply = "";
+                }
+            }
             String finalReply;
             if (!toolSummaries.isEmpty()) {
                 StringBuilder joined = new StringBuilder();
@@ -331,9 +396,9 @@ public class M11AssistantEngine {
                 if (plansToAdd.length() > 0) {
                     finalReply = "✅ " + plansToAdd.length() + " plan otomatik oluşturuldu ve alarmları kuruldu!";
                 } else if (appActions.length() > 0) {
-                    finalReply = "✅ İstediğin işlem uygulandı!";
+                    finalReply = ""; // JS will generate exact truthful action summary (e.g. deleted titles, edited time, undo restored)
                 } else {
-                    finalReply = "Anladım! Benden her türlü plan, program, araştırma, gündem özeti, maç takibi veya YouTube kanal görevi isteyebilirsin.";
+                    finalReply = "Anladım! Benden her türlü plan, program, düzenleme, silme, e-posta, saat, tema, araştırma, gündem veya görev isteyebilirsin.";
                 }
             }
 
@@ -345,6 +410,7 @@ public class M11AssistantEngine {
             out.put("links", links);
             out.put("mailItems", mailItems);
             out.put("emailsChanged", emailsChanged);
+            out.put("notifsChanged", notifsChanged);
             out.put("trackers", M11TrackerStore.getTrackers(ctx));
             out.put("missionLogs", new JSONArray(M11TrackerStore.getMissionLogsJson(ctx)));
         } catch (Exception e) {
@@ -415,50 +481,88 @@ public class M11AssistantEngine {
         String tomIso = fmtDate(tom);
 
         String plansSummary = appCtx.optString("plansSummary", "Yok");
+        String lastAddedSummary = appCtx.optString("lastAddedSummary", "Yok");
+        int trashCount = appCtx.optInt("trashCount", 0);
         String mailsSummary = buildEmailsCompactContext(ctx, appCtx);
         String trackersSummary = buildTrackersCompactText(ctx);
+        String watchSummary = buildWatchCompactText(ctx);
 
-        return "Sen Meleven Plan uygulamasının son derece zeki, güçlü ve her isteği yerine getiren Türkçe yapay zeka asistanı M11'sin (Gemini Pro kalitesinde).\n"
+        return "Sen Meleven Plan uygulamasının amiral gemisi zekasına sahip (Gemini Pro / derin akıl yürütmeli) üst düzey Türkçe yapay zeka işletim asistanı M11'sin.\n"
                 + "Şu anki yerel tarih/saat: " + todayIso + " (" + dayName + ") saat " + nowHm + ". Yarın: " + tomIso + ".\n"
-                + "Kullanıcının mevcut planları: " + plansSummary + "\n"
-                + "Kullanıcının aktif M11 görevleri: " + trackersSummary + "\n"
-                + "Kullanıcının uygulama içi e-posta gelen kutusu:\n" + mailsSummary + "\n\n"
-                + "HER ZAMAN SADECE geçerli bir JSON objesi döndür (kod bloğu dışı açıklama yazma). Şema:\n"
+                + "SON EKLENEN PLAN(LAR) (Kullanıcı 'az önce eklediğimiz / onu / bunu / onları / sonuncuyu' derse DOĞRUDAN BUNLARI KASTEDER — ASLA İSİM SORMA!): " + lastAddedSummary + "\n"
+                + "Kullanıcının mevcut planları (" + appCtx.optInt("plansCount", 0) + " adet): " + plansSummary + "\n"
+                + "Çöp kutusundaki geri alınabilir plan sayısı: " + trashCount + "\n"
+                + "Akıllı saat durumu: " + watchSummary + "\n"
+                + "Aktif M11 görevleri: " + trackersSummary + "\n"
+                + "Uygulama içi e-posta gelen kutusu:\n" + mailsSummary + "\n\n"
+                + "HER ZAMAN SADECE geçerli bir JSON objesi döndür (kod bloğu dışı metin yazma). Önce `thought` alanında adım adım düşün, sonra kesin `actions` üret, sonra keskin/zeki Türkçe `reply` yaz:\n"
                 + "{\n"
-                + "  \"reply\": \"Kullanıcıya zeki, kapsamlı, doğal ve anlaşılır Türkçe yanıt\",\n"
+                + "  \"thought\": \"Kısa içsel akıl yürütme (kullanıcıya gösterilmez)\",\n"
+                + "  \"reply\": \"Doğal, net, keskin zekalı, gereksiz soru sormayan Türkçe yanıt\",\n"
                 + "  \"actions\": [\n"
-                + "    {\"type\": \"ADD_PLAN\", \"title\": \"...\", \"note\": \"...\", \"date\": \"YYYY-MM-DD\", \"times\": [\"HH:MM\"], \"repeat\": \"once|daily|weekdays|custom\", \"weekdays\": [1,3,5], \"cat\": \"personal|urgent|work|shop|habit|note\"},\n"
-                + "    {\"type\": \"COMPLETE_PLAN\", \"target\": \"plan id veya başlığı\"},\n"
-                + "    {\"type\": \"DELETE_PLAN\", \"target\": \"plan id veya başlığı\", \"allMatches\": false, \"scope\": \"match|latest\"},\n"
-                + "    {\"type\": \"CLEAR_PLANS\", \"scope\": \"all|today|tomorrow|done|date\", \"date\": \"YYYY-MM-DD\"},\n"
-                + "    {\"type\": \"RESCHEDULE_PLAN\", \"target\": \"plan id veya başlığı\", \"date\": \"YYYY-MM-DD\", \"times\": [\"HH:MM\"]},\n"
+                + "    {\"type\": \"ADD_PLAN\", \"title\": \"...\", \"note\": \"...\", \"date\": \"YYYY-MM-DD\", \"times\": [\"HH:MM\"], \"repeat\": \"once|daily|weekdays|custom\", \"weekdays\": [1,3,5], \"cat\": \"personal|urgent|work|shop|habit|note\", \"tone\": \"chime|bell|pulse|urgent\", \"sendToWatch\": true, \"autoDelete\": false},\n"
+                + "    {\"type\": \"EDIT_PLAN\", \"target\": \"id veya başlık\", \"scope\": \"last_added|latest|match\", \"newTitle\": \"...\", \"note\": \"...\", \"date\": \"YYYY-MM-DD\", \"times\": [\"HH:MM\"], \"repeat\": \"once|daily|weekdays|custom\", \"cat\": \"...\", \"tone\": \"chime|bell|pulse|urgent\", \"sendToWatch\": true},\n"
+                + "    {\"type\": \"RESCHEDULE_PLAN\", \"target\": \"id veya başlık\", \"scope\": \"last_added|latest|match\", \"date\": \"YYYY-MM-DD\", \"times\": [\"HH:MM\"], \"snoozeMinutes\": 0},\n"
+                + "    {\"type\": \"COMPLETE_PLAN\", \"target\": \"id veya başlık\", \"scope\": \"last_added|latest|match|today_all\", \"done\": true},\n"
+                + "    {\"type\": \"DELETE_PLAN\", \"target\": \"id veya başlık\", \"scope\": \"last_added|latest|match\", \"allMatches\": false},\n"
+                + "    {\"type\": \"CLEAR_PLANS\", \"scope\": \"all|today|tomorrow|done|date|category\", \"date\": \"YYYY-MM-DD\", \"cat\": \"shop|note|habit|work|urgent|personal\"},\n"
+                + "    {\"type\": \"UNDO_DELETE\", \"target\": \"last|all|plan başlığı\"},\n"
+                + "    {\"type\": \"EMPTY_TRASH\"},\n"
+                + "    {\"type\": \"OPEN_COMPOSER\", \"title\": \"\", \"cat\": \"personal\"},\n"
+                + "    {\"type\": \"NAVIGATE_TAB\", \"tab\": \"today|all|m11|missions|mail|notifs|settings\", \"filter\": \"all|timed|urgent|work|shop|habit|note|done\"},\n"
+                + "    {\"type\": \"JUMP_DATE\", \"date\": \"YYYY-MM-DD\"},\n"
                 + "    {\"type\": \"CHECK_EMAILS\", \"filter\": \"all|unread|important|today\", \"refresh\": true},\n"
-                + "    {\"type\": \"SEARCH_EMAILS\", \"query\": \"gönderen, konu veya kelime\"},\n"
+                + "    {\"type\": \"SEARCH_EMAILS\", \"query\": \"gönderen/konu/kod\"},\n"
                 + "    {\"type\": \"READ_EMAIL\", \"query\": \"gönderen/konu veya son\", \"extractPlan\": false},\n"
+                + "    {\"type\": \"OPEN_EMAIL\", \"query\": \"gönderen/konu veya son\"},\n"
                 + "    {\"type\": \"MARK_EMAIL_READ\", \"query\": \"all veya gönderen/konu\", \"seen\": true},\n"
                 + "    {\"type\": \"DELETE_EMAIL\", \"query\": \"gönderen/konu veya son\"},\n"
+                + "    {\"type\": \"SET_EMAIL_INTERVAL\", \"minutes\": 15},\n"
+                + "    {\"type\": \"CHECK_NOTIFICATIONS\", \"query\": \"\"},\n"
+                + "    {\"type\": \"CLEAR_NOTIFICATIONS\", \"target\": \"all|vault|google\"},\n"
+                + "    {\"type\": \"SYNC_GOOGLE_CALENDAR\"},\n"
+                + "    {\"type\": \"CHECK_WATCH_STATUS\"},\n"
+                + "    {\"type\": \"CONNECT_WATCH\"},\n"
+                + "    {\"type\": \"TOGGLE_WATCH_BRIDGE\", \"enabled\": true, \"googleForward\": true},\n"
+                + "    {\"type\": \"SEND_WATCH_TEST\"},\n"
                 + "    {\"type\": \"TRACK_TEAM\", \"query\": \"Beşiktaş\", \"minutesBefore\": 15},\n"
                 + "    {\"type\": \"TRACK_YOUTUBE\", \"query\": \"Kanal Adı\"},\n"
                 + "    {\"type\": \"TRACK_AGENDA\", \"query\": \"genel|ekonomi|spor|teknoloji|dunya|bilim|eglence\"},\n"
                 + "    {\"type\": \"GET_AGENDA\", \"query\": \"genel|ekonomi|spor|teknoloji|dunya|bilim|eglence\"},\n"
                 + "    {\"type\": \"TRACK_TOPIC\", \"query\": \"Dizi/Oyun/Sınav/Konu\"},\n"
-                + "    {\"type\": \"WEB_SEARCH\", \"query\": \"Web arama sorgusu\"},\n"
+                + "    {\"type\": \"TOGGLE_MISSION\", \"query\": \"Görev adı\", \"enabled\": false},\n"
                 + "    {\"type\": \"REMOVE_MISSION\", \"query\": \"Görev adı\"},\n"
                 + "    {\"type\": \"LIST_MISSIONS\"},\n"
-                + "    {\"type\": \"CHANGE_THEME\", \"color\": \"orange|amber|emerald|aqua|blue|purple|crimson|silver|oled\"},\n"
-                + "    {\"type\": \"SYNC_EMAILS\"},\n"
-                + "    {\"type\": \"SEND_WATCH_TEST\"}\n"
+                + "    {\"type\": \"SYNC_MISSIONS\"},\n"
+                + "    {\"type\": \"CLEAR_MISSION_LOGS\"},\n"
+                + "    {\"type\": \"WEB_SEARCH\", \"query\": \"Web arama sorgusu\"},\n"
+                + "    {\"type\": \"CHANGE_THEME\", \"color\": \"orange|amber|emerald|aqua|blue|purple|crimson|silver|oled|carbon\", \"hex\": \"\"},\n"
+                + "    {\"type\": \"SET_APP_PREF\", \"sound\": true, \"vibrate\": true, \"dynamicIcon\": true, \"autoTranslateMail\": true, \"autoSpeak\": true, \"voiceLoop\": true, \"voiceRate\": 1.05, \"previewTone\": \"\"},\n"
+                + "    {\"type\": \"CHECK_UPDATE\"},\n"
+                + "    {\"type\": \"EXPORT_BACKUP\"},\n"
+                + "    {\"type\": \"CLEAR_CHAT\"}\n"
                 + "  ]\n"
                 + "}\n\n"
-                + "ÖNEMLİ KURALLAR:\n"
-                + "1. Kullanıcı aynı mesajda BİRDEN FAZLA şey isterse (örn. hem mail kontrolü hem hatırlatma hem maç), actions dizisine HEPSİNİ ekle!\n"
-                + "2. E-POSTA KONTROLÜ: Kullanıcı e-postalarını/maillerini kontrol et, okunmamış/önemli maillerime bak, gelen kutumu özetle derse CHECK_EMAILS; belirli gönderen/konu/kargo/fatura/doğrulama kodu ararsa SEARCH_EMAILS; bir mailin içeriğini oku/özetle/Türkçeye çevir/mailden plan çıkar derse READ_EMAIL (plan isteniyorsa extractPlan:true); okundu/okunmadı yap derse MARK_EMAIL_READ; bir maili sil derse DELETE_EMAIL kullan!\n"
-                + "3. Kullanıcı program/rutin isterse (örn. 'bana 1 haftalık spor/ders programı yap ve planlarıma ekle'): her gün/saat için gerçek ADD_PLAN objeleri üret ve reply'da özetle!\n"
-                + "4. HATIRLATMA / PLAN SİLME VE TEMİZLEME (ÇOK KRİTİK!): Kullanıcı 'hatırlatma sil', 'hatırlatmaları temizle', 'tüm planları sil', 'bugünkü hatırlatmaları kaldır', 'bitenleri temizle', 'su iç hatırlatmasını iptal et', 'Beşiktaş maçlarını sil' dediğinde ASLA ADD_PLAN KULLANMA! Toplu silme/temizleme için CLEAR_PLANS (`scope`: `all`|`today`|`tomorrow`|`done`|`date`), belirli isimli plan(lar)ı silmek için DELETE_PLAN (`target`: mevcut listedeki id veya başlık, birden fazlaysa `allMatches`:true), isimsiz tekil 'hatırlatma sil / sonuncuyu sil' için DELETE_PLAN (`scope`:`latest`) kullan! Tamamlama/erteleme için COMPLETE_PLAN / RESCHEDULE_PLAN kullan.\n"
-                + "5. Spor takımı maçları -> TRACK_TEAM. YouTube kanalı/yeni video -> TRACK_YOUTUBE. Gündem sorusu -> GET_AGENDA, gündemi sürekli takip -> TRACK_AGENDA. Dizi/oyun/sınav/haber sürekli takip -> TRACK_TOPIC.\n"
-                + "6. Güncel web bilgisi, tarih, fiyat, hava durumu, sınav tarihi, çıkış tarihi gerekiyorsa WEB_SEARCH ekle (gerçek internetten araştırılıp cevaplanacak). E-posta sorularında WEB_SEARCH KULLANMA!\n"
-                + "7. Genel sohbet, bilgi, çeviri, yazı, tavsiye, kodlama, özetleme sorularında actions=[] bırak ve reply kısmında gerçekten güçlü, detaylı, faydalı Türkçe cevap ver!\n"
-                + "8. Türkçe yazım hatalarını ve konuşma dilini (örn. 'epostlarim', 'maillerime bak', 'beşiktas', 'hatırlar', 'gundem', 'yarin') mükemmel anla.";
+                + "ALTIN ZEKÂ VE KONTROL KURALLARI:\n"
+                + "1. BAĞLAM VE ZAMİR ZEKÂSI (ASLA İSİM SORMA!): Kullanıcı 'az önce eklediğimizi sil', 'onu sil', 'bunu 21:00 yap', 'onu 20 dk ertele', 'onu tamamla', 'notuna şunu ekle', 'geri al' dediğinde ASLA 'hangi hatırlatma, ismini yaz' DEME! SON EKLENEN PLAN(LAR) ve sohbet geçmişine bakıp doğrudan `scope: \"last_added\"` (veya exact plan id) ile işlemi HEMEN yap!\n"
+                + "2. TAM UYGULAMA KONTROLÜ: Kullanıcının uygulamada elle yapabildiği HER ŞEYİ tek mesajda yap (plan ekle/düzenle/ertele/tamamla/sil/temizle/geri al, e-posta oku/ara/okundu yap/sil/süre ayarla, akıllı saat durumu/bağla/test, tema/renk/ses/titreşim/sesli yanıt/çeviri ayarları, takvim tarihine git, sekmelere geç, görevleri duraklat/tara/sil, bildirim kasası, güncelleme, yedekleme). Aynı mesajda birden fazla şey istenirse HEPSİNİ actions dizisine koy!\n"
+                + "3. HATIRLATMA SİLME/TEMİZLEME: Sil/temizle/kaldır/iptal isteğinde ASLA ADD_PLAN kullanma! Toplu temizlikte CLEAR_PLANS, belirli veya az önceki planda DELETE_PLAN kullan.\n"
+                + "4. DERİN ZEKA & SOHBET: Analiz, program oluşturma, özetleme, kodlama, matematik, tavsiye, yazı veya karmaşık sorularda yüzeysel kalma — net, derin, yapılandırılmış, gerçekten amiral gemisi kalitesinde Türkçe yanıt ver!\n"
+                + "5. CANLI VERİ: Güncel olay/gündem -> GET_AGENDA/TRACK_AGENDA, maç -> TRACK_TEAM, YouTube -> TRACK_YOUTUBE, e-posta -> CHECK_EMAILS/SEARCH_EMAILS/READ_EMAIL/MARK_EMAIL_READ/DELETE_EMAIL, güncel internet bilgisi -> WEB_SEARCH.";
+    }
+
+    private static String buildWatchCompactText(Context ctx) {
+        try {
+            JSONObject w = new JSONObject(WatchBridgeHelper.getWatchStatusJson(ctx));
+            String name = w.optString("boundName", w.optString("connectedName", ""));
+            boolean conn = w.optBoolean("connected", false);
+            int bat = w.optInt("battery", -1);
+            boolean enabled = w.optBoolean("enabled", true);
+            if (name.isEmpty()) return "Bağlı saat yok (Saat köprüsü: " + (enabled ? "Açık" : "Kapalı") + ")";
+            return name + " (" + (conn ? "Bağlı" : "Bağlı değil") + (bat >= 0 ? (", Şarj %" + bat) : "") + ", Köprü: " + (enabled ? "Açık" : "Kapalı") + ")";
+        } catch (Exception ignored) {
+            return "Bilinmiyor";
+        }
     }
 
     private static String buildEmailsCompactContext(Context ctx, JSONObject appCtx) {
@@ -516,7 +620,7 @@ public class M11AssistantEngine {
 
             JSONArray contents = new JSONArray();
             if (history != null) {
-                int start = Math.max(0, history.length() - 12);
+                int start = Math.max(0, history.length() - 16);
                 for (int i = start; i < history.length(); i++) {
                     JSONObject h = history.optJSONObject(i);
                     if (h == null) continue;
@@ -525,7 +629,7 @@ public class M11AssistantEngine {
                     if (txt.isEmpty()) continue;
                     JSONObject turn = new JSONObject();
                     turn.put("role", role);
-                    turn.put("parts", new JSONArray().put(new JSONObject().put("text", txt.length() > 450 ? txt.substring(0, 450) : txt)));
+                    turn.put("parts", new JSONArray().put(new JSONObject().put("text", txt.length() > 900 ? txt.substring(0, 900) : txt)));
                     contents.put(turn);
                 }
             }
@@ -541,6 +645,12 @@ public class M11AssistantEngine {
 
             JSONObject genCfg = new JSONObject();
             genCfg.put("temperature", 0.35);
+            // Enable deep Thinking Budget on Gemini 2.5 Pro & Flash for flagship-level reasoning!
+            if (modelId != null && modelId.contains("2.5")) {
+                JSONObject thinkCfg = new JSONObject();
+                thinkCfg.put("thinkingBudget", modelId.contains("pro") ? 2048 : 1024);
+                genCfg.put("thinkingConfig", thinkCfg);
+            }
             if (!enableGoogleSearch) {
                 genCfg.put("responseMimeType", "application/json");
             }
@@ -551,7 +661,7 @@ public class M11AssistantEngine {
             c = (HttpURLConnection) new URL(endpoint).openConnection();
             c.setRequestMethod("POST");
             c.setConnectTimeout(12000);
-            c.setReadTimeout(30000);
+            c.setReadTimeout(35000);
             c.setDoOutput(true);
             c.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
             try (OutputStream os = c.getOutputStream()) {
@@ -564,7 +674,9 @@ public class M11AssistantEngine {
                     .getJSONObject("content").getJSONArray("parts");
             StringBuilder full = new StringBuilder();
             for (int i = 0; i < parts.length(); i++) {
-                String pt = parts.getJSONObject(i).optString("text", "");
+                JSONObject partObj = parts.getJSONObject(i);
+                if (partObj.optBoolean("thought", false)) continue; // Skip internal thinking tokens, return final JSON only!
+                String pt = partObj.optString("text", "");
                 if (!pt.isEmpty()) full.append(pt);
             }
             return full.length() > 0 ? full.toString() : null;
@@ -580,19 +692,19 @@ public class M11AssistantEngine {
         try {
             JSONObject body = new JSONObject();
             body.put("model", "openai-fast");
-            body.put("temperature", 0.3);
+            body.put("temperature", 0.28);
 
             JSONArray msgs = new JSONArray();
             msgs.put(new JSONObject().put("role", "system").put("content", systemPrompt));
             if (history != null) {
-                int start = Math.max(0, history.length() - 10);
+                int start = Math.max(0, history.length() - 16);
                 for (int i = start; i < history.length(); i++) {
                     JSONObject h = history.optJSONObject(i);
                     if (h == null) continue;
                     String role = "user".equals(h.optString("role")) ? "user" : "assistant";
                     String txt = h.optString("text", "").trim();
                     if (txt.isEmpty()) continue;
-                    msgs.put(new JSONObject().put("role", role).put("content", txt.length() > 420 ? txt.substring(0, 420) : txt));
+                    msgs.put(new JSONObject().put("role", role).put("content", txt.length() > 850 ? txt.substring(0, 850) : txt));
                 }
             }
             msgs.put(new JSONObject().put("role", "user").put("content", userMsg));
@@ -711,9 +823,17 @@ public class M11AssistantEngine {
         return hasMissionWord && !hasPlanWord;
     }
 
+    private static boolean isContextualPlanRef(String low) {
+        if (low == null || low.isEmpty()) return false;
+        return low.contains("az once") || low.contains("demin") || low.contains("ekledigimiz")
+                || low.contains("eklediklerimiz") || low.contains("ekledigin") || low.contains("ekledigim")
+                || low.contains("eklenen") || low.contains("sonuncu") || low.contains("son ekle")
+                || Pattern.compile("(?:^|\\s)(onu|bunu|sunu|onlari|bunlari|sunlari|onun|bunun)(?:\\s|$)").matcher(low).find();
+    }
+
     private static String cleanPlanDeleteTarget(String raw) {
         if (raw == null) return "";
-        String s = raw.replaceAll("(?i)(hat[ıi]rlatm[a]?l[ae]r[ıi]?m?[ıi]?z?|hat[ıi]rlatmas[ıi]n[ıi]|hat[ıi]rlatmay[ıi]|hat[ıi]rlatma|planlar[ıi]?m?[ıi]?z?|plan[ıi]n[ıi]|plan[ıi]|plan|alarmlar[ıi]?m?[ıi]?z?|alarm[ıi]n[ıi]|alarm[ıi]|alarm|notlar[ıi]?m?[ıi]?|g[öo]revler[ıi]?m?[ıi]?|t[üu]m[üu]n[üu]|t[üu]m|b[üu]t[üu]n|hepsini|hepsi|siler\\s*misin|sil\\s*l[üu]tfen|silebilir\\s*misin|sil\\b|silsene|temizler\\s*misin|temizle\\w*|kald[ıi]r\\w*|iptal\\s*et\\w*|iptal|bo[şs]alt\\w*|yok\\s*et\\w*|[çc][ıi]kar\\w*|ekledi[gğ]im|ekledi[gğ]in|eklenen|bana|benim|l[üu]tfen|olanlar[ıi]|olan|et|yap|art[ıi]k|hemen|şimdi|simdi|de|da|veya|ya\\s*da)", " ")
+        String s = raw.replaceAll("(?i)(hat[ıi]rlatm[a]?l[ae]r[ıi]?m?[ıi]?z?|hat[ıi]rlatmas[ıi]n[ıi]|hat[ıi]rlatmay[ıi]|hat[ıi]rlatma|planlar[ıi]?m?[ıi]?z?|plan[ıi]n[ıi]|plan[ıi]|plan|alarmlar[ıi]?m?[ıi]?z?|alarm[ıi]n[ıi]|alarm[ıi]|alarm|notlar[ıi]?m?[ıi]?|g[öo]revler[ıi]?m?[ıi]?|t[üu]m[üu]n[üu]|t[üu]m|b[üu]t[üu]n|hepsini|hepsi|siler\\s*misin|sil\\s*l[üu]tfen|silebilir\\s*misin|sil\\b|silsene|temizler\\s*misin|temizle\\w*|kald[ıi]r\\w*|iptal\\s*et\\w*|iptal|bo[şs]alt\\w*|yok\\s*et\\w*|[çc][ıi]kar\\w*|az\\s*[öo]nceki|az\\s*[öo]nce|deminki|demin|ekledi[gğ]imiz\\w*|eklediklerimiz\\w*|ekledi[gğ]im\\w*|ekledi[gğ]in\\w*|eklenen\\w*|sonuncuyu|sonuncu|onu|bunu|şunu|sunu|onlar[ıi]|bunlar[ıi]|bana|benim|bizim|l[üu]tfen|olanlar[ıi]|olan|et|yap|art[ıi]k|hemen|şimdi|simdi|de|da|veya|ya\\s*da)", " ")
                 .replaceAll("[?!.,;:\"'’]+", " ")
                 .replaceAll("\\s+", " ")
                 .trim();
@@ -731,28 +851,36 @@ public class M11AssistantEngine {
                     || low.contains("tum") || low.contains("butun") || low.contains("hepsi");
             boolean isPluralReminder = low.contains("hatirlatmalar") || low.contains("hatirlatmlar")
                     || low.contains("planlar") || low.contains("alarmlar");
+            boolean isCtxRef = isContextualPlanRef(low);
 
             if (low.contains("biten") || low.contains("tamamlanan") || low.contains("tamamlanmis") || low.contains("yapilan")) {
                 return new JSONObject().put("type", "CLEAR_PLANS").put("scope", "done");
+            }
+            if ((low.contains("market") || low.contains("eksik")) && (isClearWord || isPluralReminder)) {
+                return new JSONObject().put("type", "CLEAR_PLANS").put("scope", "category").put("cat", "shop");
+            }
+            if (low.contains("notlar") && (isClearWord || isDeleteOrClearVerb(low))) {
+                return new JSONObject().put("type", "CLEAR_PLANS").put("scope", "category").put("cat", "note");
             }
 
             String target = cleanPlanDeleteTarget(msg);
             String tLow = foldTr(target);
 
             if (tLow.isEmpty() || tLow.equals("bugunku") || tLow.equals("bugunun") || tLow.equals("bugun")) {
-                if (low.contains("bugun")) {
+                if (low.contains("bugun") && !isCtxRef) {
                     return new JSONObject().put("type", "CLEAR_PLANS").put("scope", "today");
                 }
             }
             if (tLow.isEmpty() || tLow.equals("yarinki") || tLow.equals("yarinin") || tLow.equals("yarin")) {
-                if (low.contains("yarin")) {
+                if (low.contains("yarin") && !isCtxRef) {
                     return new JSONObject().put("type", "CLEAR_PLANS").put("scope", "tomorrow");
                 }
             }
 
-            if (tLow.isEmpty() || tLow.equals("son") || tLow.equals("en son") || tLow.equals("sonuncuyu")
-                    || tLow.equals("sonuncu") || tLow.equals("az once") || tLow.equals("az onceki")
-                    || tLow.equals("yeni") || tLow.equals("ekledigin") || tLow.equals("ekledigini")) {
+            if (tLow.isEmpty() || tLow.equals("son") || tLow.equals("en son") || tLow.equals("yeni") || isCtxRef) {
+                if (isCtxRef) {
+                    return new JSONObject().put("type", "DELETE_PLAN").put("scope", "last_added").put("target", "");
+                }
                 if (isClearWord || isPluralReminder) {
                     return new JSONObject().put("type", "CLEAR_PLANS").put("scope", "all");
                 }
@@ -768,6 +896,182 @@ public class M11AssistantEngine {
                     .put("allMatches", allMatches);
         } catch (Exception ignored) {
             return null;
+        }
+    }
+
+    private static JSONObject inferContextualAppAction(String msg) {
+        try {
+            String low = foldTr(msg);
+            // 1) Undo delete / restore trash
+            if (low.contains("geri al") || low.contains("geri getir") || low.contains("yanlislikla sil") || low.contains("sildigimi")) {
+                boolean all = low.contains("hepsi") || low.contains("tum");
+                return new JSONObject().put("type", "UNDO_DELETE").put("target", all ? "all" : "last");
+            }
+            if (low.contains("cop kutusu") && (low.contains("bosalt") || low.contains("temizle") || low.contains("sil"))) {
+                return new JSONObject().put("type", "EMPTY_TRASH");
+            }
+            // 1b) Direct tab navigation ("görevlere geç", "ayarları aç", "planlara git")
+            if (low.contains("ac") || low.contains("git") || low.contains("gec")) {
+                if (low.contains("gorevler")) return new JSONObject().put("type", "NAVIGATE_TAB").put("tab", "missions");
+                if (low.contains("ayarlar")) return new JSONObject().put("type", "NAVIGATE_TAB").put("tab", "settings");
+                if (low.contains("planlar") && !low.contains("sil") && !low.contains("temizle")) return new JSONObject().put("type", "NAVIGATE_TAB").put("tab", "all");
+                if (low.contains("bildirimler") && !low.contains("temizle") && !low.contains("sil")) return new JSONObject().put("type", "NAVIGATE_TAB").put("tab", "notifs");
+            }
+            if (low.contains("saat") && (low.contains("bagli mi") || low.contains("sarj") || low.contains("pil") || low.contains("durum"))) {
+                return new JSONObject().put("type", "CHECK_WATCH_STATUS");
+            }
+            if ((low.contains("saat") || low.contains("watch")) && (low.contains("bagla") || low.contains("tara") || low.contains("eslestir"))) {
+                return new JSONObject().put("type", "CONNECT_WATCH");
+            }
+            // 3) Notifications & Google Calendar
+            if (low.contains("bildirim") && (low.contains("temizle") || low.contains("sil") || low.contains("bosalt"))) {
+                String trg = low.contains("google") ? "google" : (low.contains("kasa") ? "vault" : "all");
+                return new JSONObject().put("type", "CLEAR_NOTIFICATIONS").put("target", trg);
+            }
+            if (low.contains("bildirim") && (low.contains("bak") || low.contains("kontrol") || low.contains("goster") || low.contains("neler") || low.contains("var mi") || low.contains("oku"))) {
+                return new JSONObject().put("type", "CHECK_NOTIFICATIONS").put("query", "");
+            }
+            if (low.contains("google takvim") && (low.contains("senkron") || low.contains("cek") || low.contains("guncelle") || low.contains("yenile"))) {
+                return new JSONObject().put("type", "SYNC_GOOGLE_CALENDAR");
+            }
+            // 4) Contextual reschedule/snooze/complete ("onu 20 dk ertele", "az önce eklediğimizin saatini 21:00 yap", "onu tamamla")
+            if (isContextualPlanRef(low)) {
+                if (low.contains("ertele") || low.contains("saatini") || low.contains("saati ")) {
+                    JSONObject act = new JSONObject().put("type", "RESCHEDULE_PLAN").put("scope", "last_added");
+                    Matcher mMin = Pattern.compile("(\\d{1,3})\\s*(dk|dakika)").matcher(low);
+                    Matcher mHr = Pattern.compile("(\\d{1,2})\\s*(sa|saat)\\s*ertele").matcher(low);
+                    Matcher mHm = Pattern.compile("\\b([01]?\\d|2[0-3])[:.]([0-5]\\d)\\b").matcher(low);
+                    if (mMin.find()) {
+                        act.put("snoozeMinutes", Integer.parseInt(mMin.group(1)));
+                    } else if (mHr.find()) {
+                        act.put("snoozeMinutes", Integer.parseInt(mHr.group(1)) * 60);
+                    }
+                    if (mHm.find()) {
+                        String hm = String.format(Locale.ROOT, "%02d:%02d", Integer.parseInt(mHm.group(1)), Integer.parseInt(mHm.group(2)));
+                        act.put("times", new JSONArray().put(hm));
+                    }
+                    if (low.contains("yarin")) {
+                        Calendar c = Calendar.getInstance();
+                        c.add(Calendar.DAY_OF_YEAR, 1);
+                        act.put("date", fmtDate(c));
+                    }
+                    return act;
+                }
+                if (low.contains("tamamla") || low.contains("bitti") || low.contains("yapildi") || low.contains("isaretle")) {
+                    boolean done = !low.contains("tamamlanmadi") && !low.contains("yapilmadi");
+                    return new JSONObject().put("type", "COMPLETE_PLAN").put("scope", "last_added").put("done", done);
+                }
+            }
+            // 5) Missions pause / resume / sync
+            if ((low.contains("duraklat") || low.contains("durdur") || low.contains("devam et")) && (low.contains("gorev") || low.contains("takip") || low.contains("youtube") || low.contains("mac"))) {
+                boolean en = low.contains("devam");
+                String q = msg.replaceAll("(?i)(görevini|gorevini|görevi|gorevi|takibini|takibi|duraklat|durdur|devam\\s*ettir|devam\\s*et|lütfen)", "").trim();
+                if (!q.isEmpty()) return new JSONObject().put("type", "TOGGLE_MISSION").put("query", q).put("enabled", en);
+            }
+            if ((low.contains("gorevleri") || low.contains("takipleri")) && (low.contains("tara") || low.contains("guncelle") || low.contains("yenile"))) {
+                return new JSONObject().put("type", "SYNC_MISSIONS");
+            }
+            // 6) App preferences (voice, sound, vibration, update, backup)
+            if (low.contains("guncelleme") && (low.contains("kontrol") || low.contains("var mi") || low.contains("bak") || low.contains("yukle"))) {
+                return new JSONObject().put("type", "CHECK_UPDATE");
+            }
+            if (low.contains("yedekle") || low.contains("yedek al")) {
+                return new JSONObject().put("type", "EXPORT_BACKUP");
+            }
+            if (low.contains("sesli yanit") || low.contains("sesini kapat") || low.contains("sesini ac") || low.contains("sessize al")) {
+                boolean on = (low.contains("ac") || low.contains("etkin")) && !low.contains("kapat") && !low.contains("sessiz");
+                return new JSONObject().put("type", "SET_APP_PREF").put("autoSpeak", on);
+            }
+            if (low.contains("titresim") && (low.contains("ac") || low.contains("kapat"))) {
+                return new JSONObject().put("type", "SET_APP_PREF").put("vibrate", low.contains("ac") && !low.contains("kapat"));
+            }
+            if (low.contains("otomatik ceviri") && (low.contains("ac") || low.contains("kapat"))) {
+                return new JSONObject().put("type", "SET_APP_PREF").put("autoTranslateMail", low.contains("ac") && !low.contains("kapat"));
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    private static JSONObject executeToggleMission(Context ctx, String query, Boolean desiredEnabled) {
+        JSONObject out = new JSONObject();
+        try {
+            JSONArray trks = M11TrackerStore.getTrackers(ctx);
+            String qf = foldTr(query);
+            for (int i = 0; i < trks.length(); i++) {
+                JSONObject t = trks.optJSONObject(i);
+                if (t == null) continue;
+                String nm = foldTr(t.optString("name", "") + " " + t.optString("query", ""));
+                if (nm.contains(qf) || qf.contains(foldTr(t.optString("name", "")))) {
+                    boolean cur = t.optBoolean("enabled", true);
+                    boolean next = desiredEnabled != null ? desiredEnabled : !cur;
+                    if (cur != next) {
+                        M11TrackerStore.toggleTrackerEnabled(ctx, t.optString("id"));
+                    }
+                    out.put("ok", true);
+                    out.put("summary", (next ? "▶️ Görev devam ettiriliyor: " : "⏸️ Görev duraklatıldı: ") + t.optString("name"));
+                    return out;
+                }
+            }
+            out.put("ok", false);
+            out.put("summary", "⚠️ \"" + query + "\" adında aktif bir M11 görevi bulunamadı.");
+        } catch (Exception e) {
+            try { out.put("ok", false); out.put("summary", "⚠️ Görev güncellenemedi."); } catch (Exception ignored) {}
+        }
+        return out;
+    }
+
+    private static String executeCheckNotifications(Context ctx, String query) {
+        try {
+            JSONArray vault = new JSONArray(NotificationVaultStore.getStoredJson(ctx));
+            JSONArray gNotifs = new JSONArray(GoogleAccountManager.getGoogleNotificationsJson(ctx));
+            JSONArray gCal = new JSONArray(GoogleAccountManager.getCachedCalendarEventsJson(ctx));
+            StringBuilder sb = new StringBuilder();
+            if (gNotifs.length() > 0) {
+                sb.append("🔵 Son Google Bildirimlerin (").append(gNotifs.length()).append("):\n");
+                for (int i = 0; i < Math.min(5, gNotifs.length()); i++) {
+                    JSONObject n = gNotifs.optJSONObject(i);
+                    if (n != null) sb.append("• ").append(n.optString("title")).append(": ").append(n.optString("body")).append("\n");
+                }
+            }
+            if (vault.length() > 0) {
+                if (sb.length() > 0) sb.append("\n");
+                sb.append("🔔 7 Günlük Bildirim Kasası (").append(vault.length()).append("):\n");
+                for (int i = 0; i < Math.min(6, vault.length()); i++) {
+                    JSONObject v = vault.optJSONObject(i);
+                    if (v != null) sb.append("• ").append(v.optString("appName", "Plan")).append(" — ").append(v.optString("title")).append("\n");
+                }
+            }
+            if (gCal.length() > 0) {
+                if (sb.length() > 0) sb.append("\n");
+                sb.append("📅 Yaklaşan Google Takvim Etkinlikleri (").append(gCal.length()).append("):\n");
+                for (int i = 0; i < Math.min(5, gCal.length()); i++) {
+                    JSONObject c = gCal.optJSONObject(i);
+                    if (c != null) sb.append("• ").append(c.optString("title")).append(" (").append(c.optString("dateText", "")).append(")\n");
+                }
+            }
+            if (sb.length() == 0) return "🔔 Şu an kayıtlı yeni bir bildirim veya Google Takvim etkinliği yok.";
+            return sb.toString().trim();
+        } catch (Exception e) {
+            return "⚠️ Bildirimler okunurken hata oldu: " + e.getMessage();
+        }
+    }
+
+    private static String executeCheckWatchStatus(Context ctx) {
+        try {
+            JSONObject w = new JSONObject(WatchBridgeHelper.getWatchStatusJson(ctx));
+            String name = w.optString("boundName", w.optString("connectedName", ""));
+            boolean conn = w.optBoolean("connected", false);
+            int bat = w.optInt("battery", -1);
+            boolean enabled = w.optBoolean("enabled", true);
+            boolean btOn = w.optBoolean("bluetoothEnabled", false);
+            if (!btOn) return "⌚ Telefonun Bluetooth'u şu an kapalı. Açarsan saatini hemen bağlayabilirim!";
+            if (name.isEmpty()) return "⌚ Henüz bağlı bir akıllı saat yok. 'Akıllı saatimi bağla' dersen Bluetooth taramasını hemen başlatabilirim!";
+            return "⌚ Akıllı Saatin: " + name + "\n"
+                    + "• Durum: " + (conn ? "🟢 Bağlı" : "🟠 Eşleşmiş (bağlantı bekleniyor)") + "\n"
+                    + (bat >= 0 ? ("• Pil: %" + bat + "\n") : "")
+                    + "• Plan Bildirim Köprüsü: " + (enabled ? "Açık" : "Kapalı");
+        } catch (Exception e) {
+            return "⚠️ Saat durumu alınamadı: " + e.getMessage();
         }
     }
 
@@ -841,7 +1145,7 @@ public class M11AssistantEngine {
                     if (!explicitlyAlsoAdds && ("ADD_PLAN".equals(t) || "WEB_SEARCH".equals(t) || "TRACK_TEAM".equals(t))) {
                         continue;
                     }
-                    // Upgrade generic DELETE_PLAN(target="all"/"hepsi"/"") into proper CLEAR_PLANS or latest
+                    // Upgrade generic DELETE_PLAN(target="all"/"hepsi"/"az önce eklediğimiz") into proper CLEAR_PLANS or last_added
                     if ("DELETE_PLAN".equals(t)) {
                         String trg = foldTr(a.optString("target", a.optString("query", ""))).trim();
                         if (trg.equals("all") || trg.equals("hepsi") || trg.equals("tumu") || trg.equals("tum") || trg.equals("butun") || trg.equals("*")) {
@@ -856,14 +1160,29 @@ public class M11AssistantEngine {
                             cleaned.put(new JSONObject().put("type", "CLEAR_PLANS").put("scope", "today"));
                             continue;
                         }
+                        if (trg.isEmpty() || isContextualPlanRef(trg) || isContextualPlanRef(low)) {
+                            a.put("scope", "last_added");
+                            a.put("target", "");
+                        }
                     }
                     cleaned.put(a);
                 }
                 actions = cleaned;
-                if (!hasActionType(actions, "DELETE_PLAN", "CLEAR_PLANS", "REMOVE_MISSION")) {
-                    JSONObject delAct = inferPlanDeleteAction(msg);
-                    if (delAct != null) actions.put(delAct);
+                if (!hasActionType(actions, "DELETE_PLAN", "CLEAR_PLANS", "REMOVE_MISSION", "CLEAR_NOTIFICATIONS", "EMPTY_TRASH")) {
+                    JSONObject ctxFirst = inferContextualAppAction(msg);
+                    if (ctxFirst != null && ("CLEAR_NOTIFICATIONS".equals(ctxFirst.optString("type")) || "EMPTY_TRASH".equals(ctxFirst.optString("type")))) {
+                        actions.put(ctxFirst);
+                    } else {
+                        JSONObject delAct = inferPlanDeleteAction(msg);
+                        if (delAct != null) actions.put(delAct);
+                    }
                 }
+            }
+
+            // Contextual & full-app action guard (undo, snooze/edit last added, watch, notifications, prefs, update, backup)
+            if (actions.length() == 0) {
+                JSONObject ctxAct = inferContextualAppAction(msg);
+                if (ctxAct != null) actions.put(ctxAct);
             }
 
             if ((low.contains("gundem") || low.contains("son dakika") || low.contains("bugun ne oldu") || low.contains("haberlerde ne var"))
@@ -2247,13 +2566,24 @@ public class M11AssistantEngine {
                 acts.put(new JSONObject().put("type", "REMOVE_MISSION").put("query", target));
                 return d;
             }
+            JSONObject ctxAppAct = inferContextualAppAction(msg);
+            if (ctxAppAct != null && ("CLEAR_NOTIFICATIONS".equals(ctxAppAct.optString("type")) || "EMPTY_TRASH".equals(ctxAppAct.optString("type")) || "UNDO_DELETE".equals(ctxAppAct.optString("type")))) {
+                acts.put(ctxAppAct);
+                d.put("reply", "");
+                return d;
+            }
             if (isDeleteOrClearVerb(low)) {
                 JSONObject delPlanAct = inferPlanDeleteAction(msg);
                 if (delPlanAct != null) {
                     acts.put(delPlanAct);
-                    d.put("reply", "🗑️ Hatırlatma silme işlemi uygulanıyor...");
+                    d.put("reply", "");
                     return d;
                 }
+            }
+            if (ctxAppAct != null) {
+                acts.put(ctxAppAct);
+                d.put("reply", "");
+                return d;
             }
             if (low.contains("gundem") || low.contains("son dakika") || low.contains("bugun ne oldu") || low.contains("haberlerde ne var")) {
                 boolean wantsTrack = low.contains("takip") || low.contains("bildir") || low.contains("haber ver");

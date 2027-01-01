@@ -555,11 +555,18 @@
     }
 
     /* ===== M11 AI ASSISTANT TAB ===== */
+    .m11-sticky-top {
+      position: sticky; top: calc(68px + env(safe-area-inset-top, 0px)); z-index: 55;
+      padding: 4px 0 6px; margin: -4px -2px 8px;
+      background: linear-gradient(180deg, var(--bg) 78%, rgba(7, 6, 6, 0));
+      backdrop-filter: blur(18px);
+    }
     .m11-head-card {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      padding: 11px 12px; border-radius: 20px; margin-bottom: 9px;
-      background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.20), rgba(16, 11, 8, 0.92));
-      border: 1px solid rgba(var(--accent-rgb), 0.44);
+      padding: 10px 11px; border-radius: 19px; margin-bottom: 7px;
+      background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.22), rgba(16, 11, 8, 0.94));
+      border: 1px solid rgba(var(--accent-rgb), 0.46);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
     }
     .m11-avatar {
       width: 38px; height: 38px; border-radius: 13px; flex-shrink: 0;
@@ -881,8 +888,8 @@
   <!-- NATIVE APK AUTO-UPDATE BANNER -->
   <div id="apkUpgradeBanner" class="banner hidden">
     <div class="banner-txt">
-      <div id="apkBannerTitle">⚡ Yeni v30.0 Güncellemesi Hazır!</div>
-      <span id="apkBannerSub">Anlık Önbelleksiz Otomatik Güncelleme · M11 Hatırlatma Silme &amp; E-Posta Kontrolü!</span>
+      <div id="apkBannerTitle">⚡ Yeni v31.0 Güncellemesi Hazır!</div>
+      <span id="apkBannerSub">M11 Tam Uygulama Kontrolü · Sabit Görevler Çubuğu · Akıllı Bağlam Hafızası + Derin Düşünme!</span>
       <div id="apkProgTrack" class="upd-prog-track hidden"><div id="apkProgFill" class="upd-prog-fill"></div></div>
     </div>
     <button id="apkBannerBtn" class="btn primary" style="padding:7px 11px;font-size:11px;white-space:nowrap;" onclick="installNativeApk()">⬆ Yükle</button>
@@ -977,25 +984,27 @@
 
   <!-- ==================== TAB 3: M11 YAPAY ZEKA & OTONOM GÖREV MERKEZİ ==================== -->
   <section id="pane-m11" class="hidden">
-    <div class="m11-head-card">
-      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-        <div class="m11-avatar">M11</div>
-        <div style="min-width:0;">
-          <div style="font-size:14.5px;font-weight:900;color:var(--text);">M11 Yapay Zeka</div>
-          <div id="m11ModeSub" style="font-size:10.5px;color:var(--sec);">⚡ E-Posta · Canlı Web · Maç · YouTube · Gündem</div>
+    <div class="m11-sticky-top">
+      <div class="m11-head-card">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+          <div class="m11-avatar">M11</div>
+          <div style="min-width:0;">
+            <div style="font-size:14.5px;font-weight:900;color:var(--text);">M11 Yapay Zeka</div>
+            <div id="m11ModeSub" style="font-size:10.5px;color:var(--sec);">⚡ Tam Kontrol · E-Posta · Canlı Web · Görevler</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:5px;flex-shrink:0;">
+          <button id="btnM11HeadSpeak" class="mini-btn voice-on" type="button" onclick="toggleM11AutoSpeak()" title="M11 Sesli Yanıt Aç/Kapat">🔊</button>
+          <button class="btn primary" type="button" style="padding:5px 9px;font-size:10.5px;white-space:nowrap;" onclick="openM11VoiceOverlay(true)">🎙️ Konuş</button>
+          <button class="mini-btn" type="button" onclick="openM11KeyModal()" title="Gemini 2.5 Pro Ayarı">🚀</button>
+          <button class="mini-btn del" type="button" onclick="clearM11Chat()" title="Sohbeti temizle">🗑</button>
         </div>
       </div>
-      <div style="display:flex;gap:5px;flex-shrink:0;">
-        <button id="btnM11HeadSpeak" class="mini-btn voice-on" type="button" onclick="toggleM11AutoSpeak()" title="M11 Sesli Yanıt Aç/Kapat">🔊</button>
-        <button class="btn primary" type="button" style="padding:5px 9px;font-size:10.5px;white-space:nowrap;" onclick="openM11VoiceOverlay(true)">🎙️ Konuş</button>
-        <button class="mini-btn" type="button" onclick="openM11KeyModal()" title="Gemini 2.5 Pro Ayarı">🚀</button>
-        <button class="mini-btn del" type="button" onclick="clearM11Chat()" title="Sohbeti temizle">🗑</button>
-      </div>
-    </div>
 
-    <div class="seg-tabs" style="grid-template-columns:1fr 1fr;margin-bottom:9px;">
-      <button id="segM11Chat" class="seg-t active" type="button" onclick="switchM11Sub('chat')">💬 Sohbet</button>
-      <button id="segM11Missions" class="seg-t" type="button" onclick="switchM11Sub('missions')">🎯 Görevler (0)</button>
+      <div class="seg-tabs" style="grid-template-columns:1fr 1fr;margin-bottom:0;">
+        <button id="segM11Chat" class="seg-t active" type="button" onclick="switchM11Sub('chat')">💬 Sohbet</button>
+        <button id="segM11Missions" class="seg-t" type="button" onclick="switchM11Sub('missions')">🎯 Görevler (0)</button>
+      </div>
     </div>
 
     <!-- M11 SUB-VIEW 1: AI CHAT -->
@@ -3902,7 +3911,7 @@
         createdAt: editId ? (plans.find(x => x.id === editId)?.createdAt || Date.now()) : Date.now(),
       };
       if (editId) plans = plans.map(x => x.id === editId ? item : x);
-      else plans.unshift(item);
+      else { plans.unshift(item); rememberLastAddedPlans([item.id]); }
       persist(); syncNativeAlarm(item); closeComposer(); renderEverything();
       say(hasAlarm
         ? (sendToWatch && watchStatus.enabled !== false
@@ -3914,7 +3923,9 @@
       const title = $("inpQuickAdd").value.trim();
       if (!title) return;
       const cat = activeFilter === "shop" ? "shop" : (activeFilter === "urgent" ? "urgent" : (activeFilter === "work" ? "work" : "note"));
-      plans.unshift({ id: "pl_" + Date.now(), title, note: "", cat, hasAlarm: false, times: [], repeat: "once", date: selectedDate, done: false, createdAt: Date.now() });
+      const nid = "pl_" + Date.now();
+      plans.unshift({ id: nid, title, note: "", cat, hasAlarm: false, times: [], repeat: "once", date: selectedDate, done: false, createdAt: Date.now() });
+      rememberLastAddedPlans([nid]);
       $("inpQuickAdd").value = ""; persist(); renderEverything(); say("✓ Eklendi!");
     }
     function toggleDone(id) {
@@ -4308,8 +4319,12 @@
       $("segM11Missions")?.classList.toggle("active", m11SubTab === "missions");
       $("m11SubChat")?.classList.toggle("hidden", m11SubTab !== "chat");
       $("m11SubMissions")?.classList.toggle("hidden", m11SubTab !== "missions");
-      if (m11SubTab === "missions") refreshM11Trackers();
-      else renderM11Chat(true);
+      if (m11SubTab === "missions") {
+        refreshM11Trackers();
+        try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch {}
+      } else {
+        renderM11Chat(true);
+      }
     }
 
     function pickMissionType(mt, btn) {
@@ -4520,8 +4535,43 @@
       return m.length ? m[0] : null;
     }
 
+    const M11_LAST_ADDED_KEY = "meleven_m11_last_added_ids";
+    let m11LastAddedPlanIds = [];
+    try { m11LastAddedPlanIds = JSON.parse(localStorage.getItem(M11_LAST_ADDED_KEY) || "[]"); } catch { m11LastAddedPlanIds = []; }
+
+    function rememberLastAddedPlans(ids) {
+      if (!Array.isArray(ids) || !ids.length) return;
+      m11LastAddedPlanIds = ids.filter(Boolean).slice(0, 20);
+      try { localStorage.setItem(M11_LAST_ADDED_KEY, JSON.stringify(m11LastAddedPlanIds)); } catch {}
+    }
+
+    function resolveLastAddedPlans() {
+      const found = m11LastAddedPlanIds.map(id => plans.find(p => p.id === id)).filter(Boolean);
+      if (found.length) return found;
+      return plans.length ? [plans[0]] : [];
+    }
+
+    function resolveContextualTargets(act, allowMultiDefault = false) {
+      const scope = String(act.scope || "match").toLowerCase();
+      const rawTarget = String(act.target || act.query || "").trim();
+      const fTarget = foldTrJs(rawTarget);
+      if (scope === "last_added" || fTarget === "last_added" || fTarget === "az once" || fTarget === "onu" || fTarget === "bunu" || fTarget === "onlari") {
+        return resolveLastAddedPlans();
+      }
+      if (scope === "latest" || !rawTarget) {
+        return plans.length ? [plans[0]] : [];
+      }
+      const matched = findMatchingPlans(rawTarget, act.allMatches === true || allowMultiDefault);
+      if (matched.length) return matched;
+      // Fallback: if LLM wrote a contextual Turkish phrase as target, still resolve last added!
+      if (fTarget.includes("ekledi") || fTarget.includes("az once") || fTarget.includes("sonuncu")) {
+        return resolveLastAddedPlans();
+      }
+      return [];
+    }
+
     function applyM11AppActions(appActions) {
-      const result = { badges: [], deletedCount: 0, deletedTitles: [], hadDeleteAction: false, failedDeletes: [] };
+      const result = { badges: [], deletedCount: 0, deletedTitles: [], hadDeleteAction: false, failedDeletes: [], clearChatAfter: false };
       if (!Array.isArray(appActions) || !appActions.length) return result;
       let changed = false;
       const undoBatch = [];
@@ -4550,6 +4600,8 @@
           result.deletedTitles.push(p.title);
         });
         plans = plans.filter(x => !removeIds.has(x.id));
+        m11LastAddedPlanIds = m11LastAddedPlanIds.filter(id => !removeIds.has(id));
+        try { localStorage.setItem(M11_LAST_ADDED_KEY, JSON.stringify(m11LastAddedPlanIds)); } catch {}
         if (clearedAllFlag && window.M11Android && window.M11Android.resetAllNativePlanAlarms) {
           try { window.M11Android.resetAllNativePlanAlarms(); } catch {}
         }
@@ -4560,12 +4612,52 @@
         if (!act || !act.type) continue;
         const t = String(act.type).toUpperCase();
         if (t === "COMPLETE_PLAN") {
-          const p = findPlanByTarget(act.target || act.query);
-          if (p) {
-            p.done = true;
+          const scope = String(act.scope || "match").toLowerCase();
+          const doneVal = act.done !== false;
+          const targets = scope === "today_all"
+            ? plans.filter(p => !p.done && (p.date === todayIso() || planOccursOn(p, todayIso())))
+            : resolveContextualTargets(act, false);
+          targets.forEach(p => {
+            p.done = doneVal;
             syncNativeAlarm(p);
             changed = true;
-            result.badges.push(`✓ Tamamlandı: ${p.title}`);
+            result.badges.push(`${doneVal ? "✓ Tamamlandı" : "↩ Yeniden açıldı"}: ${p.title}`);
+          });
+        } else if (t === "EDIT_PLAN") {
+          const targets = resolveContextualTargets(act, false);
+          if (targets.length) {
+            const p = targets[0];
+            if (act.newTitle && String(act.newTitle).trim()) p.title = String(act.newTitle).trim();
+            if (typeof act.note === "string" && act.note.trim()) p.note = act.note.trim();
+            if (act.date && String(act.date).length === 10) p.date = act.date;
+            if (Array.isArray(act.times) && act.times.length) { p.times = act.times; p.hasAlarm = true; }
+            if (act.repeat && ["once", "daily", "weekdays", "custom"].includes(act.repeat)) p.repeat = act.repeat;
+            if (Array.isArray(act.weekdays)) p.weekdays = act.weekdays;
+            if (act.cat && CAT_META[act.cat]) p.cat = act.cat;
+            if (act.tone && ["chime", "bell", "pulse", "urgent"].includes(act.tone)) p.tone = act.tone;
+            if (typeof act.sendToWatch === "boolean") p.sendToWatch = act.sendToWatch;
+            if (typeof act.autoDelete === "boolean") p.autoDelete = act.autoDelete;
+            syncNativeAlarm(p);
+            changed = true;
+            result.badges.push(`✏️ Düzenlendi: ${p.title} (${p.date} ${(p.times || []).join(",")})`);
+          }
+        } else if (t === "RESCHEDULE_PLAN") {
+          const targets = resolveContextualTargets(act, false);
+          if (targets.length) {
+            const p = targets[0];
+            const snooze = Number(act.snoozeMinutes) || 0;
+            if (snooze > 0) {
+              const d = new Date(Date.now() + snooze * 60000);
+              p.date = isoOf(d);
+              p.times = [`${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`];
+              p.hasAlarm = true;
+            }
+            if (act.date && String(act.date).length === 10) p.date = act.date;
+            if (Array.isArray(act.times) && act.times.length) { p.times = act.times; p.hasAlarm = true; }
+            p.done = false;
+            syncNativeAlarm(p);
+            changed = true;
+            result.badges.push(`⏰ Güncellendi: ${p.title} → ${p.date} ${(p.times || []).join(",")}`);
           }
         } else if (t === "CLEAR_PLANS") {
           result.hadDeleteAction = true;
@@ -4584,6 +4676,8 @@
             targets = plans.filter(p => p.date === tm || planOccursOn(p, tm));
           } else if (scope === "date" && act.date) {
             targets = plans.filter(p => p.date === act.date || planOccursOn(p, act.date));
+          } else if (scope === "category" && act.cat) {
+            targets = plans.filter(p => p.cat === act.cat);
           } else {
             targets = [...plans];
           }
@@ -4607,47 +4701,177 @@
             } else {
               result.failedDeletes.push("all");
             }
-          } else if (scope === "latest" || !rawTarget) {
-            if (plans.length) {
-              targets = [plans[0]];
-              removePlansList(targets, false);
-              result.badges.push(`🗑 Silindi (Geri alınabilir): ${targets[0].title}`);
-            } else {
-              result.failedDeletes.push("latest");
-            }
           } else {
-            targets = findMatchingPlans(rawTarget, act.allMatches !== false);
+            targets = resolveContextualTargets(act, scope === "last_added" || act.allMatches !== false);
             if (targets.length) {
               removePlansList(targets, false);
               if (targets.length === 1) {
                 result.badges.push(`🗑 Silindi (Geri alınabilir): ${targets[0].title}`);
               } else {
-                result.badges.push(`🗑 ${targets.length} eşleşen hatırlatma silindi (Geri alınabilir)`);
+                result.badges.push(`🗑 ${targets.length} hatırlatma silindi (Geri alınabilir)`);
               }
             } else {
-              result.failedDeletes.push(rawTarget);
+              result.failedDeletes.push(rawTarget || scope);
             }
           }
-        } else if (t === "RESCHEDULE_PLAN") {
-          const p = findPlanByTarget(act.target || act.query);
-          if (p) {
-            if (act.date && String(act.date).length === 10) p.date = act.date;
-            if (Array.isArray(act.times) && act.times.length) { p.times = act.times; p.hasAlarm = true; }
-            p.done = false;
-            syncNativeAlarm(p);
+        } else if (t === "UNDO_DELETE") {
+          const trg = foldTrJs(act.target || "last");
+          if (trg === "last" && lastDeletedBatch && lastDeletedBatch.length) {
+            const cnt = lastDeletedBatch.length;
+            undoLastDelete();
+            result.badges.push(`↩ ${cnt} silinen hatırlatma geri alındı!`);
+          } else if (deletedPlans.length) {
+            const toRestore = trg === "all"
+              ? [...deletedPlans]
+              : (trg === "last" ? [deletedPlans[0]] : deletedPlans.filter(d => foldTrJs(d.title).includes(trg)));
+            const chosen = toRestore.length ? toRestore : [deletedPlans[0]];
+            const ids = new Set(chosen.map(x => x.id));
+            deletedPlans = deletedPlans.filter(d => !ids.has(d.id));
+            chosen.forEach(item => {
+              const clean = { ...item }; delete clean._deletedAt;
+              if (!plans.some(x => x.id === clean.id)) {
+                plans.unshift(clean);
+                syncNativeAlarm(clean);
+              }
+            });
             changed = true;
-            result.badges.push(`⏰ Güncellendi: ${p.title} → ${p.date} ${(p.times || []).join(",")}`);
+            result.badges.push(`↩ ${chosen.length} hatırlatma çöp kutusundan geri getirildi!`);
+          } else {
+            result.badges.push("ℹ️ Geri alınacak silinmiş hatırlatma yok");
           }
+        } else if (t === "EMPTY_TRASH") {
+          deletedPlans = [];
+          lastDeletedBatch = null;
+          $("undoBar")?.classList.add("hidden");
+          changed = true;
+          result.badges.push("♻️ Silinenler çöp kutusu boşaltıldı");
+        } else if (t === "OPEN_COMPOSER") {
+          openComposer();
+          if (act.title && $("fTitle")) $("fTitle").value = String(act.title);
+          if (act.cat && CAT_META[act.cat]) draftCat = act.cat;
+          result.badges.push("➕ Plan ekleme ekranı açıldı");
+        } else if (t === "NAVIGATE_TAB") {
+          const tab = String(act.tab || "today").toLowerCase();
+          if (tab === "missions") {
+            switchTab("m11");
+            switchM11Sub("missions");
+            result.badges.push("🎯 M11 Görevler sekmesi açıldı");
+          } else {
+            switchTab(tab);
+            if (tab === "all" && act.filter) {
+              const chip = document.querySelector(`#filterChips .chip[data-f="${act.filter}"]`);
+              setFilter(act.filter, chip);
+            }
+            result.badges.push(`📱 Sekme açıldı: ${tab}`);
+          }
+        } else if (t === "JUMP_DATE" && act.date && String(act.date).length === 10) {
+          switchTab("today");
+          pickMonthDate(act.date);
+          result.badges.push(`📅 Takvim ${act.date} tarihine açıldı`);
+        } else if (t === "OPEN_EMAIL") {
+          const q = foldTrJs(act.query || "");
+          let em = (!q || q === "son" || q === "ilk")
+            ? allEmails[0]
+            : allEmails.find(e => foldTrJs((e.fromName || "") + " " + (e.from || "") + " " + (e.subject || "")).includes(q));
+          if (em) {
+            openMailReaderObj(em);
+            result.badges.push(`📧 E-posta açıldı: ${em.subject}`);
+          }
+        } else if (t === "REFRESH_EMAIL_INTERVAL") {
+          refreshMailBgSyncChips();
         } else if (t === "CHANGE_THEME") {
           const c = String(act.color || "").toLowerCase();
-          if (c === "oled") { setPlanBg("#000000", "#040404"); result.badges.push("🎨 Arka plan OLED Siyah yapıldı"); }
-          else if (THEME_MAP[c]) { applyPlanPreset(...THEME_MAP[c]); result.badges.push(`🎨 Tema rengi güncellendi (${c})`); }
+          const hx = String(act.hex || "").trim();
+          if (hx && /^#[0-9a-f]{6}$/i.test(hx)) {
+            setTheme(hx, true);
+            result.badges.push(`🎨 Özel tema rengi uygulandı (${hx})`);
+          } else if (c === "oled") {
+            setPlanBg("#000000", "#040404");
+            result.badges.push("🎨 Arka plan OLED Siyah yapıldı");
+          } else if (c === "carbon") {
+            resetPlanTheme();
+            result.badges.push("🎨 Varsayılan Karbon Turuncu temaya dönüldü");
+          } else if (THEME_MAP[c]) {
+            applyPlanPreset(...THEME_MAP[c]);
+            result.badges.push(`🎨 Tema & Logo rengi güncellendi (${c})`);
+          }
+        } else if (t === "SET_APP_PREF") {
+          let pCh = false;
+          if (typeof act.sound === "boolean") {
+            prefs.sound = act.sound;
+            if ($("chkDefSound")) $("chkDefSound").checked = act.sound;
+            pCh = true;
+            result.badges.push(`🔔 Alarm sesi ${act.sound ? "açıldı" : "kapatıldı"}`);
+          }
+          if (typeof act.vibrate === "boolean") {
+            prefs.vibrate = act.vibrate;
+            if ($("chkDefVib")) $("chkDefVib").checked = act.vibrate;
+            pCh = true;
+            result.badges.push(`📳 Titreşim ${act.vibrate ? "açıldı" : "kapatıldı"}`);
+          }
+          if (typeof act.autoTranslateMail === "boolean") {
+            prefs.autoTranslateMail = act.autoTranslateMail;
+            if ($("chkAutoTrMail")) $("chkAutoTrMail").checked = act.autoTranslateMail;
+            pCh = true;
+            result.badges.push(`🌐 Oto e-posta çevirisi ${act.autoTranslateMail ? "açıldı" : "kapatıldı"}`);
+          }
+          if (typeof act.dynamicIcon === "boolean" && window.M11Android && window.M11Android.setDynamicLauncherIconEnabled) {
+            window.M11Android.setDynamicLauncherIconEnabled(act.dynamicIcon);
+            refreshLauncherIconStatus();
+            result.badges.push(`🎨 Dinamik ana ekran logosu ${act.dynamicIcon ? "açıldı" : "kapatıldı"}`);
+          }
+          if (typeof act.autoSpeak === "boolean") {
+            m11AutoSpeak = act.autoSpeak;
+            if (!m11AutoSpeak) stopM11Speech();
+            saveM11VoicePrefs();
+            result.badges.push(`🔊 M11 sesli yanıt ${act.autoSpeak ? "açıldı" : "kapatıldı"}`);
+          }
+          if (typeof act.voiceLoop === "boolean") {
+            m11VoiceLoop = act.voiceLoop;
+            saveM11VoicePrefs();
+            result.badges.push(`🔄 Karşılıklı sesli sohbet ${act.voiceLoop ? "açıldı" : "kapatıldı"}`);
+          }
+          if (typeof act.voiceRate === "number" && act.voiceRate >= 0.7 && act.voiceRate <= 1.5) {
+            setM11VoiceRate(act.voiceRate);
+            result.badges.push(`🎙️ Konuşma hızı ${act.voiceRate}x yapıldı`);
+          }
+          if (act.previewTone && window.M11Android && window.M11Android.previewAlarmTone) {
+            window.M11Android.previewAlarmTone(String(act.previewTone), "sound_vibrate");
+            result.badges.push(`🎵 Alarm sesi çalındı (${act.previewTone})`);
+          }
+          if (pCh) savePrefs();
         } else if (t === "SYNC_EMAILS") {
           syncEmailsNow(false);
           result.badges.push("📧 E-postalar yenileniyor");
         } else if (t === "SEND_WATCH_TEST") {
           sendWatchTest();
           result.badges.push("⌚ Akıllı saate test gönderildi");
+        } else if (t === "CONNECT_WATCH") {
+          openWatchHub();
+          if (window.M11Android && window.M11Android.startBluetoothWatchConnect) {
+            window.M11Android.startBluetoothWatchConnect();
+          }
+          result.badges.push("⌚ Bluetooth akıllı saat taraması başlatıldı");
+        } else if (t === "TOGGLE_WATCH_BRIDGE") {
+          if (typeof act.enabled === "boolean") {
+            toggleWatchBridge(act.enabled);
+            result.badges.push(`⌚ Saat bildirim köprüsü ${act.enabled ? "açıldı" : "kapatıldı"}`);
+          }
+          if (typeof act.googleForward === "boolean" && window.M11Android && window.M11Android.setGoogleWatchForwardEnabled) {
+            window.M11Android.setGoogleWatchForwardEnabled(act.googleForward);
+            refreshWatchStatus();
+          }
+        } else if (t === "SYNC_GOOGLE_CALENDAR") {
+          syncGoogleCalendarNow();
+          result.badges.push("📅 Google Takvim senkronlanıyor");
+        } else if (t === "CHECK_UPDATE") {
+          checkOta();
+          result.badges.push("🔄 Güncelleme kontrol ediliyor");
+        } else if (t === "EXPORT_BACKUP") {
+          exportBackup();
+          result.badges.push("📤 Plan yedeği panoya kopyalandı");
+        } else if (t === "CLEAR_CHAT") {
+          result.clearChatAfter = true;
         }
       }
       if (changed) {
@@ -4683,9 +4907,9 @@
           repeat: np.repeat || "once",
           weekdays: Array.isArray(np.weekdays) ? np.weekdays : [],
           date: np.date || todayIso(),
-          tone: "chime",
+          tone: ["chime", "bell", "pulse", "urgent"].includes(np.tone) ? np.tone : "chime",
           sendToWatch: np.sendToWatch !== false,
-          autoDelete: false,
+          autoDelete: !!np.autoDelete,
           done: false,
           createdAt: Date.now()
         };
@@ -4695,6 +4919,7 @@
         added.push(item);
       }
       if (added.length) {
+        rememberLastAddedPlans(added.map(a => a.id));
         persist();
         renderEverything();
       }
@@ -4714,13 +4939,19 @@
     window.drainPendingM11Plans = drainPendingM11Plans;
 
     function buildM11ContextJson() {
-      const activePlans = plans.slice(0, 40)
-        .map(p => `[id=${p.id} | ${p.done ? "BİTTİ" : "AKTİF"}] ${p.title} (${p.date || ""} ${(p.times || []).join(",")} ${p.repeat || ""})`).join("; ");
+      const activePlans = plans.slice(0, 45)
+        .map(p => `[id=${p.id} | ${p.done ? "BİTTİ" : "AKTİF"}] ${p.title} (${p.date || ""} ${(p.times || []).join(",")} ${p.repeat || ""}${p.note ? " | not: " + p.note : ""})`).join("; ");
+      const lastAddedList = resolveLastAddedPlans();
+      const lastAddedSummary = lastAddedList.length
+        ? lastAddedList.map(p => `[id=${p.id}] ${p.title} (${p.date || ""} ${(p.times || []).join(",")})`).join("; ")
+        : "Yok";
       const mailsSummary = allEmails.slice(0, 5)
         .map(m => `${m.fromName || m.from}: ${m.subject}`).join("; ");
-      const hist = m11Messages.slice(-12).map(m => ({ role: m.role, text: m.text }));
+      const hist = m11Messages.slice(-16).map(m => ({ role: m.role, text: m.text }));
       return JSON.stringify({
         plansCount: plans.length,
+        trashCount: deletedPlans.length,
+        lastAddedSummary,
         plansSummary: activePlans || "Yok",
         mailsSummary: mailsSummary || "Yok",
         unreadMails: allEmails.filter(m => m.unread).length,
@@ -5250,13 +5481,13 @@
         ...appBadges
       ];
       const msgId = "ai_" + Date.now();
-      let replyText = res.reply || "Tamamdır!";
+      let replyText = (res.reply || "").trim();
       if (appRes.hadDeleteAction) {
         if (appRes.deletedCount > 0) {
-          if (replyText.includes("uygulanıyor") || !replyText.trim()) {
+          if (!replyText || replyText.includes("uygulanıyor")) {
             replyText = appRes.deletedCount === 1
               ? `🗑️ "${appRes.deletedTitles[0]}" hatırlatması silindi ve alarmı iptal edildi (istersen ↩ Geri Al'a dokunabilirsin).`
-              : `🗑️ ${appRes.deletedCount} hatırlatma temizlendi ve alarmları iptal edildi (istersen ↩ Geri Al veya Planlar → ♻️ Silinenler'den geri alabilirsin).`;
+              : `🗑️ ${appRes.deletedCount} hatırlatma silindi ve alarmları iptal edildi (istersen ↩ Geri Al veya Planlar → ♻️ Silinenler'den geri alabilirsin).`;
           }
         } else if (appRes.failedDeletes.length > 0 && added.length === 0) {
           if (plans.length === 0) {
@@ -5266,6 +5497,13 @@
             replyText = `ℹ️ İstediğin isimle eşleşen bir hatırlatma bulamadım.\n\nMevcut hatırlatmaların:\n${sample}\n\nHepsini silmek için "tüm hatırlatmaları temizle" diyebilirsin.`;
           }
         }
+      }
+      if (!replyText) {
+        replyText = allBadges.length ? allBadges.join("\n") : "Tamamdır!";
+      }
+      if (appRes.clearChatAfter) {
+        clearM11Chat();
+        return;
       }
       m11Messages.push({
         id: msgId,
@@ -5280,6 +5518,11 @@
       renderM11Chat(true);
       if (res.emailsChanged) {
         loadNativeEmailsFromCache();
+        renderTodayStats();
+      }
+      if (res.notifsChanged) {
+        refreshCapturedNotifs();
+        refreshGoogleData();
         renderTodayStats();
       }
       if (added.length) say(`✨ ${added.length} plan & alarm otomatik eklendi!`);
