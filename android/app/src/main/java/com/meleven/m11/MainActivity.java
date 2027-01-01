@@ -427,16 +427,16 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
         } catch (Exception ignored) {
-            return 270;
+            return 280;
         }
     }
 
     private String getApkVersionName() {
         try {
             String vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            return vn != null ? vn : "27.0";
+            return vn != null ? vn : "28.0";
         } catch (Exception ignored) {
-            return "27.0";
+            return "28.0";
         }
     }
 
@@ -1485,6 +1485,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean hasMicPermission() {
             return m11VoiceEngine != null && m11VoiceEngine.hasMicPermission();
+        }
+
+        @JavascriptInterface
+        public boolean hasM11EmailControl() {
+            return true;
         }
 
         @JavascriptInterface

@@ -172,8 +172,10 @@ public class M11AssistantEngine {
             JSONArray plansToAdd = new JSONArray();
             JSONArray appActions = new JSONArray(); // COMPLETE_PLAN, DELETE_PLAN, RESCHEDULE_PLAN, CHANGE_THEME, SYNC_EMAILS, SEND_WATCH_TEST
             JSONArray links = new JSONArray();
+            JSONArray mailItems = new JSONArray();
             List<String> toolSummaries = new ArrayList<>();
             boolean replaceReplyWithTool = false;
+            boolean emailsChanged = false;
 
             for (int i = 0; i < actions.length(); i++) {
                 JSONObject act = actions.optJSONObject(i);
@@ -190,6 +192,42 @@ public class M11AssistantEngine {
                         || "RESCHEDULE_PLAN".equals(type) || "CHANGE_THEME".equals(type)
                         || "SYNC_EMAILS".equals(type) || "SEND_WATCH_TEST".equals(type)) {
                     appActions.put(act);
+                } else if ("CHECK_EMAILS".equals(type)) {
+                    String filter = act.optString("filter", "all");
+                    boolean refresh = act.optBoolean("refresh", true);
+                    JSONObject emRes = executeCheckEmails(ctx, msg, filter, refresh);
+                    toolSummaries.add(emRes.optString("summary", ""));
+                    appendMailItems(mailItems, emRes.optJSONArray("mailItems"));
+                    if (emRes.optBoolean("emailsChanged", false)) emailsChanged = true;
+                    replaceReplyWithTool = true;
+                } else if ("SEARCH_EMAILS".equals(type)) {
+                    JSONObject emRes = executeSearchEmails(ctx, msg, query);
+                    toolSummaries.add(emRes.optString("summary", ""));
+                    appendMailItems(mailItems, emRes.optJSONArray("mailItems"));
+                    if (emRes.optBoolean("emailsChanged", false)) emailsChanged = true;
+                    JSONArray ep = sanitizePlansArray(emRes.optJSONArray("plansToAdd"));
+                    for (int k = 0; k < ep.length(); k++) plansToAdd.put(ep.optJSONObject(k));
+                    replaceReplyWithTool = true;
+                } else if ("READ_EMAIL".equals(type)) {
+                    boolean extractPlan = act.optBoolean("extractPlan", false);
+                    JSONObject emRes = executeReadEmail(ctx, msg, query, extractPlan);
+                    toolSummaries.add(emRes.optString("summary", ""));
+                    appendMailItems(mailItems, emRes.optJSONArray("mailItems"));
+                    if (emRes.optBoolean("emailsChanged", false)) emailsChanged = true;
+                    JSONArray ep = sanitizePlansArray(emRes.optJSONArray("plansToAdd"));
+                    for (int k = 0; k < ep.length(); k++) plansToAdd.put(ep.optJSONObject(k));
+                    replaceReplyWithTool = true;
+                } else if ("MARK_EMAIL_READ".equals(type)) {
+                    boolean seen = act.optBoolean("seen", true);
+                    JSONObject emRes = executeMarkEmailRead(ctx, query, seen);
+                    toolSummaries.add(emRes.optString("summary", ""));
+                    if (emRes.optBoolean("emailsChanged", false)) emailsChanged = true;
+                    replaceReplyWithTool = true;
+                } else if ("DELETE_EMAIL".equals(type)) {
+                    JSONObject emRes = executeDeleteEmail(ctx, query);
+                    toolSummaries.add(emRes.optString("summary", ""));
+                    if (emRes.optBoolean("emailsChanged", false)) emailsChanged = true;
+                    replaceReplyWithTool = true;
                 } else if ("TRACK_TEAM".equals(type) && !query.isEmpty()) {
                     if (!online) {
                         toolSummaries.add("📵 Maç fikstürü için internet bağlantısı gerekir.");
@@ -304,6 +342,8 @@ public class M11AssistantEngine {
             out.put("plansToAdd", plansToAdd);
             out.put("appActions", appActions);
             out.put("links", links);
+            out.put("mailItems", mailItems);
+            out.put("emailsChanged", emailsChanged);
             out.put("trackers", M11TrackerStore.getTrackers(ctx));
             out.put("missionLogs", new JSONArray(M11TrackerStore.getMissionLogsJson(ctx)));
         } catch (Exception e) {
@@ -374,14 +414,14 @@ public class M11AssistantEngine {
         String tomIso = fmtDate(tom);
 
         String plansSummary = appCtx.optString("plansSummary", "Yok");
-        String mailsSummary = appCtx.optString("mailsSummary", "Yok");
+        String mailsSummary = buildEmailsCompactContext(ctx, appCtx);
         String trackersSummary = buildTrackersCompactText(ctx);
 
         return "Sen Meleven Plan uygulamasının son derece zeki, güçlü ve her isteği yerine getiren Türkçe yapay zeka asistanı M11'sin (Gemini Pro kalitesinde).\n"
                 + "Şu anki yerel tarih/saat: " + todayIso + " (" + dayName + ") saat " + nowHm + ". Yarın: " + tomIso + ".\n"
                 + "Kullanıcının mevcut planları: " + plansSummary + "\n"
                 + "Kullanıcının aktif M11 görevleri: " + trackersSummary + "\n"
-                + "Kullanıcının son e-postaları: " + mailsSummary + "\n\n"
+                + "Kullanıcının uygulama içi e-posta gelen kutusu:\n" + mailsSummary + "\n\n"
                 + "HER ZAMAN SADECE geçerli bir JSON objesi döndür (kod bloğu dışı açıklama yazma). Şema:\n"
                 + "{\n"
                 + "  \"reply\": \"Kullanıcıya zeki, kapsamlı, doğal ve anlaşılır Türkçe yanıt\",\n"
@@ -390,6 +430,11 @@ public class M11AssistantEngine {
                 + "    {\"type\": \"COMPLETE_PLAN\", \"target\": \"plan başlığı veya id\"},\n"
                 + "    {\"type\": \"DELETE_PLAN\", \"target\": \"plan başlığı veya id\"},\n"
                 + "    {\"type\": \"RESCHEDULE_PLAN\", \"target\": \"plan başlığı\", \"date\": \"YYYY-MM-DD\", \"times\": [\"HH:MM\"]},\n"
+                + "    {\"type\": \"CHECK_EMAILS\", \"filter\": \"all|unread|important|today\", \"refresh\": true},\n"
+                + "    {\"type\": \"SEARCH_EMAILS\", \"query\": \"gönderen, konu veya kelime\"},\n"
+                + "    {\"type\": \"READ_EMAIL\", \"query\": \"gönderen/konu veya son\", \"extractPlan\": false},\n"
+                + "    {\"type\": \"MARK_EMAIL_READ\", \"query\": \"all veya gönderen/konu\", \"seen\": true},\n"
+                + "    {\"type\": \"DELETE_EMAIL\", \"query\": \"gönderen/konu veya son\"},\n"
                 + "    {\"type\": \"TRACK_TEAM\", \"query\": \"Beşiktaş\", \"minutesBefore\": 15},\n"
                 + "    {\"type\": \"TRACK_YOUTUBE\", \"query\": \"Kanal Adı\"},\n"
                 + "    {\"type\": \"TRACK_AGENDA\", \"query\": \"genel|ekonomi|spor|teknoloji|dunya|bilim|eglence\"},\n"
@@ -404,13 +449,44 @@ public class M11AssistantEngine {
                 + "  ]\n"
                 + "}\n\n"
                 + "ÖNEMLİ KURALLAR:\n"
-                + "1. Kullanıcı aynı mesajda BİRDEN FAZLA şey isterse (örn. hem maç takibi hem YouTube hem hatırlatma hem tema), actions dizisine HEPSİNİ ekle!\n"
-                + "2. Kullanıcı program/rutin isterse (örn. 'bana 1 haftalık spor/ders programı yap ve planlarıma ekle'): her gün/saat için gerçek ADD_PLAN objeleri üret ve reply'da özetle!\n"
-                + "3. Kullanıcı bir planı sil, tamamla, ertele derse: mevcut planlar listesinden eşleşen başlığı/id'yi alıp DELETE_PLAN / COMPLETE_PLAN / RESCHEDULE_PLAN ekle!\n"
-                + "4. Spor takımı maçları -> TRACK_TEAM. YouTube kanalı/yeni video -> TRACK_YOUTUBE. Gündem sorusu -> GET_AGENDA, gündemi sürekli takip -> TRACK_AGENDA. Dizi/oyun/sınav/haber sürekli takip -> TRACK_TOPIC.\n"
-                + "5. Güncel web bilgisi, tarih, fiyat, hava durumu, sınav tarihi, çıkış tarihi gerekiyorsa WEB_SEARCH ekle (gerçek internetten araştırılıp cevaplanacak).\n"
-                + "6. Genel sohbet, bilgi, çeviri, yazı, tavsiye, kodlama, özetleme sorularında actions=[] bırak ve reply kısmında gerçekten güçlü, detaylı, faydalı Türkçe cevap ver!\n"
-                + "7. Türkçe yazım hatalarını ve konuşma dilini (örn. 'beşiktas', 'hatırlar', 'gundem', 'bide', 'yarin') mükemmel anla.";
+                + "1. Kullanıcı aynı mesajda BİRDEN FAZLA şey isterse (örn. hem mail kontrolü hem hatırlatma hem maç), actions dizisine HEPSİNİ ekle!\n"
+                + "2. E-POSTA KONTROLÜ: Kullanıcı e-postalarını/maillerini kontrol et, okunmamış/önemli maillerime bak, gelen kutumu özetle derse CHECK_EMAILS; belirli gönderen/konu/kargo/fatura/doğrulama kodu ararsa SEARCH_EMAILS; bir mailin içeriğini oku/özetle/Türkçeye çevir/mailden plan çıkar derse READ_EMAIL (plan isteniyorsa extractPlan:true); okundu/okunmadı yap derse MARK_EMAIL_READ; bir maili sil derse DELETE_EMAIL kullan!\n"
+                + "3. Kullanıcı program/rutin isterse (örn. 'bana 1 haftalık spor/ders programı yap ve planlarıma ekle'): her gün/saat için gerçek ADD_PLAN objeleri üret ve reply'da özetle!\n"
+                + "4. Kullanıcı bir planı sil, tamamla, ertele derse: mevcut planlar listesinden eşleşen başlığı/id'yi alıp DELETE_PLAN / COMPLETE_PLAN / RESCHEDULE_PLAN ekle!\n"
+                + "5. Spor takımı maçları -> TRACK_TEAM. YouTube kanalı/yeni video -> TRACK_YOUTUBE. Gündem sorusu -> GET_AGENDA, gündemi sürekli takip -> TRACK_AGENDA. Dizi/oyun/sınav/haber sürekli takip -> TRACK_TOPIC.\n"
+                + "6. Güncel web bilgisi, tarih, fiyat, hava durumu, sınav tarihi, çıkış tarihi gerekiyorsa WEB_SEARCH ekle (gerçek internetten araştırılıp cevaplanacak). E-posta sorularında WEB_SEARCH KULLANMA!\n"
+                + "7. Genel sohbet, bilgi, çeviri, yazı, tavsiye, kodlama, özetleme sorularında actions=[] bırak ve reply kısmında gerçekten güçlü, detaylı, faydalı Türkçe cevap ver!\n"
+                + "8. Türkçe yazım hatalarını ve konuşma dilini (örn. 'epostlarim', 'maillerime bak', 'beşiktas', 'hatırlar', 'gundem', 'yarin') mükemmel anla.";
+    }
+
+    private static String buildEmailsCompactContext(Context ctx, JSONObject appCtx) {
+        try {
+            int accCnt = StandaloneImapClient.getAccountCount(ctx);
+            JSONArray cached = new JSONArray(StandaloneImapClient.getCachedEmailsJson(ctx));
+            if (accCnt == 0 && cached.length() == 0) {
+                return "Bağlı e-posta hesabı yok.";
+            }
+            int unread = 0;
+            for (int i = 0; i < cached.length(); i++) {
+                JSONObject m = cached.optJSONObject(i);
+                if (m != null && m.optBoolean("unread", false)) unread++;
+            }
+            StringBuilder sb = new StringBuilder();
+            sb.append("Toplam ").append(accCnt).append(" hesap, önbellekte ").append(cached.length())
+                    .append(" e-posta (").append(unread).append(" okunmamış):\n");
+            int lim = Math.min(20, cached.length());
+            for (int i = 0; i < lim; i++) {
+                JSONObject m = cached.optJSONObject(i);
+                if (m == null) continue;
+                sb.append("[").append(i + 1).append("|").append(m.optBoolean("unread") ? "OKUNMADI" : "OKUNDU").append("] ")
+                        .append(m.optString("fromName", m.optString("from", "?"))).append(": ")
+                        .append(m.optString("subject", "(Konusuz)"))
+                        .append(" (").append(m.optString("dateText", "")).append(")\n");
+            }
+            return sb.toString().trim();
+        } catch (Exception ignored) {
+            return appCtx != null ? appCtx.optString("mailsSummary", "Yok") : "Yok";
+        }
     }
 
     private static String buildTrackersCompactText(Context ctx) {
@@ -613,9 +689,69 @@ public class M11AssistantEngine {
         return false;
     }
 
+    private static boolean mentionsEmailIntent(String low) {
+        return low.contains("mail") || low.contains("eposta") || low.contains("e-posta") || low.contains("e posta")
+                || low.contains("epost") || low.contains("e post") || low.contains("e-post")
+                || low.contains("gelen kutu") || low.contains("gmail");
+    }
+
+    private static JSONObject inferEmailActionFromTurkish(String msg) {
+        try {
+            String low = foldTr(msg);
+            if (!mentionsEmailIntent(low)) return null;
+
+            if (low.contains("sil") || low.contains("cop") || low.contains("kaldir")) {
+                String q = cleanEmailQuery(msg);
+                return new JSONObject().put("type", "DELETE_EMAIL").put("query", q.isEmpty() ? "son" : q);
+            }
+            if (low.contains("okundu") || low.contains("okunmadi")) {
+                boolean seen = !low.contains("okunmadi") || low.contains("okunmamis");
+                if (low.contains("okunmadi yap") || low.contains("okunmadi isaretle")) seen = false;
+                boolean all = low.contains("tum") || low.contains("hepsi") || low.contains("butun");
+                String q = all ? "all" : cleanEmailQuery(msg);
+                return new JSONObject().put("type", "MARK_EMAIL_READ").put("query", q.isEmpty() ? "all" : q).put("seen", seen);
+            }
+            if (low.contains("oku") || low.contains("ne yaziyor") || low.contains("icerig") || low.contains("detay")
+                    || low.contains("cevir") || low.contains("ac ") || low.endsWith(" ac")) {
+                boolean wantsPlan = low.contains("hatirlat") || low.contains("plan") || low.contains("alarm") || low.contains("ekle");
+                String q = cleanEmailQuery(msg);
+                return new JSONObject().put("type", "READ_EMAIL").put("query", q.isEmpty() ? "son" : q).put("extractPlan", wantsPlan);
+            }
+            String q = cleanEmailQuery(msg);
+            boolean wantsUnread = low.contains("okunmamis") || low.contains("yeni");
+            boolean wantsImportant = low.contains("onemli") || low.contains("acil");
+            boolean wantsToday = low.contains("bugun");
+            if (!q.isEmpty() && !q.equals("son") && !q.equals("ilk")) {
+                return new JSONObject().put("type", "SEARCH_EMAILS").put("query", q);
+            }
+            String filter = wantsUnread ? "unread" : (wantsImportant ? "important" : (wantsToday ? "today" : "all"));
+            return new JSONObject().put("type", "CHECK_EMAILS").put("filter", filter).put("refresh", true);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
     private static JSONArray enforceMissedIntentActions(String msg, JSONArray actions, boolean usedNativeGoogleSearch, boolean online) {
         String low = foldTr(msg);
         try {
+            if (mentionsEmailIntent(low)
+                    && !hasActionType(actions, "CHECK_EMAILS", "SEARCH_EMAILS", "READ_EMAIL", "MARK_EMAIL_READ", "DELETE_EMAIL")) {
+                JSONObject emAct = inferEmailActionFromTurkish(msg);
+                if (emAct != null) {
+                    // Remove mistaken WEB_SEARCH or DELETE_PLAN if user was actually asking about email
+                    JSONArray cleaned = new JSONArray();
+                    for (int i = 0; i < actions.length(); i++) {
+                        JSONObject a = actions.optJSONObject(i);
+                        if (a == null) continue;
+                        String t = a.optString("type", "").toUpperCase(Locale.ROOT);
+                        if ("WEB_SEARCH".equals(t) || "SYNC_EMAILS".equals(t)) continue;
+                        if ("DELETE_EMAIL".equals(emAct.optString("type")) && ("DELETE_PLAN".equals(t) || "REMOVE_MISSION".equals(t))) continue;
+                        cleaned.put(a);
+                    }
+                    cleaned.put(emAct);
+                    actions = cleaned;
+                }
+            }
             if ((low.contains("gundem") || low.contains("son dakika") || low.contains("bugun ne oldu") || low.contains("haberlerde ne var"))
                     && !hasActionType(actions, "GET_AGENDA", "TRACK_AGENDA")) {
                 boolean wantsTrack = low.contains("takip") || low.contains("bildir") || low.contains("haber ver");
@@ -638,7 +774,7 @@ public class M11AssistantEngine {
                 }
             }
             // If running without native Google Search and user asks a current factual/date/price question -> auto web search!
-            if (online && !usedNativeGoogleSearch && actions.length() == 0) {
+            if (online && !usedNativeGoogleSearch && actions.length() == 0 && !mentionsEmailIntent(low)) {
                 if (low.contains("ne zaman") || low.contains("kac tl") || low.contains("hava durumu")
                         || low.contains("sinav tarihi") || low.contains("cikis tarihi") || low.contains("yeni bolum")) {
                     actions.put(new JSONObject().put("type", "WEB_SEARCH").put("query", msg));
@@ -646,6 +782,521 @@ public class M11AssistantEngine {
             }
         } catch (Exception ignored) {}
         return actions;
+    }
+
+    // ==================== TOOL 0: FULL IN-APP EMAIL INTELLIGENCE & CONTROL ====================
+    private static JSONArray loadEmailsForM11(Context ctx, boolean forceRefresh, boolean[] didRefreshOut) {
+        try {
+            int accCnt = StandaloneImapClient.getAccountCount(ctx);
+            if (accCnt <= 0) return new JSONArray();
+            boolean online = OtaUpdateManager.isOnline(ctx);
+            JSONArray cached = new JSONArray(StandaloneImapClient.getCachedEmailsJson(ctx));
+            if (online && (forceRefresh || cached.length() == 0)) {
+                String syncJson = StandaloneImapClient.syncAllAccounts(ctx, false, "inbox", 50);
+                JSONObject sj = new JSONObject(syncJson);
+                JSONArray fresh = sj.optJSONArray("emails");
+                if (didRefreshOut != null && didRefreshOut.length > 0) didRefreshOut[0] = true;
+                if (fresh != null && fresh.length() > 0) return fresh;
+                return new JSONArray(StandaloneImapClient.getCachedEmailsJson(ctx));
+            }
+            return cached;
+        } catch (Exception ignored) {
+            return new JSONArray();
+        }
+    }
+
+    private static JSONObject toCompactMailCard(JSONObject m) {
+        JSONObject c = new JSONObject();
+        try {
+            c.put("accountId", m.optString("accountId", ""));
+            c.put("accountEmail", m.optString("accountEmail", ""));
+            c.put("accountLabel", m.optString("accountLabel", "E-Posta"));
+            c.put("accountColor", m.optString("accountColor", "#ff6a00"));
+            c.put("folder", m.optString("folder", "INBOX"));
+            c.put("uid", m.optString("uid", ""));
+            c.put("from", m.optString("from", ""));
+            c.put("fromName", m.optString("fromName", "Gönderen"));
+            c.put("subject", m.optString("subject", "(Konusuz)"));
+            c.put("dateText", m.optString("dateText", ""));
+            c.put("unread", m.optBoolean("unread", false));
+        } catch (Exception ignored) {}
+        return c;
+    }
+
+    private static boolean isImportantEmail(JSONObject m) {
+        String hay = foldTr(m.optString("fromName", "") + " " + m.optString("from", "") + " " + m.optString("subject", ""));
+        String[] kws = {
+                "fatura", "odeme", "banka", "ekstre", "kart", "kargo", "teslimat", "siparis",
+                "dogrulama", "kod", "guvenlik", "sifre", "randevu", "sinav", "bilet", "ucus",
+                "acil", "uyari", "vergi", "okul", "universite", "invoice", "receipt", "payment",
+                "verify", "verification", "security", "alert", "code", "order", "delivery", "bank"
+        };
+        for (String k : kws) {
+            if (hay.contains(k)) return true;
+        }
+        return false;
+    }
+
+    private static List<JSONObject> findMatchingEmails(JSONArray emails, String rawQuery, boolean preferUnread, int maxCount) {
+        List<JSONObject> out = new ArrayList<>();
+        if (emails == null || emails.length() == 0) return out;
+        String q = foldTr(rawQuery != null ? rawQuery : "").trim();
+
+        // Direct ordinal / latest shortcuts ("son", "ilk", "1", "2", "ikinci", etc.)
+        int directIdx = -1;
+        if (q.isEmpty() || q.equals("son") || q.equals("en son") || q.equals("ilk") || q.equals("1") || q.equals("birinci")) {
+            directIdx = 0;
+        } else if (q.equals("2") || q.equals("ikinci")) {
+            directIdx = 1;
+        } else if (q.equals("3") || q.equals("ucuncu")) {
+            directIdx = 2;
+        } else if (q.matches("^\\d{1,2}$")) {
+            directIdx = Math.max(0, Integer.parseInt(q) - 1);
+        }
+
+        if (directIdx >= 0) {
+            if (preferUnread) {
+                int seen = 0;
+                for (int i = 0; i < emails.length(); i++) {
+                    JSONObject m = emails.optJSONObject(i);
+                    if (m != null && m.optBoolean("unread", false)) {
+                        if (seen == directIdx) { out.add(m); return out; }
+                        seen++;
+                    }
+                }
+            }
+            if (directIdx < emails.length() && emails.optJSONObject(directIdx) != null) {
+                out.add(emails.optJSONObject(directIdx));
+            }
+            return out;
+        }
+
+        String[] tokens = q.split("\\s+");
+        List<JSONObject> scored = new ArrayList<>();
+        List<Integer> scores = new ArrayList<>();
+        for (int i = 0; i < emails.length(); i++) {
+            JSONObject m = emails.optJSONObject(i);
+            if (m == null) continue;
+            String fromF = foldTr(m.optString("fromName", "") + " " + m.optString("from", ""));
+            String subjF = foldTr(m.optString("subject", ""));
+            String accF = foldTr(m.optString("accountLabel", "") + " " + m.optString("accountEmail", ""));
+            String allF = fromF + " " + subjF + " " + accF;
+
+            int sc = 0;
+            if (allF.contains(q)) sc += 30;
+            int matchedToks = 0;
+            for (String tk : tokens) {
+                if (tk.length() < 2) continue;
+                if (fromF.contains(tk)) { sc += 12; matchedToks++; }
+                else if (subjF.contains(tk)) { sc += 10; matchedToks++; }
+                else if (accF.contains(tk)) { sc += 5; matchedToks++; }
+            }
+            if (sc > 0 && matchedToks > 0) {
+                if (preferUnread && m.optBoolean("unread", false)) sc += 6;
+                scored.add(m);
+                scores.add(sc);
+            }
+        }
+
+        // Pick top maxCount by highest score (newest-first preserved on ties)
+        boolean[] used = new boolean[scored.size()];
+        for (int k = 0; k < Math.min(maxCount, scored.size()); k++) {
+            int bestI = -1;
+            int bestS = -1;
+            for (int i = 0; i < scored.size(); i++) {
+                if (!used[i] && scores.get(i) > bestS) {
+                    bestS = scores.get(i);
+                    bestI = i;
+                }
+            }
+            if (bestI >= 0) {
+                used[bestI] = true;
+                out.add(scored.get(bestI));
+            }
+        }
+        return out;
+    }
+
+    private static JSONObject executeCheckEmails(Context ctx, String originalMsg, String rawFilter, boolean refresh) {
+        JSONObject out = new JSONObject();
+        JSONArray cards = new JSONArray();
+        try {
+            if (StandaloneImapClient.getAccountCount(ctx) == 0) {
+                out.put("ok", true);
+                out.put("summary", "📧 Henüz bağlı bir e-posta hesabın yok. Alt menüdeki E-Posta sekmesinden Google (Gmail) veya başka bir hesabını bağladığında tüm maillerini buradan kontrol edip özetleyebilirim!");
+                out.put("mailItems", cards);
+                out.put("emailsChanged", false);
+                return out;
+            }
+            boolean[] refreshed = new boolean[]{false};
+            JSONArray emails = loadEmailsForM11(ctx, refresh, refreshed);
+            String filter = rawFilter != null ? rawFilter.toLowerCase(Locale.ROOT).trim() : "all";
+
+            Calendar startOfToday = Calendar.getInstance();
+            startOfToday.set(Calendar.HOUR_OF_DAY, 0);
+            startOfToday.set(Calendar.MINUTE, 0);
+            startOfToday.set(Calendar.SECOND, 0);
+            startOfToday.set(Calendar.MILLISECOND, 0);
+            long todayStartMs = startOfToday.getTimeInMillis();
+
+            int totalUnread = 0;
+            List<JSONObject> selected = new ArrayList<>();
+            for (int i = 0; i < emails.length(); i++) {
+                JSONObject m = emails.optJSONObject(i);
+                if (m == null) continue;
+                boolean unread = m.optBoolean("unread", false);
+                if (unread) totalUnread++;
+                boolean keep = true;
+                if ("unread".equals(filter)) keep = unread;
+                else if ("important".equals(filter)) keep = isImportantEmail(m);
+                else if ("today".equals(filter)) keep = m.optLong("sortTs", 0L) >= todayStartMs;
+                if (keep && selected.size() < 12) selected.add(m);
+            }
+
+            if (selected.isEmpty()) {
+                String emptyMsg = "unread".equals(filter)
+                        ? "📧 Harika! Şu an okunmamış yeni e-postan yok (toplam " + emails.length() + " mail güncel)."
+                        : ("important".equals(filter)
+                        ? "📧 Son e-postalarında acil veya önemli (fatura/banka/kargo/kod) bir ileti görünmüyor."
+                        : ("today".equals(filter)
+                        ? "📧 Bugün gelen yeni bir e-posta görünmüyor."
+                        : "📧 Gelen kutun şu an boş görünüyor."));
+                out.put("ok", true);
+                out.put("summary", emptyMsg);
+                out.put("mailItems", cards);
+                out.put("emailsChanged", refreshed[0]);
+                return out;
+            }
+
+            StringBuilder listing = new StringBuilder();
+            for (int i = 0; i < selected.size(); i++) {
+                JSONObject m = selected.get(i);
+                if (i < 5) cards.put(toCompactMailCard(m));
+                listing.append(i + 1).append(". [")
+                        .append(m.optBoolean("unread") ? "OKUNMADI" : "OKUNDU").append("] ")
+                        .append(m.optString("fromName", "Gönderen")).append(" — ")
+                        .append(m.optString("subject", "(Konusuz)"))
+                        .append(" (").append(m.optString("dateText", "")).append(")\n");
+            }
+
+            String summary;
+            if (OtaUpdateManager.isOnline(ctx)) {
+                String sys = "Sen Meleven M11 e-posta asistanısın. Kullanıcının gerçek gelen kutusundaki "
+                        + "e-postaları (toplam " + emails.length() + " mail, " + totalUnread + " okunmamış) analiz et.\n"
+                        + "Önemli olanları öne çıkararak kısa, net, doğal ve sesli okunmaya da uygun Türkçe özet ver (İngilizce konu başlıklarını Türkçeye çevirerek anlat).\n"
+                        + "İstersen sonunda hangi maili okumamı veya okundu yapmamı istediğini 1 kısa cümleyle hatırlat.\n"
+                        + "SADECE JSON döndür: {\"reply\":\"📧 ...\"}\n\nE-POSTALAR:\n" + listing;
+                JSONObject parsed = parseLlmJson(callBestAvailableLlm(ctx, sys, originalMsg));
+                summary = (parsed != null && !parsed.optString("reply", "").trim().isEmpty())
+                        ? parsed.optString("reply").trim()
+                        : buildDeterministicMailListText(selected, totalUnread, filter);
+            } else {
+                summary = "📵 Çevrimdışı (önbellekteki maillerin):\n\n" + buildDeterministicMailListText(selected, totalUnread, filter);
+            }
+
+            out.put("ok", true);
+            out.put("summary", summary);
+            out.put("mailItems", cards);
+            out.put("emailsChanged", refreshed[0]);
+        } catch (Exception e) {
+            try {
+                out.put("ok", false);
+                out.put("summary", "⚠️ E-postalar kontrol edilirken hata oldu: " + e.getMessage());
+                out.put("mailItems", cards);
+            } catch (Exception ignored) {}
+        }
+        return out;
+    }
+
+    private static String buildDeterministicMailListText(List<JSONObject> list, int totalUnread, String filter) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("📧 Gelen Kutun (").append(totalUnread).append(" okunmamış):\n\n");
+        for (int i = 0; i < Math.min(6, list.size()); i++) {
+            JSONObject m = list.get(i);
+            sb.append(m.optBoolean("unread") ? "• 🟠 " : "• ")
+                    .append(m.optString("fromName", "Gönderen")).append(": ")
+                    .append(m.optString("subject", "(Konusuz)"))
+                    .append(" (").append(m.optString("dateText", "")).append(")\n");
+        }
+        return sb.toString().trim();
+    }
+
+    private static JSONObject executeSearchEmails(Context ctx, String originalMsg, String query) {
+        JSONObject out = new JSONObject();
+        JSONArray cards = new JSONArray();
+        try {
+            if (StandaloneImapClient.getAccountCount(ctx) == 0) {
+                out.put("ok", true);
+                out.put("summary", "📧 Arama yapmak için önce E-Posta sekmesinden hesabını bağlamalısın.");
+                out.put("mailItems", cards);
+                return out;
+            }
+            boolean[] refreshed = new boolean[]{false};
+            String lowMsg = foldTr(originalMsg);
+            boolean forceRefresh = lowMsg.contains("yeni") || lowMsg.contains("simdi") || lowMsg.contains("kontrol") || lowMsg.contains("kod");
+            JSONArray emails = loadEmailsForM11(ctx, forceRefresh, refreshed);
+            List<JSONObject> matches = findMatchingEmails(emails, query, false, 6);
+
+            if (matches.isEmpty()) {
+                out.put("ok", true);
+                out.put("summary", "📧 \"" + query + "\" ile eşleşen bir e-posta bulunamadı (son " + emails.length() + " e-posta tarandı).");
+                out.put("mailItems", cards);
+                out.put("emailsChanged", refreshed[0]);
+                return out;
+            }
+
+            // If user asks for content/code/amount/status inside a matched mail, fetch #1 body automatically!
+            boolean wantsDetail = matches.size() == 1
+                    || lowMsg.contains("kod") || lowMsg.contains("sifre") || lowMsg.contains("tutar")
+                    || lowMsg.contains("ne yaziyor") || lowMsg.contains("durum") || lowMsg.contains("ne zaman")
+                    || lowMsg.contains("oku") || lowMsg.contains("hatirlat");
+            if (wantsDetail && OtaUpdateManager.isOnline(ctx)) {
+                return summarizeSingleEmailWithBody(ctx, originalMsg, matches.get(0),
+                        lowMsg.contains("hatirlat") || lowMsg.contains("plan") || lowMsg.contains("ekle"),
+                        refreshed[0], matches);
+            }
+
+            StringBuilder sb = new StringBuilder("📧 \"").append(query).append("\" için ").append(matches.size()).append(" e-posta buldum:\n\n");
+            for (int i = 0; i < matches.size(); i++) {
+                JSONObject m = matches.get(i);
+                if (i < 5) cards.put(toCompactMailCard(m));
+                sb.append(i + 1).append(". ").append(m.optBoolean("unread") ? "🟠 " : "")
+                        .append(m.optString("fromName")).append(" — ")
+                        .append(m.optString("subject"))
+                        .append(" (").append(m.optString("dateText")).append(")\n");
+            }
+            sb.append("\nİçeriğini okumamı istediğin mailin üzerine dokunabilir veya bana söyleyebilirsin.");
+
+            out.put("ok", true);
+            out.put("summary", sb.toString().trim());
+            out.put("mailItems", cards);
+            out.put("emailsChanged", refreshed[0]);
+        } catch (Exception e) {
+            try {
+                out.put("ok", false);
+                out.put("summary", "⚠️ E-posta aramasında hata oldu: " + e.getMessage());
+                out.put("mailItems", cards);
+            } catch (Exception ignored) {}
+        }
+        return out;
+    }
+
+    private static JSONObject executeReadEmail(Context ctx, String originalMsg, String query, boolean extractPlan) {
+        JSONObject out = new JSONObject();
+        JSONArray cards = new JSONArray();
+        try {
+            if (StandaloneImapClient.getAccountCount(ctx) == 0) {
+                out.put("ok", true);
+                out.put("summary", "📧 Önce E-Posta sekmesinden bir hesap bağlamalısın.");
+                out.put("mailItems", cards);
+                return out;
+            }
+            boolean[] refreshed = new boolean[]{false};
+            boolean preferUnread = foldTr(originalMsg).contains("okunmamis") || foldTr(originalMsg).contains("yeni");
+            JSONArray emails = loadEmailsForM11(ctx, preferUnread, refreshed);
+            List<JSONObject> matches = findMatchingEmails(emails, query, preferUnread, 3);
+            if (matches.isEmpty() && emails.length() > 0) {
+                matches.add(emails.getJSONObject(0));
+            }
+            if (matches.isEmpty()) {
+                out.put("ok", true);
+                out.put("summary", "📧 Okunacak bir e-posta bulunamadı.");
+                out.put("mailItems", cards);
+                return out;
+            }
+            return summarizeSingleEmailWithBody(ctx, originalMsg, matches.get(0), extractPlan, refreshed[0], matches);
+        } catch (Exception e) {
+            try {
+                out.put("ok", false);
+                out.put("summary", "⚠️ E-posta okunamadı: " + e.getMessage());
+                out.put("mailItems", cards);
+            } catch (Exception ignored) {}
+        }
+        return out;
+    }
+
+    private static JSONObject summarizeSingleEmailWithBody(Context ctx, String originalMsg, JSONObject mail, boolean extractPlan, boolean refreshed, List<JSONObject> extraMatches) {
+        JSONObject out = new JSONObject();
+        JSONArray cards = new JSONArray();
+        try {
+            cards.put(toCompactMailCard(mail));
+            if (extraMatches != null) {
+                for (int i = 1; i < Math.min(3, extraMatches.size()); i++) {
+                    cards.put(toCompactMailCard(extraMatches.get(i)));
+                }
+            }
+            String from = mail.optString("fromName", mail.optString("from", "Gönderen"));
+            String subj = mail.optString("subject", "(Konusuz)");
+            String dateTxt = mail.optString("dateText", "");
+
+            if (!OtaUpdateManager.isOnline(ctx)) {
+                out.put("ok", true);
+                out.put("summary", "📵 Çevrimdışı modda tam mail içeriği indirilemiyor.\n📧 " + from + " — " + subj + " (" + dateTxt + ")");
+                out.put("mailItems", cards);
+                out.put("emailsChanged", refreshed);
+                return out;
+            }
+
+            String bodyResp = StandaloneImapClient.fetchEmailBody(
+                    ctx, mail.optString("accountId"), mail.optString("uid"), mail.optString("folder", "INBOX"));
+            JSONObject bj = new JSONObject(bodyResp);
+            if (!bj.optBoolean("ok", false)) {
+                out.put("ok", false);
+                out.put("summary", "⚠️ E-posta içeriği indirilemedi: " + bj.optString("error", "Hata"));
+                out.put("mailItems", cards);
+                return out;
+            }
+            String rawBody = bj.optString("body", "").trim();
+            String clipped = rawBody.length() > 3800 ? rawBody.substring(0, 3800) + "..." : rawBody;
+
+            Calendar now = Calendar.getInstance();
+            String sys = "Sen Meleven M11 e-posta asistanısın. Bugün: " + fmtDate(now) + " saat " + fmtHm(now) + ".\n"
+                    + "Aşağıdaki e-postayı akıcı, anlaşılır TÜRKÇE ile özetle (eğer e-posta İngilizce veya başka dildeyse doğrudan Türkçeye çevirip özetle).\n"
+                    + "Varsa doğrulama kodu, tutar, son ödeme tarihi, kargo durumu veya yapılması gereken adımı mutlaka netçe vurgula.\n"
+                    + (extractPlan
+                    ? "Kullanıcı bu mailden hatırlatma/plan eklemeni istiyor — mailde tarih/saat varsa plansToAdd dizisine ekle!\n"
+                    : "Kullanıcı hatırlatma istemediyse plansToAdd=[] bırak.\n")
+                    + "SADECE JSON döndür: {\"reply\":\"📧 ...\",\"plansToAdd\":[{\"title\":\"...\",\"note\":\"...\",\"date\":\"YYYY-MM-DD\",\"times\":[\"HH:MM\"],\"repeat\":\"once\",\"cat\":\"personal\"}]}\n\n"
+                    + "GÖNDEREN: " + from + "\nKONU: " + subj + "\nTARİH: " + dateTxt + "\nİÇERİK:\n" + clipped;
+
+            JSONObject parsed = parseLlmJson(callBestAvailableLlm(ctx, sys, originalMsg));
+            String summary;
+            JSONArray plansToAdd = new JSONArray();
+            if (parsed != null && !parsed.optString("reply", "").trim().isEmpty()) {
+                summary = parsed.optString("reply").trim();
+                plansToAdd = sanitizePlansArray(parsed.optJSONArray("plansToAdd"));
+            } else {
+                String excerpt = clipped.length() > 550 ? clipped.substring(0, 550) + "..." : clipped;
+                summary = "📧 " + from + " — " + subj + " (" + dateTxt + ")\n\n" + excerpt;
+            }
+
+            out.put("ok", true);
+            out.put("summary", summary);
+            out.put("mailItems", cards);
+            out.put("plansToAdd", plansToAdd);
+            out.put("emailsChanged", refreshed);
+        } catch (Exception e) {
+            try {
+                out.put("ok", false);
+                out.put("summary", "⚠️ E-posta özetlenemedi: " + e.getMessage());
+                out.put("mailItems", cards);
+            } catch (Exception ignored) {}
+        }
+        return out;
+    }
+
+    private static JSONObject executeMarkEmailRead(Context ctx, String query, boolean seen) {
+        JSONObject out = new JSONObject();
+        try {
+            if (!OtaUpdateManager.isOnline(ctx)) {
+                out.put("ok", false);
+                out.put("summary", "📵 E-posta okundu durumunu güncellemek için internet gerekir.");
+                return out;
+            }
+            JSONArray emails = new JSONArray(StandaloneImapClient.getCachedEmailsJson(ctx));
+            String q = foldTr(query != null ? query : "").trim();
+            List<JSONObject> targets = new ArrayList<>();
+            if (q.isEmpty() || q.equals("all") || q.equals("hepsi") || q.equals("tumu") || q.equals("okunmamis")) {
+                for (int i = 0; i < emails.length() && targets.size() < 15; i++) {
+                    JSONObject m = emails.optJSONObject(i);
+                    if (m != null && (seen ? m.optBoolean("unread", false) : !m.optBoolean("unread", false))) {
+                        targets.add(m);
+                    }
+                }
+            } else {
+                targets = findMatchingEmails(emails, query, seen, 5);
+            }
+
+            if (targets.isEmpty()) {
+                out.put("ok", true);
+                out.put("summary", seen ? "📧 Okunmamış eşleşen e-posta bulunamadı." : "📧 Eşleşen e-posta bulunamadı.");
+                out.put("emailsChanged", false);
+                return out;
+            }
+
+            int updated = 0;
+            for (JSONObject m : targets) {
+                String r = StandaloneImapClient.setEmailSeen(ctx, m.optString("accountId"), m.optString("uid"), m.optString("folder", "INBOX"), seen);
+                if (new JSONObject(r).optBoolean("ok", false)) updated++;
+            }
+            out.put("ok", true);
+            out.put("emailsChanged", updated > 0);
+            if (updated == 1) {
+                JSONObject m = targets.get(0);
+                out.put("summary", (seen ? "✅ Okundu işaretlendi: " : "🟠 Okunmadı yapıldı: ") + m.optString("fromName") + " — " + m.optString("subject"));
+            } else {
+                out.put("summary", (seen ? "✅ " : "🟠 ") + updated + " e-posta " + (seen ? "okundu" : "okunmadı") + " olarak işaretlendi!");
+            }
+        } catch (Exception e) {
+            try {
+                out.put("ok", false);
+                out.put("summary", "⚠️ Okundu durumu güncellenemedi: " + e.getMessage());
+            } catch (Exception ignored) {}
+        }
+        return out;
+    }
+
+    private static JSONObject executeDeleteEmail(Context ctx, String query) {
+        JSONObject out = new JSONObject();
+        try {
+            if (!OtaUpdateManager.isOnline(ctx)) {
+                out.put("ok", false);
+                out.put("summary", "📵 E-posta silmek için internet bağlantısı gerekir.");
+                return out;
+            }
+            String q = foldTr(query != null ? query : "").trim();
+            if (q.equals("all") || q.equals("hepsi") || q.equals("tumu")) {
+                out.put("ok", false);
+                out.put("summary", "⚠️ Güvenlik için tüm gelen kutunu tek seferde silmiyorum — silmek istediğin gönderenin veya konunun adını söyleyebilirsin.");
+                return out;
+            }
+            JSONArray emails = new JSONArray(StandaloneImapClient.getCachedEmailsJson(ctx));
+            int cap = (q.isEmpty() || q.equals("son") || q.equals("ilk")) ? 1 : 3;
+            List<JSONObject> targets = findMatchingEmails(emails, query, false, cap);
+            if (targets.isEmpty()) {
+                out.put("ok", false);
+                out.put("summary", "📧 \"" + query + "\" ile eşleşen silinecek e-posta bulunamadı.");
+                return out;
+            }
+            int deleted = 0;
+            StringBuilder names = new StringBuilder();
+            for (JSONObject m : targets) {
+                String r = StandaloneImapClient.deleteEmail(ctx, m.optString("accountId"), m.optString("uid"), m.optString("folder", "INBOX"));
+                if (new JSONObject(r).optBoolean("ok", false)) {
+                    deleted++;
+                    names.append("• ").append(m.optString("fromName")).append(" — ").append(m.optString("subject")).append("\n");
+                }
+            }
+            out.put("ok", deleted > 0);
+            out.put("emailsChanged", deleted > 0);
+            out.put("summary", deleted > 0
+                    ? ("🗑️ " + deleted + " e-posta silindi:\n" + names.toString().trim())
+                    : "⚠️ E-posta sunucudan silinemedi.");
+        } catch (Exception e) {
+            try {
+                out.put("ok", false);
+                out.put("summary", "⚠️ E-posta silinirken hata oldu: " + e.getMessage());
+            } catch (Exception ignored) {}
+        }
+        return out;
+    }
+
+    private static void appendMailItems(JSONArray dst, JSONArray src) {
+        if (dst == null || src == null) return;
+        for (int i = 0; i < src.length() && dst.length() < 6; i++) {
+            JSONObject o = src.optJSONObject(i);
+            if (o != null) dst.put(o);
+        }
+    }
+
+    private static String cleanEmailQuery(String raw) {
+        if (raw == null) return "";
+        String s = raw.replaceAll("(?i)(e[-\\s]?post[a]?lar[ıi]?m[ıi]?z?[da]*|e[-\\s]?post[a]?lar[ıi]?|e[-\\s]?post[a]?m[ıi]?|e[-\\s]?posta|maillerim[ıi]?[da]*|maillerin[ıi]?|mailleri|mailim[ıi]?|mailin[ıi]?|maili|mailler|mail|gmail|gelen\\s*kutusunu|gelen\\s*kutumu|gelen\\s*kutusu|kontrol\\s*et|kontrol\\s*edebileyim|kontrol|okunmamış|okunmamis|okundu\\s*yap|okundu\\s*işaretle|okunmadı\\s*yap|okundu|okunmadı|okunmadi|özetle|ozetle|oku|içeriğini|icerigini|içinde\\s*ne\\s*yazıyor|ne\\s*yazıyor|türkçeye\\s*çevir|çevir|cevir|sil|kaldır|kaldir|bana|benim|bak|var\\s*mı|var\\s*mi|gelen|yeni|önemli|onemli|tüm|tum|hepsini|hepsi|bütün|butun|ara|bul|göster|goster|lütfen|lutfen|ac|aç|bugün|bugun)", "")
+                .replaceAll("['’](dan|den|tan|ten|in|ın|un|ün|nın|nin|da|de)", "")
+                .replaceAll("[?!.,]+", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+        return s;
     }
 
     // ==================== TOOL 1: LIVE SPORTS TEAM FIXTURES (ESPN GLOBAL API) ====================
@@ -1465,6 +2116,13 @@ public class M11AssistantEngine {
             String low = foldTr(msg);
             d.put("actions", acts);
 
+            if (mentionsEmailIntent(low)) {
+                JSONObject emAct = inferEmailActionFromTurkish(msg);
+                if (emAct != null) {
+                    acts.put(emAct);
+                    return d;
+                }
+            }
             if (low.contains("gorevlerim") || low.contains("takiplerim") || low.contains("neleri takip")) {
                 acts.put(new JSONObject().put("type", "LIST_MISSIONS"));
                 return d;

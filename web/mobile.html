@@ -596,6 +596,21 @@
       background: rgba(56, 189, 248, 0.10); border: 1px solid rgba(56, 189, 248, 0.34); color: #bae6fd;
       cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
+    .m11-mails-box { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .m11-mail-card {
+      text-align: left; width: 100%; padding: 8px 10px; border-radius: 12px; cursor: pointer;
+      background: rgba(var(--accent-rgb), 0.08); border: 1px solid rgba(var(--accent-rgb), 0.30);
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .m11-mail-card:active { transform: scale(0.98); background: rgba(var(--accent-rgb), 0.16); }
+    .m11-mail-card-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 11px; font-weight: 900; color: var(--text);
+    }
+    .m11-mail-card-subj {
+      font-size: 11px; font-weight: 700; color: var(--sec);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
     .m11-input-bar {
       position: fixed; left: 10px; right: 10px; bottom: calc(76px + env(safe-area-inset-bottom, 0px));
       max-width: 480px; margin: 0 auto; z-index: 88;
@@ -866,8 +881,8 @@
   <!-- NATIVE APK AUTO-UPDATE BANNER -->
   <div id="apkUpgradeBanner" class="banner hidden">
     <div class="banner-txt">
-      <div id="apkBannerTitle">⚡ Yeni v27.0 Güncellemesi Hazır!</div>
-      <span id="apkBannerSub">M11 Özel Sesli Sohbet Tasarımı · Sesli Yanıt (TTS) · Canlı Dalga Küresi!</span>
+      <div id="apkBannerTitle">⚡ Yeni v28.0 Güncellemesi Hazır!</div>
+      <span id="apkBannerSub">M11 Akıllı E-Posta Kontrolü · Mail Oku / Özetle / Okundu Yap / Sil + Özel Sesli Sohbet!</span>
       <div id="apkProgTrack" class="upd-prog-track hidden"><div id="apkProgFill" class="upd-prog-fill"></div></div>
     </div>
     <button id="apkBannerBtn" class="btn primary" style="padding:7px 11px;font-size:11px;white-space:nowrap;" onclick="installNativeApk()">⬆ Yükle</button>
@@ -967,7 +982,7 @@
         <div class="m11-avatar">M11</div>
         <div style="min-width:0;">
           <div style="font-size:14.5px;font-weight:900;color:var(--text);">M11 Yapay Zeka</div>
-          <div id="m11ModeSub" style="font-size:10.5px;color:var(--sec);">⚡ Canlı Web · Maç · YouTube · Gündem</div>
+          <div id="m11ModeSub" style="font-size:10.5px;color:var(--sec);">⚡ E-Posta · Canlı Web · Maç · YouTube · Gündem</div>
         </div>
       </div>
       <div style="display:flex;gap:5px;flex-shrink:0;">
@@ -1046,8 +1061,9 @@
       <div class="kicker">
         <span>📧 E-POSTA &amp; GMAIL GELEN KUTUSU</span>
         <div style="display:flex;gap:5px;">
-          <button class="btn" style="padding:4px 9px;font-size:10.5px;" onclick="syncEmailsNow(false)">🔄 Yenile</button>
-          <button class="btn google" style="padding:4px 9px;font-size:10.5px;" onclick="startEasyGoogleMailConnect()">🔵 + Google</button>
+          <button class="btn primary" style="padding:4px 8px;font-size:10.5px;" onclick="askM11CheckEmails()">✨ M11 Özetle</button>
+          <button class="btn" style="padding:4px 8px;font-size:10.5px;" onclick="syncEmailsNow(false)">🔄</button>
+          <button class="btn google" style="padding:4px 8px;font-size:10.5px;" onclick="startEasyGoogleMailConnect()">🔵 +</button>
         </div>
       </div>
 
@@ -3029,6 +3045,11 @@
 
     function openMailReader(idx) {
       const m = window._renderedEmails && window._renderedEmails[idx];
+      if (!m) return;
+      openMailReaderObj(m);
+    }
+
+    function openMailReaderObj(m) {
       if (!m) return;
       readingMail = m;
       readingSessionId++;
@@ -5099,10 +5120,15 @@
         text: replyText,
         aiSource: res.aiSource || "M11 Pro",
         addedPlans: allBadges,
-        links: Array.isArray(res.links) ? res.links : []
+        links: Array.isArray(res.links) ? res.links : [],
+        mailItems: Array.isArray(res.mailItems) ? res.mailItems : []
       });
       saveM11Chat();
       renderM11Chat(true);
+      if (res.emailsChanged) {
+        loadNativeEmailsFromCache();
+        renderTodayStats();
+      }
       if (added.length) say(`✨ ${added.length} plan & alarm otomatik eklendi!`);
 
       if (m11VoiceOpen) {
@@ -5147,6 +5173,20 @@
       if (!u) return;
       if (window.M11Android && window.M11Android.openExternalUrl) window.M11Android.openExternalUrl(u);
       else window.open(u, "_blank");
+    }
+
+    function openM11MailCard(idx) {
+      const m = window._m11MailCards && window._m11MailCards[idx];
+      if (!m) return;
+      // Match live cached email object if present so read/unread status stays synced
+      const live = allEmails.find(e => e.accountId === m.accountId && String(e.uid) === String(m.uid)) || m;
+      openMailReaderObj(live);
+    }
+
+    function askM11CheckEmails() {
+      switchTab("m11");
+      if (m11SubTab !== "chat") switchM11Sub("chat");
+      sendM11MessageDirect("Okunmamış ve önemli e-postalarımı kontrol edip özetle", false);
     }
 
     function pickGeminiModel(modelId) {
@@ -5200,22 +5240,23 @@
       const box = $("m11ChatLog");
       if (!box) return;
       window._m11Links = [];
+      window._m11MailCards = [];
       if (!m11Messages.length && !m11Busy) {
         box.innerHTML = `
           <div class="card" style="margin-bottom:0;">
             <div style="font-size:14px;font-weight:900;color:var(--text);margin-bottom:5px;">👋 Merhaba, ben M11 Pro!</div>
             <div style="font-size:12px;color:var(--sec);line-height:1.45;">
-              Benimle doğrudan <strong>sesli konuşabilir</strong>, plan ekleyip/düzenleyip/silebilir, haftalık program yaptırabilir, <strong>canlı gündem</strong> sorabilir veya <strong>🎯 Görevler</strong>'e YouTube / takım maçı ekleyebilirsin!
+              Benimle doğrudan <strong>sesli konuşabilir</strong>, <strong>e-postalarını kontrol edip özetletebilir</strong>, plan ekleyip/düzenleyebilir, <strong>canlı gündem</strong> sorabilir veya <strong>🎯 Görevler</strong>'e YouTube / takım maçı ekleyebilirsin!
             </div>
             <div class="m11-prompt-grid">
               <button class="m11-prompt-btn voice-hero" type="button" onclick="openM11VoiceOverlay(true)">
                 <span>🎙️ M11 ile Sesli Sohbet Başlat</span>
                 <span style="font-size:11px;opacity:0.9;">Canlı →</span>
               </button>
+              <button class="m11-prompt-btn" type="button" onclick="quickAskM11('E-postalarımı kontrol et, okunmamış veya önemli bir şey var mı?')">📧 "E-postalarımı kontrol et, önemli bir şey var mı?"</button>
               <button class="m11-prompt-btn" type="button" onclick="quickAskM11('Bugün gündemde ne var özetle')">🗞️ "Bugün gündemde ne var?"</button>
               <button class="m11-prompt-btn" type="button" onclick="quickAskM11('Beşiktaş\\'ın maçlarını hatırlat')">⚽ "Beşiktaş'ın maçlarını hatırlat"</button>
               <button class="m11-prompt-btn" type="button" onclick="quickAskM11('Daha 17 YouTube kanalı yeni video atınca bana bildir')">📺 "Daha 17 yeni video atınca bana bildir"</button>
-              <button class="m11-prompt-btn" type="button" onclick="quickAskM11('Bana 5 günlük çalışma/spor rutini yap ve planlarıma ekle')">✨ "5 günlük rutin yap ve planlarıma ekle"</button>
             </div>
           </div>`;
         return;
@@ -5230,6 +5271,19 @@
         const addedHtml = Array.isArray(m.addedPlans) && m.addedPlans.length
           ? `<div class="m11-added-box">${m.addedPlans.map(a => `<div class="m11-added-item">✅ ${esc(a)}</div>`).join("")}</div>`
           : "";
+        const mailsHtml = Array.isArray(m.mailItems) && m.mailItems.length
+          ? `<div class="m11-mails-box">${m.mailItems.map(em => {
+              const mi = window._m11MailCards.length;
+              window._m11MailCards.push(em);
+              return `<button class="m11-mail-card" type="button" onclick="openM11MailCard(${mi})">
+                <div class="m11-mail-card-top">
+                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${em.unread ? "🟠 " : "📧 "}${esc(em.fromName || em.from || "Gönderen")}</span>
+                  <span style="font-size:9.5px;color:var(--muted);flex-shrink:0;">${esc(em.dateText || "")}</span>
+                </div>
+                <div class="m11-mail-card-subj">${esc(em.subject || "(Konusuz)")}</div>
+              </button>`;
+            }).join("")}</div>`
+          : "";
         const linksHtml = Array.isArray(m.links) && m.links.length
           ? `<div class="m11-links-box">${m.links.map(l => {
               const li = window._m11Links.length;
@@ -5241,6 +5295,7 @@
           <div class="m11-bubble ai">
             <div>${esc(m.text)}</div>
             ${addedHtml}
+            ${mailsHtml}
             ${linksHtml}
             <div class="m11-bubble-foot">
               <span class="m11-src-tag">✨ ${esc(m.aiSource || "M11 Pro")}</span>
@@ -5264,8 +5319,8 @@
         if (window.M11Android.setAutoConnect) window.M11Android.setAutoConnect(false);
         if (window.M11Android.setBgServiceEnabled) window.M11Android.setBgServiceEnabled(false);
         if (location.protocol !== "file:" && window.M11Android.disconnectToOffline) window.M11Android.disconnectToOffline();
-        // If running on older APK (lacks v27 custom M11 Voice Engine & TTS), show 1-tap upgrade pill!
-        if (!window.M11Android.speakM11Text || !window.M11Android.stopM11VoiceInput) {
+        // If running on older APK (lacks v28 M11 Email Control API), show 1-tap upgrade pill!
+        if (!window.M11Android.hasM11EmailControl || !window.M11Android.speakM11Text) {
           $("apkUpgradeBanner")?.classList.remove("hidden");
         }
         if (window.M11Android.getOtaVersion && $("verLabel")) $("verLabel").textContent = "v" + window.M11Android.getOtaVersion();

@@ -56,29 +56,30 @@ jobs:
       - name: Prepare Release Files
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v27.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v28.apk
           cp android/app/build/outputs/apk/release/app-release.apk dist/Meleven-Plan.apk
-          (cd dist && zip -9 MelevenPlan-v27-APK.zip MelevenPlan-v27.apk)
+          (cd dist && zip -9 MelevenPlan-v28-APK.zip MelevenPlan-v28.apk)
           ls -lh dist/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Meleven-Plan-v27.0-APK
+          name: Meleven-Plan-v28.0-APK
           path: dist/
 
-      - name: Publish Clean v27.0 GitHub Release
+      - name: Publish Clean v28.0 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v27.0
-          name: Meleven Plan v27.0 — Android APK (M11 Özel Sesli Sohbet & Doğal Sesli Yanıt)
+          tag_name: v28.0
+          name: Meleven Plan v28.0 — Android APK (M11 Akıllı E-Posta Kontrolü + Sesli Asistan)
           body: |
-            ## Meleven Plan v27.0 — Özel Meleven M11 Sesli Asistan & Karşılıklı Sesli Sohbet
-            - **Sıradan Google Ses Penceresi Kaldırıldı — Özel Meleven M11 Tasarımı:** Mikrofon simgesine veya `🎙️ Konuş` butonuna bastığında artık Google'ın penceresi değil; uygulama temanla birebir uyumlu, sesine canlı tepki veren **parlayan M11 Enerji Küresi** ve **14 çubuklu gerçek zamanlı ses dalgası** açılır, söylediklerin anlık ekrana yazılır.
-            - **M11 Sesli Konuşma (Doğal Türkçe TTS):** M11 yanıtlarını yüksek kaliteli Türkçe sesle doğrudan sesli okur. Her mesaj balonundaki `🔊 Dinle` butonuyla eski yanıtları da dinleyebilir, üstteki `🔊 / 🔇` ile sesli yanıtı açıp kapatabilir, `⚙` ile konuşma hızını ve Türkçe ses tonunu seçebilirsin.
-            - **Karşılıklı Eller-Serbest Sohbet (`🔄 Karşılıklı`):** M11 yanıtını bitirdiğinde otomatik olarak tekrar dinlemeye geçer; konuşurken küreye dokunarak M11'in sözünü kesip anında yeni soru sorabilirsin!
+            ## Meleven Plan v28.0 — M11 AI Tam E-Posta Kontrolü
+            - **Gelen Kutusu Kontrolü & Canlı Özet:** M11'e yazılı veya sesli olarak *"E-postalarımı kontrol et"*, *"Okunmamış veya önemli mail var mı?"* dediğinde bağlı tüm hesaplarını canlı tarayıp Türkçe özetler.
+            - **Mail Arama & İçerik Okuma (İngilizce Dahil):** *"Trendyol / banka / kargo maili var mı?"*, *"Son gelen doğrulama kodu ne?"* veya *"Son gelen maili oku ve son ödeme gününü hatırlat"* dediğinde gerçek e-posta içeriğini indirip Türkçeye çevirerek özetler, isterse doğrudan plan & alarm ekler.
+            - **Okundu İşaretleme & Silme:** *"Tüm mailleri okundu yap"* veya *"X mailini sil"* komutlarını doğrudan e-posta sunucusunda uygular ve uygulamayı anında günceller.
+            - **Tıklanabilir E-Posta Kartları & Tek Dokunuş Özet:** M11 yanıtlarında bulunan mailler tıklanabilir kart olarak görünür (dokununca direkt okuma ekranı açılır); E-Posta sekmesine de **`✨ M11 Özetle`** kısayolu eklendi.
           files: |
-            dist/MelevenPlan-v27.apk
-            dist/MelevenPlan-v27-APK.zip
+            dist/MelevenPlan-v28.apk
+            dist/MelevenPlan-v28-APK.zip
             dist/Meleven-Plan.apk
           make_latest: true
