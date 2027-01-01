@@ -331,14 +331,20 @@
     .sheet-bg {
       position: fixed; inset: 0; z-index: 150; background: rgba(5, 3, 2, 0.80); backdrop-filter: blur(8px);
       display: flex; align-items: flex-end; justify-content: center;
+      transition: background 0.18s ease;
     }
     .sheet {
-      width: 100%; max-width: 500px; max-height: 89vh; overflow-y: auto;
+      width: 100%; max-width: 500px; max-height: 89vh; overflow-y: auto; overscroll-behavior: contain;
       background: #120d0a; border: 1px solid rgba(var(--accent-rgb), 0.38); border-bottom: 0;
-      border-radius: 26px 26px 0 0; padding: 16px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+      border-radius: 26px 26px 0 0; padding: 14px 16px calc(22px + env(safe-area-inset-bottom, 0px));
       box-shadow: 0 -16px 46px rgba(0, 0, 0, 0.78);
+      will-change: transform;
     }
-    .sheet-handle { width: 42px; height: 4px; border-radius: 99px; background: rgba(255, 190, 120, 0.24); margin: 0 auto 12px; }
+    .sheet-handle {
+      width: 50px; height: 5px; border-radius: 99px;
+      background: rgba(255, 190, 120, 0.38); margin: 0 auto 12px;
+      cursor: grab; touch-action: none;
+    }
 
     /* SCROLLABLE WHEEL TIME PICKER */
     .wheel-picker-wrap {
@@ -888,7 +894,7 @@
       <div id="otaStatusTxt" style="font-size:11px;color:var(--amber);margin-top:10px;min-height:15px;"></div>
       <div style="font-size:10.5px;color:var(--muted);margin-top:8px;display:flex;justify-content:space-between;">
         <span>Meleven Plan · Dinamik Logo #03 · Bluetooth Saat</span>
-        <strong id="verLabel" style="color:var(--amber);">v24.0</strong>
+        <strong id="verLabel" style="color:var(--amber);">v24.0.1</strong>
       </div>
     </div>
   </section>
@@ -3259,6 +3265,123 @@
       if (window.M11Android && window.M11Android.checkOtaNow) { window.M11Android.checkOtaNow(); say("🔄 Güncelleme kontrol ediliyor..."); }
       else say("Meleven Plan v24.0 güncel ✓");
     }
+
+    // ===== SWIPE-DOWN-TO-CLOSE FOR ALL BOTTOM SHEETS (PLAN EKLE, E-POSTA, SİLİNENLER) =====
+    function enableSheetSwipeDismiss(bgId, closeFn) {
+      const bg = $(bgId);
+      if (!bg) return;
+      const sheet = bg.querySelector(".sheet");
+      if (!sheet) return;
+
+      let startX = 0, startY = 0, startT = 0, lastDy = 0;
+      let canDrag = false, fromTopZone = false, dragging = false, lockedAxis = null;
+
+      function resetStyles() {
+        sheet.style.transition = "";
+        sheet.style.transform = "";
+        bg.style.background = "";
+      }
+
+      sheet.addEventListener("touchstart", e => {
+        if (!e.touches || e.touches.length !== 1) return;
+        const target = e.target;
+        // Never hijack hour/minute scroll wheels!
+        if (target && target.closest && target.closest(".wheel-col")) {
+          canDrag = false;
+          return;
+        }
+        const touch = e.touches[0];
+        const rect = sheet.getBoundingClientRect();
+        fromTopZone = !!(target && target.closest && (target.closest(".sheet-handle") || target.closest(".kicker")))
+          || ((touch.clientY - rect.top) <= 56);
+        const inTextField = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA");
+        if (inTextField && !fromTopZone) {
+          canDrag = false;
+          return;
+        }
+        startX = touch.clientX;
+        startY = touch.clientY;
+        startT = Date.now();
+        lastDy = 0;
+        dragging = false;
+        lockedAxis = null;
+        canDrag = fromTopZone || sheet.scrollTop <= 2;
+      }, { passive: true });
+
+      sheet.addEventListener("touchmove", e => {
+        if (!canDrag || !e.touches || e.touches.length !== 1) return;
+        const touch = e.touches[0];
+        const dx = touch.clientX - startX;
+        const dy = touch.clientY - startY;
+
+        if (!lockedAxis) {
+          if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+          lockedAxis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+        }
+        if (lockedAxis !== "y") return;
+
+        if (dy <= 0) {
+          if (dragging) {
+            lastDy = 0;
+            sheet.style.transform = "translateY(0px)";
+            bg.style.background = "rgba(5, 3, 2, 0.80)";
+          }
+          return;
+        }
+        if (!fromTopZone && sheet.scrollTop > 2) {
+          canDrag = false;
+          return;
+        }
+
+        if (!dragging) {
+          dragging = true;
+          sheet.style.transition = "none";
+          if (document.activeElement && typeof document.activeElement.blur === "function") {
+            try { document.activeElement.blur(); } catch {}
+          }
+        }
+        lastDy = dy;
+        e.preventDefault();
+        sheet.style.transform = `translateY(${dy}px)`;
+        const alpha = Math.max(0.12, 0.80 * (1 - dy / 360));
+        bg.style.background = `rgba(5, 3, 2, ${alpha.toFixed(2)})`;
+      }, { passive: false });
+
+      function finishDrag() {
+        if (!dragging) {
+          canDrag = false;
+          return;
+        }
+        const elapsed = Math.max(1, Date.now() - startT);
+        const velocity = lastDy / elapsed;
+        const shouldClose = lastDy > 90 || (lastDy > 40 && velocity > 0.42);
+
+        dragging = false;
+        canDrag = false;
+        if (shouldClose) {
+          sheet.style.transition = "transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)";
+          sheet.style.transform = "translateY(105%)";
+          bg.style.background = "rgba(5, 3, 2, 0)";
+          setTimeout(() => {
+            closeFn();
+            resetStyles();
+          }, 190);
+        } else {
+          sheet.style.transition = "transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)";
+          sheet.style.transform = "translateY(0px)";
+          bg.style.background = "rgba(5, 3, 2, 0.80)";
+          setTimeout(resetStyles, 230);
+        }
+      }
+
+      sheet.addEventListener("touchend", finishDrag, { passive: true });
+      sheet.addEventListener("touchcancel", finishDrag, { passive: true });
+    }
+
+    enableSheetSwipeDismiss("composerBg", closeComposer);
+    enableSheetSwipeDismiss("mailAddBg", closeMailAddModal);
+    enableSheetSwipeDismiss("mailReadBg", closeMailReader);
+    enableSheetSwipeDismiss("trashBg", closeTrashModal);
 
     // BOOT
     if (window.M11Android) {
