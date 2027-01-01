@@ -1,8 +1,8 @@
 {
-  "uiVersion": "24.0.1",
+  "uiVersion": "24.0.2",
   "minApkCode": 240,
   "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v24.0/MelevenPlan-v24.apk",
   "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v24.0",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v24.0.1 (Oto Güncelleme): Plan ekleme ve tüm alt pencereler artık aşağı kaydırarak kapatılabiliyor!"
+  "notes": "Meleven Plan v24.0.2 (Oto Güncelleme): Planlara fotoğraf ekleme (tam ekran önizleme) + çok daha sade, düzenli plan ekleme ekranı!"
 }

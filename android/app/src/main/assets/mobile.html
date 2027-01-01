@@ -346,14 +346,14 @@
       cursor: grab; touch-action: none;
     }
 
-    /* SCROLLABLE WHEEL TIME PICKER */
+    /* SCROLLABLE WHEEL TIME PICKER (COMPACT & CLEAN) */
     .wheel-picker-wrap {
-      padding: 10px 10px 9px; border-radius: 18px; background: rgba(10, 7, 5, 0.92);
-      border: 1px solid rgba(var(--accent-rgb), 0.34); margin-bottom: 8px;
+      padding: 9px 10px 8px; border-radius: 16px; background: rgba(10, 7, 5, 0.92);
+      border: 1px solid rgba(var(--accent-rgb), 0.30); margin-bottom: 8px;
     }
     .wheel-head {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      margin-bottom: 8px; padding: 0 2px;
+      margin-bottom: 6px; padding: 0 2px;
     }
     .wheel-readout {
       font-size: 12px; font-weight: 900; color: var(--amber);
@@ -361,60 +361,98 @@
     }
     .wheel-stage {
       position: relative; display: flex; align-items: center; justify-content: center; gap: 6px;
-      height: 132px; overflow: hidden; border-radius: 14px;
+      height: 120px; overflow: hidden; border-radius: 13px;
       background: rgba(16, 11, 8, 0.95); border: 1px solid rgba(var(--accent-rgb), 0.16);
     }
     .wheel-band {
-      position: absolute; left: 8px; right: 8px; top: 44px; height: 44px;
-      border-radius: 12px; pointer-events: none; z-index: 1;
+      position: absolute; left: 8px; right: 8px; top: 40px; height: 40px;
+      border-radius: 11px; pointer-events: none; z-index: 1;
       background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.22), rgba(255, 160, 72, 0.09));
       border: 1px solid rgba(var(--accent-rgb), 0.56);
       box-shadow: inset 0 0 12px rgba(var(--accent-rgb), 0.14);
     }
     .wheel-fade-top, .wheel-fade-bot {
-      position: absolute; left: 0; right: 0; height: 40px; pointer-events: none; z-index: 3;
+      position: absolute; left: 0; right: 0; height: 36px; pointer-events: none; z-index: 3;
     }
     .wheel-fade-top { top: 0; background: linear-gradient(180deg, rgba(16, 11, 8, 0.96), rgba(16, 11, 8, 0)); }
     .wheel-fade-bot { bottom: 0; background: linear-gradient(0deg, rgba(16, 11, 8, 0.96), rgba(16, 11, 8, 0)); }
     .wheel-col {
-      position: relative; z-index: 2; width: 92px; height: 132px;
+      position: relative; z-index: 2; width: 88px; height: 120px;
       overflow-y: auto; overflow-x: hidden;
       scroll-snap-type: y mandatory; -webkit-overflow-scrolling: touch;
       touch-action: pan-y; overscroll-behavior: contain;
       scrollbar-width: none;
     }
     .wheel-col::-webkit-scrollbar { display: none; }
-    .wheel-spacer { height: 44px; flex-shrink: 0; }
+    .wheel-spacer { height: 40px; flex-shrink: 0; }
     .wheel-item {
-      height: 44px; display: flex; align-items: center; justify-content: center;
+      height: 40px; display: flex; align-items: center; justify-content: center;
       scroll-snap-align: center; scroll-snap-stop: always;
-      font-size: 19px; font-weight: 800; color: var(--muted);
+      font-size: 18px; font-weight: 800; color: var(--muted);
       font-variant-numeric: tabular-nums; cursor: pointer;
       transition: color 0.12s ease, transform 0.12s ease, font-size 0.12s ease;
     }
     .wheel-item.active {
-      font-size: 27px; font-weight: 900; color: var(--text);
+      font-size: 25px; font-weight: 900; color: var(--text);
       text-shadow: 0 0 14px rgba(var(--accent-rgb), 0.55);
     }
     .wheel-colon {
-      position: relative; z-index: 2; font-size: 26px; font-weight: 900;
+      position: relative; z-index: 2; font-size: 24px; font-weight: 900;
       color: var(--accent); padding-bottom: 2px; pointer-events: none;
     }
-    .wheel-labels {
-      display: flex; justify-content: center; gap: 68px;
-      margin-top: 5px; font-size: 9.5px; font-weight: 800; letter-spacing: 0.9px;
-      color: var(--muted); text-transform: uppercase;
+    .comp-sec {
+      padding: 10px 11px; border-radius: 16px; margin-bottom: 9px;
+      background: rgba(255, 255, 255, 0.028); border: 1px solid var(--border);
     }
-    .quick-rel-row {
-      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px;
-      margin-top: 8px; margin-bottom: 6px;
+    .comp-tools { display: flex; gap: 6px; margin-top: 8px; }
+    .comp-tool-btn {
+      flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px;
+      padding: 8px 10px; border-radius: 12px; border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04); color: var(--sec);
+      font-size: 11.5px; font-weight: 800; cursor: pointer;
     }
-    .qr-btn {
-      padding: 7px 4px; border-radius: 10px; border: 1px solid rgba(var(--accent-rgb), 0.34);
-      background: rgba(var(--accent-rgb), 0.10); color: var(--amber);
-      font-size: 11px; font-weight: 800; cursor: pointer;
+    .comp-tool-btn.active {
+      background: rgba(var(--accent-rgb), 0.16); border-color: rgba(var(--accent-rgb), 0.5); color: var(--amber);
     }
-    .qr-btn:active { transform: scale(0.95); background: rgba(var(--accent-rgb), 0.26); }
+    .draft-img-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 9px; }
+    .draft-img-box {
+      position: relative; width: 66px; height: 66px; border-radius: 12px; overflow: hidden;
+      border: 1.5px solid rgba(var(--accent-rgb), 0.45); background: #0a0705;
+    }
+    .draft-img-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .draft-img-del {
+      position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%;
+      border: 0; background: rgba(0, 0, 0, 0.78); color: #fff; font-size: 11px; font-weight: 900;
+      display: grid; place-items: center; cursor: pointer;
+    }
+    .draft-img-add {
+      width: 66px; height: 66px; border-radius: 12px; border: 1.5px dashed rgba(var(--accent-rgb), 0.45);
+      background: rgba(var(--accent-rgb), 0.06); color: var(--amber); font-size: 22px; font-weight: 800;
+      display: grid; place-items: center; cursor: pointer;
+    }
+    .plan-img-strip { display: flex; gap: 6px; margin: 6px 0 7px; flex-wrap: wrap; }
+    .plan-thumb {
+      width: 56px; height: 56px; border-radius: 11px; object-fit: cover;
+      border: 1px solid rgba(var(--accent-rgb), 0.36); cursor: pointer; background: #0a0705;
+    }
+    .more-opts {
+      border-radius: 15px; background: rgba(255, 255, 255, 0.028); border: 1px solid var(--border);
+      padding: 9px 11px; margin-bottom: 11px;
+    }
+    .more-opts summary {
+      list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 11.5px; font-weight: 800; color: var(--sec); cursor: pointer;
+    }
+    .more-opts summary::-webkit-details-marker { display: none; }
+    .more-opts[open] summary { margin-bottom: 10px; color: var(--amber); }
+    .img-viewer-bg {
+      position: fixed; inset: 0; z-index: 260; background: rgba(4, 3, 2, 0.94); backdrop-filter: blur(10px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 18px;
+    }
+    .img-viewer-bg img {
+      max-width: 100%; max-height: 76vh; border-radius: 16px;
+      border: 1px solid rgba(var(--accent-rgb), 0.42); box-shadow: 0 20px 54px rgba(0, 0, 0, 0.85);
+    }
     .wd-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 9px; }
     .wd-btn {
       padding: 7px 0; border-radius: 10px; border: 1px solid var(--border);
@@ -894,7 +932,7 @@
       <div id="otaStatusTxt" style="font-size:11px;color:var(--amber);margin-top:10px;min-height:15px;"></div>
       <div style="font-size:10.5px;color:var(--muted);margin-top:8px;display:flex;justify-content:space-between;">
         <span>Meleven Plan · Dinamik Logo #03 · Bluetooth Saat</span>
-        <strong id="verLabel" style="color:var(--amber);">v24.0.1</strong>
+        <strong id="verLabel" style="color:var(--amber);">v24.0.2</strong>
       </div>
     </div>
   </section>
@@ -902,19 +940,31 @@
   <!-- FLOATING + BUTTON -->
   <button class="fab" onclick="openComposer()" title="Yeni Plan Ekle">+</button>
 
-  <!-- BOTTOM SHEET 1: PLAN COMPOSER -->
+  <!-- BOTTOM SHEET 1: CLEAN REDESIGNED PLAN COMPOSER (WITH PHOTO ATTACHMENTS) -->
   <div id="composerBg" class="sheet-bg hidden" onclick="if(event.target===this)closeComposer()">
     <div class="sheet">
       <div class="sheet-handle"></div>
-      <div class="kicker">
-        <span id="compHeading">✨ YENİ PLAN / HATIRLATMA</span>
+      <div class="kicker" style="margin-bottom:9px;">
+        <span id="compHeading">✨ YENİ PLAN</span>
         <button class="btn" style="padding:4px 9px;font-size:11px;" onclick="closeComposer()">✕</button>
       </div>
-      <input id="fTitle" class="inp" placeholder="Ne planlıyorsun? (örn: İlaç al, Ders çalış, Toplantı)" style="margin-bottom:8px;" />
-      <textarea id="fNote" rows="2" placeholder="Ek açıklama / detay (isteğe bağlı)..." style="margin-bottom:10px;resize:none;"></textarea>
 
-      <div class="kicker" style="margin-bottom:6px;">KATEGORİ</div>
-      <div class="chip-bar" id="catChips">
+      <!-- 1) PLAN BAŞLIĞI, RESİM & NOT -->
+      <div class="comp-sec">
+        <input id="fTitle" class="inp" placeholder="Ne planlıyorsun? (örn: İlaç al, Toplantı, Ders)" style="font-size:14px;font-weight:700;" />
+        <div class="comp-tools">
+          <button id="btnAddPlanImg" class="comp-tool-btn" type="button" onclick="triggerPlanImgPick()">🖼️ Resim Ekle</button>
+          <button id="btnToggleNote" class="comp-tool-btn" type="button" onclick="toggleNoteField()">📝 Not Ekle</button>
+        </div>
+        <input id="fImgInput" type="file" accept="image/*" multiple class="hidden" onchange="handlePlanImageFiles(this.files)" />
+        <div id="draftImgsWrap" class="draft-img-row hidden"></div>
+        <div id="noteFieldWrap" class="hidden" style="margin-top:8px;">
+          <textarea id="fNote" rows="2" placeholder="Ek açıklama veya detay yaz..." style="resize:none;"></textarea>
+        </div>
+      </div>
+
+      <!-- KATEGORİ (TEK SATIR SADE) -->
+      <div class="chip-bar" id="catChips" style="margin-bottom:8px;">
         <button class="chip active" data-c="personal" onclick="pickCat('personal', this)">👤 Kişisel</button>
         <button class="chip" data-c="urgent" onclick="pickCat('urgent', this)">🔥 Acil</button>
         <button class="chip" data-c="work" onclick="pickCat('work', this)">💼 İş / Okul</button>
@@ -923,91 +973,96 @@
         <button class="chip" data-c="note" onclick="pickCat('note', this)">📝 Not</button>
       </div>
 
-      <div class="row" style="margin-top:4px;">
-        <span>⏰ Saat &amp; Bildirim Ekle</span>
-        <input id="fHasAlarm" type="checkbox" checked onchange="toggleAlarmFields()" />
+      <!-- 2) SAAT & GÜN (SADE VE KAYDIRMALI) -->
+      <div class="comp-sec">
+        <div class="row" style="margin-bottom:8px;">
+          <span>⏰ Alarm &amp; Bildirim</span>
+          <input id="fHasAlarm" type="checkbox" checked onchange="toggleAlarmFields()" />
+        </div>
+
+        <div id="alarmFieldsBox">
+          <div class="wheel-picker-wrap">
+            <div class="wheel-head">
+              <span id="wheelLivePreview" class="wheel-readout">⏰ 18:00</span>
+              <button class="btn" type="button" style="padding:4px 9px;font-size:10.5px;" onclick="addPickedTime()">+ Ek Saat</button>
+            </div>
+            <div class="wheel-stage">
+              <div class="wheel-band"></div>
+              <div class="wheel-fade-top"></div>
+              <div id="wheelH" class="wheel-col" aria-label="Saat seçici"></div>
+              <div class="wheel-colon">:</div>
+              <div id="wheelM" class="wheel-col" aria-label="Dakika seçici"></div>
+              <div class="wheel-fade-bot"></div>
+            </div>
+          </div>
+
+          <div class="chip-bar" style="margin-bottom:7px;">
+            <button class="chip" type="button" onclick="setWheelRelative(5)">+5 dk</button>
+            <button class="chip" type="button" onclick="setWheelRelative(15)">+15 dk</button>
+            <button class="chip" type="button" onclick="setWheelRelative(60)">+1 sa</button>
+            <button class="chip" type="button" onclick="addQuickTime('09:00')">09:00</button>
+            <button class="chip" type="button" onclick="addQuickTime('14:00')">14:00</button>
+            <button class="chip" type="button" onclick="addQuickTime('21:00')">21:00</button>
+          </div>
+          <div id="pickedTimesBox" class="hidden" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;"></div>
+
+          <div class="chip-bar" id="repChips" style="margin-bottom:0;">
+            <button class="chip active" data-m="today" onclick="pickDayMode('today', this)">Bugün</button>
+            <button class="chip" data-m="tomorrow" onclick="pickDayMode('tomorrow', this)">Yarın</button>
+            <button class="chip" data-m="daily" onclick="pickDayMode('daily', this)">🔁 Her Gün</button>
+            <button class="chip" data-m="weekdays" onclick="pickDayMode('weekdays', this)">💼 Hafta İçi</button>
+            <button class="chip" data-m="custom" onclick="pickDayMode('custom', this)">🗓 Özel</button>
+          </div>
+
+          <div id="customScheduleWrap" class="hidden" style="margin-top:8px;">
+            <div class="wd-grid" id="customDaysWrap">
+              <button class="wd-btn" data-d="1" type="button" onclick="toggleWd(this)">Pzt</button>
+              <button class="wd-btn" data-d="2" type="button" onclick="toggleWd(this)">Sal</button>
+              <button class="wd-btn" data-d="3" type="button" onclick="toggleWd(this)">Çar</button>
+              <button class="wd-btn" data-d="4" type="button" onclick="toggleWd(this)">Per</button>
+              <button class="wd-btn" data-d="5" type="button" onclick="toggleWd(this)">Cum</button>
+              <button class="wd-btn" data-d="6" type="button" onclick="toggleWd(this)">Cmt</button>
+              <button class="wd-btn" data-d="0" type="button" onclick="toggleWd(this)">Paz</button>
+            </div>
+            <div style="font-size:10.5px;color:var(--muted);margin-bottom:5px;">veya tek bir tarih seç:</div>
+            <input id="fDate" class="inp" type="date" onchange="onCustomDatePicked()" />
+          </div>
+        </div>
       </div>
 
-      <div id="alarmFieldsBox">
-        <div class="wheel-picker-wrap">
-          <div class="wheel-head">
-            <span id="wheelLivePreview" class="wheel-readout">⏰ Seçili Saat: 18:00</span>
-            <button class="btn primary" type="button" style="padding:6px 11px;font-size:11px;" onclick="addPickedTime()">+ Ek Saat</button>
-          </div>
-          <div class="wheel-stage">
-            <div class="wheel-band"></div>
-            <div class="wheel-fade-top"></div>
-            <div id="wheelH" class="wheel-col" aria-label="Saat seçici"></div>
-            <div class="wheel-colon">:</div>
-            <div id="wheelM" class="wheel-col" aria-label="Dakika seçici"></div>
-            <div class="wheel-fade-bot"></div>
-          </div>
-          <div class="wheel-labels">
-            <span>Saat</span>
-            <span>Dakika</span>
-          </div>
-          <div class="quick-rel-row">
-            <button class="qr-btn" type="button" onclick="setWheelRelative(1)">+1 dk</button>
-            <button class="qr-btn" type="button" onclick="setWheelRelative(5)">+5 dk</button>
-            <button class="qr-btn" type="button" onclick="setWheelRelative(15)">+15 dk</button>
-            <button class="qr-btn" type="button" onclick="setWheelRelative(60)">+1 sa</button>
-          </div>
-        </div>
-        <div class="chip-bar" style="margin-bottom:6px;">
-          <button class="chip" type="button" onclick="addQuickTime('09:00')">09:00</button>
-          <button class="chip" type="button" onclick="addQuickTime('12:00')">12:00</button>
-          <button class="chip" type="button" onclick="addQuickTime('15:00')">15:00</button>
-          <button class="chip" type="button" onclick="addQuickTime('18:00')">18:00</button>
-          <button class="chip" type="button" onclick="addQuickTime('21:00')">21:00</button>
-        </div>
-        <div id="pickedTimesBox" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;"></div>
-
-        <div class="kicker" style="margin-bottom:6px;">TEKRAR / GÜN</div>
-        <div class="chip-bar" id="repChips">
-          <button class="chip active" data-r="once" onclick="pickRepeat('once', this)">📅 Seçili Gün</button>
-          <button class="chip" data-r="daily" onclick="pickRepeat('daily', this)">🔁 Her Gün</button>
-          <button class="chip" data-r="weekdays" onclick="pickRepeat('weekdays', this)">💼 Hafta İçi</button>
-          <button class="chip" data-r="custom" onclick="pickRepeat('custom', this)">🗓 Özel Günler</button>
-        </div>
-        <div id="customDaysWrap" class="wd-grid hidden">
-          <button class="wd-btn" data-d="1" type="button" onclick="toggleWd(this)">Pzt</button>
-          <button class="wd-btn" data-d="2" type="button" onclick="toggleWd(this)">Sal</button>
-          <button class="wd-btn" data-d="3" type="button" onclick="toggleWd(this)">Çar</button>
-          <button class="wd-btn" data-d="4" type="button" onclick="toggleWd(this)">Per</button>
-          <button class="wd-btn" data-d="5" type="button" onclick="toggleWd(this)">Cum</button>
-          <button class="wd-btn" data-d="6" type="button" onclick="toggleWd(this)">Cmt</button>
-          <button class="wd-btn" data-d="0" type="button" onclick="toggleWd(this)">Paz</button>
-        </div>
-        <div id="onceDateWrap" style="margin-bottom:9px;">
-          <div class="date-preset-row">
-            <button class="dp-btn" type="button" onclick="pickDateOffset(0)">Bugün</button>
-            <button class="dp-btn" type="button" onclick="pickDateOffset(1)">Yarın</button>
-            <button class="dp-btn" type="button" onclick="pickDateOffset(2)">2 Gün</button>
-            <button class="dp-btn" type="button" onclick="pickDateOffset(7)">1 Hafta</button>
-          </div>
-          <input id="fDate" class="inp" type="date" />
-        </div>
-
-        <div class="kicker" style="margin-bottom:6px;">BİLDİRİM SESİ</div>
-        <div class="chip-bar" id="toneChips">
+      <!-- 3) DİĞER AYARLAR (KATLANABİLİR — KARMAŞA YOK) -->
+      <details id="morePlanOpts" class="more-opts">
+        <summary>
+          <span id="moreOptsSummary">⚙️ Ses, Saat &amp; Ek Ayarlar · 🔔 Kristal · ⌚ Saat</span>
+          <span style="opacity:0.7;">▾</span>
+        </summary>
+        <div class="chip-bar" id="toneChips" style="margin-bottom:9px;">
           <button class="chip active" data-t="chime" onclick="pickTone('chime', this)">🔔 Kristal</button>
           <button class="chip" data-t="pulse" onclick="pickTone('pulse', this)">⚡ Enerji</button>
           <button class="chip" data-t="urgent" onclick="pickTone('urgent', this)">🚨 Acil</button>
           <button class="chip" data-t="soft" onclick="pickTone('soft', this)">🌙 Yumuşak</button>
         </div>
-
         <div class="row" style="margin-bottom:8px;">
-          <span>⌚ Akıllı Saate de Bildirim Gönder</span>
-          <input id="fSendWatch" type="checkbox" checked />
+          <span style="font-size:12px;">⌚ Akıllı Saate de Gönder</span>
+          <input id="fSendWatch" type="checkbox" checked onchange="updateMoreOptsSummary()" />
         </div>
+        <div class="row" style="margin-bottom:0;">
+          <span style="font-size:12px;">🗑 Süre Bitince Otomatik Sil</span>
+          <input id="fAutoDel" type="checkbox" onchange="updateMoreOptsSummary()" />
+        </div>
+      </details>
 
-        <div class="row" style="margin-bottom:12px;">
-          <span>🗑 Süre Bitince Otomatik Sil</span>
-          <input id="fAutoDel" type="checkbox" />
-        </div>
-      </div>
       <button class="btn primary" style="width:100%;padding:12px;font-size:13.5px;" onclick="savePlan()">💾 Planı Kaydet</button>
     </div>
+  </div>
+
+  <!-- FULL-SCREEN PLAN PHOTO VIEWER -->
+  <div id="imgViewerBg" class="img-viewer-bg hidden" onclick="if(event.target===this)closeImgViewer()">
+    <div style="width:100%;max-width:480px;display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+      <strong id="imgViewerTitle" style="font-size:13.5px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🖼️ Plan Fotoğrafı</strong>
+      <button class="btn" style="padding:5px 11px;font-size:11.5px;" onclick="closeImgViewer()">✕ Kapat</button>
+    </div>
+    <img id="imgViewerEl" src="" alt="Plan fotoğrafı" />
   </div>
 
   <!-- BOTTOM SHEET 2: EASY 2-STEP GOOGLE (GMAIL) & MULTI-EMAIL CONNECT -->
@@ -1184,9 +1239,9 @@
     let googleAccounts = [], googleNotifs = [], googleCalEvents = [], activeGoogleAcc = "all";
     let watchStatus = { enabled: true, googleForward: true };
 
-    let editId = null, draftCat = "personal", draftRepeat = "once", draftTone = "chime", draftTimes = [];
+    let editId = null, draftCat = "personal", draftRepeat = "once", draftTone = "chime", draftTimes = [], draftImages = [], draftDayMode = "today";
     let tpHour = 18, tpMin = 0, toastTmr = null, firedSlots = new Set(), lastTickMinute = "";
-    const WHEEL_ROW_H = 44;
+    const WHEEL_ROW_H = 40;
     let wheelBuilt = false, wheelLinkedToFirst = true, wheelProgrammaticUntil = 0;
     let wheelScrollTmrs = { h: null, m: null };
 
@@ -1230,7 +1285,9 @@
         localStorage.setItem(STORAGE_KEY, JSON.stringify(plans));
         localStorage.setItem(HIST_KEY, JSON.stringify(historyLog.slice(0, 50)));
         localStorage.setItem(TRASH_KEY, JSON.stringify(deletedPlans.slice(0, 20)));
-      } catch {}
+      } catch (e) {
+        say("⚠️ Depolama doldu — birkaç eski resimli planı temizle.");
+      }
     }
 
     function switchTab(tab) {
@@ -1525,6 +1582,7 @@
       openComposer(null);
       $("fTitle").value = `${n.service === "Gmail" ? "📧" : "🔵"} ${n.title || n.service}`;
       $("fNote").value = `${n.body || ""} (${n.accountEmail || ""})`.trim();
+      toggleNoteField(true);
       draftCat = "work";
       document.querySelectorAll("#catChips .chip").forEach(c => c.classList.toggle("active", c.dataset.c === "work"));
     }
@@ -2565,6 +2623,7 @@
       openComposer(null);
       $("fTitle").value = `📧 ${readingMail.subject || "E-Posta"}`;
       $("fNote").value = `Gönderen: ${readingMail.fromName || readingMail.from || ""}`;
+      toggleNoteField(true);
       draftCat = "work";
       document.querySelectorAll("#catChips .chip").forEach(c => c.classList.toggle("active", c.dataset.c === "work"));
     }
@@ -2708,12 +2767,16 @@
     function renderPlanCard(p) {
       const cm = CAT_META[p.cat] || CAT_META.personal;
       const repTxt = p.repeat === "daily" ? "🔁 Her Gün" : (p.repeat === "weekdays" ? "💼 Hafta İçi" : (p.repeat === "custom" ? "🗓 Özel" : (p.date || "")));
+      const imgsHtml = Array.isArray(p.images) && p.images.length
+        ? `<div class="plan-img-strip">${p.images.map((src, i) => `<img class="plan-thumb" src="${src}" alt="Resim" onclick="event.stopPropagation();openImgViewer('${esc(p.id)}',${i})" />`).join("")}</div>`
+        : "";
       return `
         <div class="plan-card ${cm.cls} ${p.done ? "done" : ""}">
           <button class="done-ring" onclick="toggleDone('${p.id}')">${p.done ? "✓" : ""}</button>
           <div class="p-body" onclick="openComposer('${p.id}')">
             <div class="p-title">${esc(p.title)}</div>
             ${p.note ? `<div class="p-note">${esc(p.note)}</div>` : ""}
+            ${imgsHtml}
             <div class="p-tags">
               <span class="tag">${cm.label}</span>
               ${p.hasAlarm && p.times?.length ? p.times.map(t => `<span class="tag time">⏰ ${esc(t)}</span>`).join("") : `<span class="tag">Süresiz</span>`}
@@ -2831,7 +2894,7 @@
 
     function updateWheelHighlight() {
       const hm = `${String(tpHour).padStart(2, "0")}:${String(tpMin).padStart(2, "0")}`;
-      if ($("wheelLivePreview")) $("wheelLivePreview").textContent = `⏰ Seçili Saat: ${hm}`;
+      if ($("wheelLivePreview")) $("wheelLivePreview").textContent = `⏰ ${hm}`;
       const wh = $("wheelH"), wm = $("wheelM");
       if (wh) {
         wh.querySelectorAll(".wheel-item").forEach(el => {
@@ -2915,14 +2978,164 @@
       applyWheelSelectionToDraft(true);
     }
 
+    // ===== PLAN PHOTO ATTACHMENTS (COMPRESSED LOCALSTORAGE + LIGHTBOX) =====
+    function triggerPlanImgPick() {
+      if (draftImages.length >= 3) { say("En fazla 3 resim ekleyebilirsin"); return; }
+      const inp = $("fImgInput");
+      if (inp) { inp.value = ""; inp.click(); }
+    }
+
+    function compressImageFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("read failed"));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("decode failed"));
+          img.onload = () => {
+            try {
+              const encode = (maxSide, quality) => {
+                let w = img.naturalWidth || img.width || 600;
+                let h = img.naturalHeight || img.height || 600;
+                if (w > maxSide || h > maxSide) {
+                  if (w >= h) { h = Math.max(1, Math.round(h * maxSide / w)); w = maxSide; }
+                  else { w = Math.max(1, Math.round(w * maxSide / h)); h = maxSide; }
+                }
+                const c = document.createElement("canvas");
+                c.width = w; c.height = h;
+                const ctx = c.getContext("2d");
+                ctx.drawImage(img, 0, 0, w, h);
+                return c.toDataURL("image/jpeg", quality);
+              };
+              let out = encode(680, 0.72);
+              if (out.length > 135000) out = encode(500, 0.56);
+              resolve(out);
+            } catch (e) { reject(e); }
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handlePlanImageFiles(fileList) {
+      if (!fileList || !fileList.length) return;
+      const room = Math.max(0, 3 - draftImages.length);
+      if (!room) { say("En fazla 3 resim ekleyebilirsin"); return; }
+      const files = Array.from(fileList).slice(0, room);
+      say("🖼️ Resim hazırlanıyor...");
+      let added = 0;
+      for (const f of files) {
+        if (!f || (f.type && !f.type.startsWith("image/"))) continue;
+        try {
+          const dataUrl = await compressImageFile(f);
+          if (dataUrl) { draftImages.push(dataUrl); added++; }
+        } catch {}
+      }
+      if ($("fImgInput")) $("fImgInput").value = "";
+      renderDraftImages();
+      if (added) say(`🖼️ ${added} resim eklendi ✓`);
+      else say("⚠️ Resim yüklenemedi");
+    }
+
+    function removeDraftImage(idx) {
+      draftImages.splice(idx, 1);
+      renderDraftImages();
+    }
+
+    function renderDraftImages() {
+      const wrap = $("draftImgsWrap");
+      const btn = $("btnAddPlanImg");
+      if (btn) {
+        btn.classList.toggle("active", draftImages.length > 0);
+        btn.textContent = draftImages.length ? `🖼️ Resim (${draftImages.length}/3)` : "🖼️ Resim Ekle";
+      }
+      if (!wrap) return;
+      wrap.classList.toggle("hidden", !draftImages.length);
+      if (!draftImages.length) { wrap.innerHTML = ""; return; }
+      wrap.innerHTML = draftImages.map((src, i) => `
+        <div class="draft-img-box">
+          <img src="${src}" alt="Seçilen resim" />
+          <button class="draft-img-del" type="button" onclick="removeDraftImage(${i})">✕</button>
+        </div>`).join("") + (draftImages.length < 3 ? `<button class="draft-img-add" type="button" onclick="triggerPlanImgPick()">+</button>` : "");
+    }
+
+    function openImgViewer(planId, idx) {
+      const p = plans.find(x => x.id === planId);
+      if (!p || !Array.isArray(p.images) || !p.images[idx]) return;
+      if ($("imgViewerTitle")) $("imgViewerTitle").textContent = `🖼️ ${p.title || "Plan Fotoğrafı"}`;
+      if ($("imgViewerEl")) $("imgViewerEl").src = p.images[idx];
+      $("imgViewerBg")?.classList.remove("hidden");
+    }
+    function closeImgViewer() { $("imgViewerBg")?.classList.add("hidden"); }
+
+    function toggleNoteField(forceOpen) {
+      const wrap = $("noteFieldWrap");
+      const btn = $("btnToggleNote");
+      if (!wrap) return;
+      const open = typeof forceOpen === "boolean" ? forceOpen : wrap.classList.contains("hidden");
+      wrap.classList.toggle("hidden", !open);
+      if (btn) {
+        const hasVal = !!($("fNote")?.value || "").trim();
+        btn.classList.toggle("active", open || hasVal);
+        btn.textContent = (open || hasVal) ? "📝 Not ✓" : "📝 Not Ekle";
+      }
+      if (open && typeof forceOpen !== "boolean") {
+        try { $("fNote")?.focus(); } catch {}
+      }
+    }
+
+    function tomorrowIso() {
+      const d = new Date();
+      d.setDate(d.getDate() + 1);
+      return isoOf(d);
+    }
+
+    function pickDayMode(mode, btn) {
+      draftDayMode = mode;
+      document.querySelectorAll("#repChips .chip").forEach(x => x.classList.toggle("active", x.dataset.m === mode));
+      if (mode === "today") {
+        draftRepeat = "once";
+        if ($("fDate")) $("fDate").value = todayIso();
+      } else if (mode === "tomorrow") {
+        draftRepeat = "once";
+        if ($("fDate")) $("fDate").value = tomorrowIso();
+      } else if (mode === "daily") {
+        draftRepeat = "daily";
+      } else if (mode === "weekdays") {
+        draftRepeat = "weekdays";
+      } else {
+        // Custom: default to selected weekdays unless user picks a specific date
+        const anyWd = document.querySelectorAll("#customDaysWrap .wd-btn.on").length > 0;
+        draftRepeat = anyWd ? "custom" : "once";
+      }
+      updateRepeatUI();
+    }
+
+    function onCustomDatePicked() {
+      draftRepeat = "once";
+      draftDayMode = "custom";
+      document.querySelectorAll("#customDaysWrap .wd-btn").forEach(b => b.classList.remove("on"));
+    }
+
+    function updateMoreOptsSummary() {
+      const lbl = $("moreOptsSummary");
+      if (!lbl) return;
+      const toneMap = { chime: "🔔 Kristal", pulse: "⚡ Enerji", urgent: "🚨 Acil", soft: "🌙 Yumuşak" };
+      const wOn = !$("fSendWatch") || $("fSendWatch").checked;
+      const delOn = !!($("fAutoDel") && $("fAutoDel").checked);
+      lbl.textContent = `⚙️ Diğer · ${toneMap[draftTone] || "🔔 Kristal"}${wOn ? " · ⌚ Saat" : ""}${delOn ? " · 🗑 Oto Sil" : ""}`;
+    }
+
     function openTemplate(title, cat, rep, times) {
       openComposer(null);
       $("fTitle").value = title; draftCat = cat; draftRepeat = rep; draftTimes = [...times];
       wheelLinkedToFirst = draftTimes.length <= 1;
       $("fHasAlarm").checked = draftTimes.length > 0;
       document.querySelectorAll("#catChips .chip").forEach(c => c.classList.toggle("active", c.dataset.c === draftCat));
-      document.querySelectorAll("#repChips .chip").forEach(c => c.classList.toggle("active", c.dataset.r === draftRepeat));
-      toggleAlarmFields(); updateRepeatUI(); renderPickedTimes();
+      const mode = rep === "daily" ? "daily" : (rep === "weekdays" ? "weekdays" : "today");
+      pickDayMode(mode);
+      toggleAlarmFields(); renderPickedTimes();
       if (draftTimes.length) {
         const [h, m] = draftTimes[0].split(":").map(Number);
         requestAnimationFrame(() => syncWheelsToTime(h, m, false));
@@ -2931,26 +3144,40 @@
     function openComposer(id = null) {
       editId = id;
       const existing = id ? plans.find(x => x.id === id) : null;
-      $("compHeading").textContent = existing ? "✎ PLANI DÜZENLE" : "✨ YENİ PLAN / HATIRLATMA";
+      $("compHeading").textContent = existing ? "✎ PLANI DÜZENLE" : "✨ YENİ PLAN";
       $("fTitle").value = existing ? existing.title : "";
       $("fNote").value = existing ? (existing.note || "") : "";
       draftCat = existing ? (existing.cat || "personal") : "personal";
       draftRepeat = existing ? (existing.repeat || "once") : "once";
       draftTone = existing ? (existing.tone || "chime") : "chime";
       draftTimes = existing && Array.isArray(existing.times) ? [...existing.times] : [nextDefaultTime()];
+      draftImages = existing && Array.isArray(existing.images) ? [...existing.images] : [];
       wheelLinkedToFirst = draftTimes.length <= 1;
       $("fHasAlarm").checked = existing ? !!existing.hasAlarm : true;
-      $("fDate").value = existing ? (existing.date || selectedDate) : selectedDate;
+      const targetDate = existing ? (existing.date || selectedDate) : selectedDate;
+      if ($("fDate")) $("fDate").value = targetDate;
       if ($("fSendWatch")) $("fSendWatch").checked = existing ? (existing.sendToWatch !== false) : true;
-      $("fAutoDel").checked = existing ? !!existing.autoDelete : false;
+      if ($("fAutoDel")) $("fAutoDel").checked = existing ? !!existing.autoDelete : false;
+      if ($("morePlanOpts")) $("morePlanOpts").open = false;
+
       const [h, m] = (draftTimes[0] || "18:00").split(":").map(Number);
       tpHour = isNaN(h) ? 18 : h; tpMin = isNaN(m) ? 0 : m;
       document.querySelectorAll("#catChips .chip").forEach(c => c.classList.toggle("active", c.dataset.c === draftCat));
-      document.querySelectorAll("#repChips .chip").forEach(c => c.classList.toggle("active", c.dataset.r === draftRepeat));
       document.querySelectorAll("#toneChips .chip").forEach(c => c.classList.toggle("active", c.dataset.t === draftTone));
-      const wds = (existing && existing.weekdays) || [1,2,3,4,5];
+      const wds = (existing && existing.weekdays) || [];
       document.querySelectorAll("#customDaysWrap .wd-btn").forEach(b => b.classList.toggle("on", wds.includes(Number(b.dataset.d))));
-      toggleAlarmFields(); updateRepeatUI(); renderPickedTimes();
+
+      if (draftRepeat === "daily") draftDayMode = "daily";
+      else if (draftRepeat === "weekdays") draftDayMode = "weekdays";
+      else if (draftRepeat === "custom") draftDayMode = "custom";
+      else if (targetDate === todayIso()) draftDayMode = "today";
+      else if (targetDate === tomorrowIso()) draftDayMode = "tomorrow";
+      else draftDayMode = "custom";
+      document.querySelectorAll("#repChips .chip").forEach(x => x.classList.toggle("active", x.dataset.m === draftDayMode));
+
+      toggleNoteField(!!(existing && existing.note && existing.note.trim()));
+      renderDraftImages();
+      toggleAlarmFields(); updateRepeatUI(); renderPickedTimes(); updateMoreOptsSummary();
       $("composerBg").classList.remove("hidden");
       initTimeWheels();
       requestAnimationFrame(() => syncWheelsToTime(tpHour, tpMin, false));
@@ -2980,21 +3207,40 @@
       renderPickedTimes();
     }
     function renderPickedTimes() {
-      $("pickedTimesBox").innerHTML = draftTimes.length
-        ? draftTimes.map(t => `<span class="tag time" style="padding:5px 10px;font-size:11.5px;cursor:pointer;" onclick="removeDraftTime('${t}')">⏰ ${t} ✕</span>`).join("")
-        : `<span style="font-size:11px;color:var(--muted);">Saati kaydır veya + Ek Saat'e dokun</span>`;
+      const box = $("pickedTimesBox");
+      if (!box) return;
+      // Only show multi-time chips when >1 time is added (single time is already live on the wheel!)
+      if (draftTimes.length <= 1) {
+        box.classList.add("hidden");
+        box.innerHTML = "";
+        return;
+      }
+      box.classList.remove("hidden");
+      box.innerHTML = draftTimes.map(t => `<span class="tag time" style="padding:5px 10px;font-size:11.5px;cursor:pointer;" onclick="removeDraftTime('${t}')">⏰ ${t} ✕</span>`).join("");
     }
     function pickCat(c, btn) { draftCat = c; document.querySelectorAll("#catChips .chip").forEach(x => x.classList.remove("active")); btn.classList.add("active"); }
-    function pickRepeat(r, btn) { draftRepeat = r; document.querySelectorAll("#repChips .chip").forEach(x => x.classList.remove("active")); btn.classList.add("active"); updateRepeatUI(); }
-    function pickDateOffset(days) { const d = new Date(); d.setDate(d.getDate() + days); $("fDate").value = isoOf(d); }
-    function pickTone(t, btn) { draftTone = t; document.querySelectorAll("#toneChips .chip").forEach(x => x.classList.remove("active")); btn.classList.add("active"); if (window.M11Android && window.M11Android.previewAlarmTone) try { window.M11Android.previewAlarmTone(t, alertStyleStr()); } catch {} }
-    function toggleWd(btn) { btn.classList.toggle("on"); }
+    function pickRepeat(r, btn) { draftRepeat = r; updateRepeatUI(); }
+    function pickDateOffset(days) { const d = new Date(); d.setDate(d.getDate() + days); if ($("fDate")) $("fDate").value = isoOf(d); }
+    function pickTone(t, btn) {
+      draftTone = t;
+      document.querySelectorAll("#toneChips .chip").forEach(x => x.classList.remove("active"));
+      btn.classList.add("active");
+      updateMoreOptsSummary();
+      if (window.M11Android && window.M11Android.previewAlarmTone) try { window.M11Android.previewAlarmTone(t, alertStyleStr()); } catch {}
+    }
+    function toggleWd(btn) {
+      btn.classList.toggle("on");
+      const anyOn = document.querySelectorAll("#customDaysWrap .wd-btn.on").length > 0;
+      draftRepeat = anyOn ? "custom" : "once";
+    }
     function toggleAlarmFields() {
       const on = $("fHasAlarm").checked;
       $("alarmFieldsBox").classList.toggle("hidden", !on);
       if (on) requestAnimationFrame(() => syncWheelsToTime(tpHour, tpMin, false));
     }
-    function updateRepeatUI() { $("customDaysWrap").classList.toggle("hidden", draftRepeat !== "custom"); $("onceDateWrap").classList.toggle("hidden", draftRepeat !== "once"); }
+    function updateRepeatUI() {
+      $("customScheduleWrap")?.classList.toggle("hidden", draftDayMode !== "custom");
+    }
 
     function savePlan() {
       const title = $("fTitle").value.trim();
@@ -3006,7 +3252,8 @@
       const item = {
         id: editId || ("pl_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6)),
         title, note: $("fNote").value.trim(), cat: draftCat, hasAlarm, times: hasAlarm ? [...draftTimes] : [],
-        repeat: draftRepeat, weekdays: draftRepeat === "custom" ? weekdays : [], date: $("fDate").value || selectedDate,
+        images: [...draftImages],
+        repeat: draftRepeat, weekdays: draftRepeat === "custom" ? weekdays : [], date: ($("fDate")?.value) || selectedDate,
         tone: draftTone, sendToWatch, autoDelete: $("fAutoDel").checked,
         done: editId ? !!plans.find(x => x.id === editId)?.done : false,
         createdAt: editId ? (plans.find(x => x.id === editId)?.createdAt || Date.now()) : Date.now(),
