@@ -888,8 +888,8 @@
   <!-- NATIVE APK AUTO-UPDATE BANNER -->
   <div id="apkUpgradeBanner" class="banner hidden">
     <div class="banner-txt">
-      <div id="apkBannerTitle">⚡ Yeni v35.0 Güncellemesi Hazır!</div>
-      <span id="apkBannerSub">Tarihe Göre Hatırlatma Silme (6 Ocak) · Görev Kaldırma Düzeltmesi · Kesintisiz Hatırlatma Ekleme!</span>
+      <div id="apkBannerTitle">⚡ Yeni v36.0 Güncellemesi Hazır!</div>
+      <span id="apkBannerSub">Eksik Bilgiyle Anında Hatırlatma Ekleme · Saat/Tarih/İsim Söylemeden Tek Komutla Kaydetme!</span>
       <div id="apkProgTrack" class="upd-prog-track hidden"><div id="apkProgFill" class="upd-prog-fill"></div></div>
     </div>
     <button id="apkBannerBtn" class="btn primary" style="padding:7px 11px;font-size:11px;white-space:nowrap;" onclick="installNativeApk()">⬆ Yükle</button>
@@ -3945,15 +3945,15 @@
     }
 
     function savePlan() {
-      const title = $("fTitle").value.trim();
-      if (!title) { say("Plan başlığını yaz!"); return; }
+      const noteText = $("fNote").value.trim();
+      const title = $("fTitle").value.trim() || (noteText ? noteText.split(/\r?\n/)[0].slice(0, 48).trim() : "Hatırlatma");
       const hasAlarm = $("fHasAlarm").checked;
       if (hasAlarm && !draftTimes.length) addPickedTime();
       const weekdays = Array.from(document.querySelectorAll("#customDaysWrap .wd-btn.on")).map(b => Number(b.dataset.d));
       const sendToWatch = $("fSendWatch") ? $("fSendWatch").checked : true;
       const item = {
         id: editId || ("pl_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6)),
-        title, note: $("fNote").value.trim(), cat: draftCat, hasAlarm, times: hasAlarm ? [...draftTimes] : [],
+        title, note: noteText, cat: draftCat, hasAlarm, times: hasAlarm ? [...draftTimes] : [],
         images: [...draftImages],
         repeat: draftRepeat, weekdays: draftRepeat === "custom" ? weekdays : [], date: ($("fDate")?.value) || selectedDate,
         tone: draftTone, sendToWatch, autoDelete: $("fAutoDel").checked,
@@ -4950,13 +4950,15 @@
       const existingKeys = new Set(plans.map(p => p.sourceKey).filter(Boolean));
       const added = [];
       for (const np of newPlansArr) {
-        if (!np || !np.title) continue;
+        if (!np || typeof np !== "object") continue;
         if (np.sourceKey && existingKeys.has(np.sourceKey)) continue;
+        const cleanTitle = String(np.title || "").trim() || "Hatırlatma";
+        const cleanDate = (typeof np.date === "string" && /^20\d{2}-\d{2}-\d{2}$/.test(np.date.trim())) ? np.date.trim() : todayIso();
         const times = Array.isArray(np.times) ? np.times.filter(Boolean) : [];
         const item = {
           id: "pl_m11_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
           sourceKey: np.sourceKey || "",
-          title: String(np.title).trim(),
+          title: cleanTitle,
           note: String(np.note || "").trim(),
           cat: CAT_META[np.cat] ? np.cat : "personal",
           hasAlarm: times.length > 0,
@@ -4964,7 +4966,7 @@
           images: [],
           repeat: np.repeat || "once",
           weekdays: Array.isArray(np.weekdays) ? np.weekdays : [],
-          date: np.date || todayIso(),
+          date: cleanDate,
           tone: ["chime", "bell", "pulse", "urgent"].includes(np.tone) ? np.tone : "chime",
           sendToWatch: np.sendToWatch !== false,
           autoDelete: !!np.autoDelete,
@@ -5535,7 +5537,7 @@
       if (Array.isArray(res.missionLogs)) m11MissionLogs = res.missionLogs;
       renderM11Trackers();
       const allBadges = [
-        ...added.map(a => `${a.title} · ${a.date} ${(a.times || []).join(",")}`),
+        ...added.map(a => (a.times && a.times.length) ? `${a.title} · ${a.date} ${a.times.join(",")}` : `${a.title} · ${a.date} (Saatsiz)`),
         ...appBadges
       ];
       const msgId = "ai_" + Date.now();

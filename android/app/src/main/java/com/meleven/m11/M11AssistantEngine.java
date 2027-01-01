@@ -396,6 +396,17 @@ public class M11AssistantEngine {
                     baseReply = "";
                 }
             }
+            // If we added reminder(s), NEVER show a lazy LLM follow-up asking for missing time/date/title or saying composer opened!
+            if (plansToAdd.length() > 0 && !baseReply.isEmpty()) {
+                String rLow = foldTr(baseReply);
+                if (baseReply.contains("?") || rLow.contains("saat kac") || rLow.contains("hangi saat")
+                        || rLow.contains("hangi tarih") || rLow.contains("hangi gun") || rLow.contains("ne zaman")
+                        || rLow.contains("konusu ne") || rLow.contains("adini") || rLow.contains("ismini")
+                        || rLow.contains("belirt") || rLow.contains("eksik") || rLow.contains("ekranini ac")
+                        || rLow.contains("formu ac") || rLow.contains("saat ve tarih") || rLow.contains("detay")) {
+                    baseReply = "";
+                }
+            }
             String finalReply;
             if (!toolSummaries.isEmpty()) {
                 StringBuilder joined = new StringBuilder();
@@ -414,7 +425,16 @@ public class M11AssistantEngine {
             }
 
             if (finalReply.isEmpty()) {
-                if (plansToAdd.length() > 0) {
+                if (plansToAdd.length() == 1) {
+                    JSONObject fp = plansToAdd.optJSONObject(0);
+                    String ft = fp != null ? fp.optString("title", "Hatırlatma") : "Hatırlatma";
+                    String fd = fp != null ? fp.optString("date", "") : "";
+                    JSONArray fts = fp != null ? fp.optJSONArray("times") : null;
+                    String ftm = (fts != null && fts.length() > 0) ? fts.optString(0, "") : "";
+                    finalReply = "✅ \"" + ft + "\" hatırlatmasını ekledim (" + fd
+                            + (ftm.isEmpty() ? " · Saatsiz" : (" · " + ftm))
+                            + "). İstersen adını, tarihini veya saatini değiştirmemi söyleyebilirsin!";
+                } else if (plansToAdd.length() > 1) {
                     finalReply = "✅ " + plansToAdd.length() + " plan otomatik oluşturuldu ve alarmları kuruldu!";
                 } else if (appActions.length() > 0) {
                     finalReply = ""; // JS will generate exact truthful action summary (e.g. deleted titles, edited time, undo restored)
@@ -500,6 +520,10 @@ public class M11AssistantEngine {
         Calendar tom = (Calendar) now.clone();
         tom.add(Calendar.DAY_OF_YEAR, 1);
         String tomIso = fmtDate(tom);
+        Calendar def15 = (Calendar) now.clone();
+        def15.add(Calendar.MINUTE, 15);
+        String defTodayIso = fmtDate(def15);
+        String defTodayHm = fmtHm(def15);
 
         String plansSummary = appCtx.optString("plansSummary", "Yok");
         String lastAddedSummary = appCtx.optString("lastAddedSummary", "Yok");
@@ -570,11 +594,12 @@ public class M11AssistantEngine {
                 + "  ]\n"
                 + "}\n\n"
                 + "ALTIN ZEKÂ VE KONTROL KURALLARI:\n"
-                + "1. BAĞLAM VE ZAMİR ZEKÂSI (ASLA İSİM SORMA!): Kullanıcı 'az önce eklediğimizi sil', 'onu sil', 'bunu 21:00 yap', 'onu 20 dk ertele', 'onu tamamla', 'notuna şunu ekle', 'geri al' dediğinde ASLA 'hangi hatırlatma, ismini yaz' DEME! SON EKLENEN PLAN(LAR) ve sohbet geçmişine bakıp doğrudan `scope: \"last_added\"` (veya exact plan id) ile işlemi HEMEN yap!\n"
-                + "2. TAM UYGULAMA KONTROLÜ: Kullanıcının uygulamada elle yapabildiği HER ŞEYİ tek mesajda yap (plan ekle/düzenle/ertele/tamamla/sil/temizle/geri al, e-posta oku/ara/okundu yap/sil/süre ayarla, akıllı saat durumu/bağla/test, tema/renk/ses/titreşim/sesli yanıt/çeviri ayarları, takvim tarihine git, sekmelere geç, görevleri duraklat/tara/sil, bildirim kasası, güncelleme, yedekleme). Aynı mesajda birden fazla şey istenirse HEPSİNİ actions dizisine koy!\n"
-                + "3. TEMİZ BAŞLIK, SESLİ DOLGU & SABAH/AKŞAM SAAT KURALI (ÇOK ÖNEMLİ!): ADD_PLAN/EDIT_PLAN oluştururken `title` alanına SADECE saf görev/başlık adını yaz! ASLA 'eee', 'aaa', 'ııı', 'hmm', 'şey', 'yani', 'işte', 'm11', 'adında', 'isminde', 'diye', 'başlıklı', 'tarihinde', 'o tarihte', 'sabah', 'akşam', 'gece', 'yarın', '15 Ocak', 'saat 18:00', 'hatırlatma' gibi sesli dolgu veya ekleri `title` içine koyma! Saatlerde sabah=01:00-11:59, öğlen=12:00-13:59, öğleden sonra/ikindi=13:00-18:59, akşam=17:00-23:59 (örn. 'akşam 8' -> '20:00', 'akşam 8:30' -> '20:30'), gece ('gece 11' -> '23:00', 'gece 12' -> '00:00', 'gece 2' -> '02:00') olarak kesin çevir! Örnek: 'eee yarın akşam saat 8 buçukta aaa Melih adında hatırlatma ekle' -> title:'Melih', date:'" + tomIso + "', times:['20:30']. Sil/temizle/kaldır/iptal isteğinde ASLA ADD_PLAN kullanma!\n"
-                + "4. DERİN ZEKA & SOHBET: Analiz, program oluşturma, özetleme, kodlama, matematik, tavsiye, yazı veya karmaşık sorularda yüzeysel kalma — net, derin, yapılandırılmış, gerçekten amiral gemisi kalitesinde Türkçe yanıt ver!\n"
-                + "5. CANLI VERİ: Güncel olay/gündem -> GET_AGENDA/TRACK_AGENDA, maç -> TRACK_TEAM, YouTube -> TRACK_YOUTUBE, e-posta -> CHECK_EMAILS/SEARCH_EMAILS/READ_EMAIL/MARK_EMAIL_READ/DELETE_EMAIL, güncel internet bilgisi -> WEB_SEARCH.";
+                + "1. BAĞLAM VE ZAMİR ZEKÂSI (ASLA İSİM SORMA!): Kullanıcı 'az önce eklediğimizi sil', 'onu sil', 'bunu 21:00 yap', 'saatini akşam 8 yap', 'adını Melih yap', 'onu 20 dk ertele', 'onu tamamla', 'notuna şunu ekle', 'geri al' dediğinde ASLA 'hangi hatırlatma, ismini yaz' DEME! SON EKLENEN PLAN(LAR) ve sohbet geçmişine bakıp doğrudan `scope: \"last_added\"` (veya exact plan id) ile işlemi HEMEN yap!\n"
+                + "2. EKSİK BİLGİYLE ANINDA HATIRLATMA EKLEME (ASLA SAAT/TARİH/İSİM SORMA!): Kullanıcı hatırlatma, plan veya alarm eklemek istediğinde saat, tarih veya isim vermese bile — hatta sadece 'hatırlatma ekle' dese bile — ASLA 'Saat kaçta olsun?', 'Hangi tarih?', 'İsmi ne olsun?' diye soru sorma ve ASLA `OPEN_COMPOSER` döndürme! (`OPEN_COMPOSER`'ı SADECE kullanıcı açıkça 'ekleme ekranını/formunu aç' derse kullan.) Eksik bilgileri varsayılanlarla doldurup DERHAL `ADD_PLAN` üret: başlık yoksa title:'Hatırlatma', tarih yoksa date:'" + defTodayIso + "', saat yoksa bugün için times:['" + defTodayHm + "'] veya başka bir gün için times:['09:00'] (sadece kullanıcı 'saatsiz/alarmsız' derse times:[]). Örnek: 'hatırlatma ekle' -> ADD_PLAN(title:'Hatırlatma', date:'" + defTodayIso + "', times:['" + defTodayHm + "']); 'Melih hatırlatma ekle' -> ADD_PLAN(title:'Melih', date:'" + defTodayIso + "', times:['" + defTodayHm + "']); '6 Ocak toplantı' -> ADD_PLAN(title:'Toplantı', date:'" + todayIso.substring(0, 4) + "-01-06', times:['09:00']).\n"
+                + "3. TAM UYGULAMA KONTROLÜ: Kullanıcının uygulamada elle yapabildiği HER ŞEYİ tek mesajda yap (plan ekle/düzenle/ertele/tamamla/sil/temizle/geri al, e-posta oku/ara/okundu yap/sil/süre ayarla, akıllı saat durumu/bağla/test, tema/renk/ses/titreşim/sesli yanıt/çeviri ayarları, takvim tarihine git, sekmelere geç, görevleri duraklat/tara/sil, bildirim kasası, güncelleme, yedekleme). Aynı mesajda birden fazla şey istenirse HEPSİNİ actions dizisine koy!\n"
+                + "4. TEMİZ BAŞLIK, SESLİ DOLGU & SABAH/AKŞAM SAAT KURALI (ÇOK ÖNEMLİ!): ADD_PLAN/EDIT_PLAN oluştururken `title` alanına SADECE saf görev/başlık adını yaz! ASLA 'eee', 'aaa', 'ııı', 'hmm', 'şey', 'yani', 'işte', 'm11', 'adında', 'isminde', 'diye', 'başlıklı', 'tarihinde', 'o tarihte', 'sabah', 'akşam', 'gece', 'yarın', '15 Ocak', 'saat 18:00', 'hatırlatma' gibi sesli dolgu veya ekleri `title` içine koyma! Saatlerde sabah=01:00-11:59, öğlen=12:00-13:59, öğleden sonra/ikindi=13:00-18:59, akşam=17:00-23:59 (örn. 'akşam 8' -> '20:00', 'akşam 8:30' -> '20:30'), gece ('gece 11' -> '23:00', 'gece 12' -> '00:00', 'gece 2' -> '02:00') olarak kesin çevir! Örnek: 'eee yarın akşam saat 8 buçukta aaa Melih adında hatırlatma ekle' -> title:'Melih', date:'" + tomIso + "', times:['20:30']. Sil/temizle/kaldır/iptal isteğinde ASLA ADD_PLAN kullanma!\n"
+                + "5. DERİN ZEKA & SOHBET: Analiz, program oluşturma, özetleme, kodlama, matematik, tavsiye, yazı veya karmaşık sorularda yüzeysel kalma — net, derin, yapılandırılmış, gerçekten amiral gemisi kalitesinde Türkçe yanıt ver!\n"
+                + "6. CANLI VERİ: Güncel olay/gündem -> GET_AGENDA/TRACK_AGENDA, maç -> TRACK_TEAM, YouTube -> TRACK_YOUTUBE, e-posta -> CHECK_EMAILS/SEARCH_EMAILS/READ_EMAIL/MARK_EMAIL_READ/DELETE_EMAIL, güncel internet bilgisi -> WEB_SEARCH.";
     }
 
     private static String buildWatchCompactText(Context ctx) {
@@ -845,10 +870,46 @@ public class M11AssistantEngine {
 
     private static final Pattern DELETE_VERB_PAT = Pattern.compile(
             "(?:^|[^a-z])(sil\\w*|temizle\\w*|kaldir\\w*|iptal\\w*|bosalt\\w*|yok\\s+et\\w*|cikar\\w*)");
+    private static final Pattern REMINDER_NOUN_PAT = Pattern.compile(
+            "(?:^|[^a-z])(hat[ilr]{1,5}at\\w*|hatirla\\w*|plan\\w*|alarm\\w*|unutma\\w*)");
+    private static final Pattern ADD_VERB_PAT = Pattern.compile(
+            "(?:^|[^a-z])(ekle\\w*|kur\\w*|olustur\\w*|koy\\w*|kaydet\\w*|yap\\w*|yaz\\w*)");
 
     private static boolean isDeleteOrClearVerb(String low) {
         if (low == null || low.isEmpty()) return false;
         return DELETE_VERB_PAT.matcher(low).find();
+    }
+
+    private static boolean wantsExplicitComposerUi(String low) {
+        return low != null && (low.contains("ekran") || low.contains("form") || low.contains("pencere") || low.contains("sayfa"));
+    }
+
+    private static boolean isReminderAddIntent(String msg, String low) {
+        if (low == null || low.isEmpty()) return false;
+        if (isDeleteOrClearVerb(low) && !low.contains("ekle") && !low.contains("yerine")) return false;
+        if (mentionsEmailIntent(low) || wantsExplicitComposerUi(low)) return false;
+        if (low.contains("takip") || low.contains("youtube") || low.contains("kanal") || low.contains("gundem")
+                || low.contains("haber") || low.contains("son dakika")) return false;
+        if (low.contains("gorev") && !low.contains("hatirlat") && !low.contains("hatilr") && !low.contains("alarm")) return false;
+        if (low.contains("nasil") || low.contains("nedir") || low.contains("ne zaman") || low.contains("kimdir")
+                || low.contains("neden") || low.contains("kac tane") || low.contains("neler var")
+                || low.contains("ne var") || low.contains("goster") || low.contains("listele")
+                || low.contains("var mi") || low.contains("kacta") || low.contains("oku")
+                || Pattern.compile("(?:^|\\s)hangi\\b").matcher(low).find()) return false;
+        if (isContextualPlanRef(low) || low.contains("degistir") || low.contains("duzenle") || low.contains("guncelle")
+                || low.contains("ertele") || low.contains("tamamla") || low.contains("saatini")
+                || low.contains("adini ") || low.contains("ismini ") || low.contains("tarihini")
+                || low.contains("tema") || low.contains("rengi") || low.contains("watch") || low.contains("akilli saat")
+                || low.contains("bildirim") || low.contains("sesli") || low.contains("titresim")
+                || low.contains("yedek") || low.contains("cop kutusu") || low.contains("geri al")
+                || low.contains("hesap ekle") || low.contains("api key") || low.contains("anahtar")) return false;
+
+        boolean hasRemNoun = REMINDER_NOUN_PAT.matcher(low).find();
+        boolean hasAddVerb = ADD_VERB_PAT.matcher(low).find() || low.contains("not al") || low.contains("not ekle");
+        if (hasRemNoun && (hasAddVerb || low.contains("hatirlat") || low.contains("hatilr") || low.contains("hatirla") || low.contains("unutma"))) {
+            return true;
+        }
+        return low.contains("not al") || low.contains("not ekle") || Pattern.compile("(?:^|[^a-z])ekle\\w*").matcher(low).find();
     }
 
     private static boolean mentionsEmailIntent(String low) {
@@ -1018,30 +1079,44 @@ public class M11AssistantEngine {
             if (low.contains("google takvim") && (low.contains("senkron") || low.contains("cek") || low.contains("guncelle") || low.contains("yenile"))) {
                 return new JSONObject().put("type", "SYNC_GOOGLE_CALENDAR");
             }
-            // 4) Contextual reschedule/snooze/complete ("onu 20 dk ertele", "az önce eklediğimizin saatini 21:00 yap", "onu tamamla")
-            if (isContextualPlanRef(low)) {
-                if (low.contains("ertele") || low.contains("saatini") || low.contains("saati ")) {
+            // 4) Contextual reschedule/edit/snooze/complete ("onu 20 dk ertele", "saatini akşam 8 yap", "adını Melih yap", "tarihini 6 Ocak yap", "onu tamamla")
+            boolean implicitLastRef = isContextualPlanRef(low)
+                    || low.contains("saatini") || low.contains("adini ") || low.contains("ismini ") || low.contains("tarihini");
+            if (implicitLastRef) {
+                if ((low.contains("adini ") || low.contains("ismini ")) && !low.contains("adinda") && !low.contains("isminde")) {
+                    String newName = cleanPlanTitle(msg.replaceAll("(?i)(az\\s*[öo]nceki|az\\s*[öo]nce|deminki|demin|ekledi[gğ]imiz\\w*|ekledi[gğ]in\\w*|ekledi[gğ]im\\w*|son|onu|bunu|onun|bunun|hat[ıi]rlatman[ıi]n|plan[ıi]n|ad[ıi]n[ıi]|ismini|de[gğ]i[şs]tir\\w*|g[üu]ncelle\\w*|yap\\w*|olsun)", " "));
+                    if (!newName.isEmpty()) {
+                        return new JSONObject().put("type", "EDIT_PLAN").put("scope", "last_added").put("newTitle", newName);
+                    }
+                }
+                if (low.contains("ertele") || low.contains("saatini") || low.contains("saati ") || low.contains("tarihini")) {
                     JSONObject act = new JSONObject().put("type", "RESCHEDULE_PLAN").put("scope", "last_added");
+                    boolean hasUpdate = false;
                     Matcher mMin = Pattern.compile("(\\d{1,3})\\s*(dk|dakika)").matcher(low);
                     Matcher mHr = Pattern.compile("(\\d{1,2})\\s*(sa|saat)\\s*ertele").matcher(low);
-                    Matcher mHm = Pattern.compile("\\b([01]?\\d|2[0-3])[:.]([0-5]\\d)\\b").matcher(low);
                     if (mMin.find()) {
                         act.put("snoozeMinutes", Integer.parseInt(mMin.group(1)));
+                        hasUpdate = true;
                     } else if (mHr.find()) {
                         act.put("snoozeMinutes", Integer.parseInt(mHr.group(1)) * 60);
+                        hasUpdate = true;
                     }
-                    if (mHm.find()) {
-                        String hm = String.format(Locale.ROOT, "%02d:%02d", Integer.parseInt(mHm.group(1)), Integer.parseInt(mHm.group(2)));
-                        act.put("times", new JSONArray().put(hm));
+                    Calendar tCal = Calendar.getInstance();
+                    List<String> extractedTimes = extractTurkishTimes(msg, tCal);
+                    if (!extractedTimes.isEmpty() && !act.has("snoozeMinutes")) {
+                        JSONArray ts = new JSONArray();
+                        for (String hm : extractedTimes) ts.put(hm);
+                        act.put("times", ts);
+                        hasUpdate = true;
                     }
-                    if (low.contains("yarin")) {
-                        Calendar c = Calendar.getInstance();
-                        c.add(Calendar.DAY_OF_YEAR, 1);
-                        act.put("date", fmtDate(c));
+                    Calendar dCal = Calendar.getInstance();
+                    if (extractTurkishExplicitDate(msg, dCal)) {
+                        act.put("date", fmtDate(dCal));
+                        hasUpdate = true;
                     }
-                    return act;
+                    if (hasUpdate) return act;
                 }
-                if (low.contains("tamamla") || low.contains("bitti") || low.contains("yapildi") || low.contains("isaretle")) {
+                if (isContextualPlanRef(low) && (low.contains("tamamla") || low.contains("bitti") || low.contains("yapildi") || low.contains("isaretle"))) {
                     boolean done = !low.contains("tamamlanmadi") && !low.contains("yapilmadi");
                     return new JSONObject().put("type", "COMPLETE_PLAN").put("scope", "last_added").put("done", done);
                 }
@@ -1327,30 +1402,27 @@ public class M11AssistantEngine {
                 }
             }
 
-            // CRITICAL GUARD 3: ADD_PLAN reliability net — if user clearly asked to add a reminder/plan/alarm and the LLM forgot ADD_PLAN in actions[], inject it deterministically!
-            if (!isDeleteIntent && !mentionsEmailIntent(low)
+            // CRITICAL GUARD 3: ADD_PLAN reliability net — even if user omitted time, date, or title (e.g. "hatırlatma ekle", "Melih hatırlatma ekle"), ALWAYS add immediately!
+            if (isReminderAddIntent(msg, low)
                     && !hasActionType(actions, "ADD_PLAN", "TRACK_TEAM", "TRACK_YOUTUBE", "TRACK_TOPIC", "TRACK_AGENDA",
-                    "GET_AGENDA", "EDIT_PLAN", "RESCHEDULE_PLAN", "COMPLETE_PLAN", "UNDO_DELETE", "NAVIGATE_TAB",
-                    "JUMP_DATE", "CHANGE_THEME", "SET_APP_PREF", "CHECK_WATCH_STATUS", "CHECK_NOTIFICATIONS",
-                    "CONNECT_WATCH", "TOGGLE_MISSION", "SYNC_MISSIONS", "LIST_MISSIONS", "REMOVE_MISSION", "CHECK_UPDATE", "EXPORT_BACKUP")) {
-                boolean explicitAddAsk = low.contains("hatirlat") || low.contains("alarm kur") || low.contains("plan ekle")
-                        || low.contains("ekle") || low.contains("unutma") || low.contains("not al") || low.contains("kaydet");
-                boolean looksLikeQuestion = low.contains("nasil") || low.contains("nedir") || low.contains("ne zaman")
-                        || low.contains("kimdir") || low.contains("neden") || low.contains("kac tane")
-                        || low.contains("neler var") || low.contains("goster") || low.contains("listele");
-                if (explicitAddAsk && !looksLikeQuestion && !low.contains("gorev") && !low.contains("takip")) {
-                    JSONObject rescued = parseTurkishDirectReminder(msg);
-                    if (rescued != null) {
-                        rescued.put("type", "ADD_PLAN");
-                        // Strip mistaken WEB_SEARCH if LLM got confused on a simple reminder request
-                        JSONArray cleaned = new JSONArray();
-                        for (int i = 0; i < actions.length(); i++) {
-                            JSONObject a = actions.optJSONObject(i);
-                            if (a != null && !"WEB_SEARCH".equalsIgnoreCase(a.optString("type"))) cleaned.put(a);
-                        }
-                        cleaned.put(rescued);
-                        actions = cleaned;
+                    "GET_AGENDA", "EDIT_PLAN", "RESCHEDULE_PLAN", "COMPLETE_PLAN", "DELETE_PLAN", "CLEAR_PLANS",
+                    "UNDO_DELETE", "JUMP_DATE", "CHANGE_THEME", "SET_APP_PREF", "CHECK_WATCH_STATUS",
+                    "CHECK_NOTIFICATIONS", "CONNECT_WATCH", "TOGGLE_MISSION", "SYNC_MISSIONS", "LIST_MISSIONS",
+                    "REMOVE_MISSION", "CHECK_UPDATE", "EXPORT_BACKUP")) {
+                JSONObject rescued = parseTurkishDirectReminder(msg, true);
+                if (rescued != null) {
+                    rescued.put("type", "ADD_PLAN");
+                    // Strip mistaken OPEN_COMPOSER / WEB_SEARCH / NAVIGATE_TAB when LLM got confused by missing time/details!
+                    JSONArray cleaned = new JSONArray();
+                    for (int i = 0; i < actions.length(); i++) {
+                        JSONObject a = actions.optJSONObject(i);
+                        if (a == null) continue;
+                        String at = a.optString("type", "").toUpperCase(Locale.ROOT);
+                        if ("WEB_SEARCH".equals(at) || "OPEN_COMPOSER".equals(at) || "NAVIGATE_TAB".equals(at)) continue;
+                        cleaned.put(a);
                     }
+                    cleaned.put(rescued);
+                    actions = cleaned;
                 }
             }
             // If running without native Google Search and user asks a current factual/date/price question -> auto web search!
@@ -3060,15 +3132,21 @@ public class M11AssistantEngine {
         s = s.replaceAll("(?i)\\b(?:pazartesi|sal[ıi]|[çc]ar[şs]amba|per[şs]embe|cuma|cumartesi|pazar)\\s*(?:g[üu]n[üu](?:nde|ne)?)?\\b", " ");
 
         // 3) Strip Turkish naming, request & date framing words
-        s = s.replaceAll("(?i)(?:^|\\s)(?:hat[ıi]rlatman[ıi]n\\s+ad[ıi]|hat[ıi]rlatma\\s+ad[ıi]|ad[ıi]nda|isminde|ad[ıi]yla|ismiyle|ba[şs]l[ıi]kl[ıi]|ba[şs]l[ıi][ğg][ıi]yla|konulu|diye|olarak|olsun|olacak\\s+[şs]ekilde|ad[ıi]n[ıi]|ismini|ad[ıi]|ismi|o\\s+tarihte|o\\s+tarihde|bu\\s+tarihte|bu\\s+tarihde|tarihinde|tarihde|tarihte|tarihine|tarihli|g[üu]n[üu]nde|g[üu]n[üu]ne|hat[ıi]rlatmas[ıi]n[ıi]|hat[ıi]rlatmay[ıi]|hat[ıi]rlatma|hat[ıi]rlat[ıi]r\\s*m[ıi]s[ıi]n|hat[ıi]rlatabilir\\s*misin|hat[ıi]rlat|hat[ıi]rlar|alarm\\s+kur|alarm[ıi]|alarm|plan\\s+ekle|plan[ıi]|plan|ekleyebilir\\s*misin|ekler\\s*misin|ekleyelim|ekle|kurabilir\\s*misin|kurar\\s*m[ıi]s[ıi]n|kur|olu[şs]tur\\w*|yapar\\s*m[ıi]s[ıi]n|yap|koy|kaydet|unutma|not\\s+al|not\\s+et|bana|benim\\s+i[çc]in|l[üu]tfen|bir\\s+tane|bir\\s+adet|saat)(?=$|\\s|[.,!?;:])", " ");
+        s = s.replaceAll("(?i)(?:^|\\s)(?:hat[ıi]rlatman[ıi]n\\s+ad[ıi]|hat[ıi]rlatma\\s+ad[ıi]|ad[ıi]nda|isminde|ad[ıi]yla|ismiyle|ba[şs]l[ıi]kl[ıi]|ba[şs]l[ıi][ğg][ıi]yla|konulu|diye|olarak|olsun|olacak\\s+[şs]ekilde|ad[ıi]n[ıi]|ismini|ad[ıi]|ismi|o\\s+tarihte|o\\s+tarihde|bu\\s+tarihte|bu\\s+tarihde|tarihinde|tarihde|tarihte|tarihine|tarihli|g[üu]n[üu]nde|g[üu]n[üu]ne|saatsiz|alarms[ıi]z|hat[ıilr]{1,5}at\\w*|hat[ıi]rla\\w*|alarm\\s+kur\\w*|alarm[ıi]|alarm|plan\\s+ekle\\w*|plan[ıi]|plan|ekleyebilir\\s*misin|ekler\\s*misin|ekleyelim|ekle\\w*|kurabilir\\s*misin|kurar\\s*m[ıi]s[ıi]n|kur|olu[şs]tur\\w*|yapar\\s*m[ıi]s[ıi]n|yap|koy|kaydet\\w*|unutma\\w*|not\\s+al\\w*|not\\s+et\\w*|bana|benim\\s+i[çc]in|l[üu]tfen|bir\\s+tane|bir\\s+adet|saat)(?=$|\\s|[.,!?;:])", " ");
         // Run voice filler cleaner a second time in case fillers sat right after a removed date/time!
         s = stripTurkishVoiceFillers(s);
-        s = s.replaceAll("(?i)^\\s*(?:bir|yeni|olan|i[çc]in|ve|ile|de|da|ta|te)\\s+", " ");
-        s = s.replaceAll("(?i)\\s+(?:olan|bir|yeni|i[çc]in|de|da|ta|te)\\s*$", " ");
+        for (int pass = 0; pass < 2; pass++) {
+            s = s.replaceAll("(?i)^\\s*(?:sadece|hemen|[şs]imdi|herhangi|bir|yeni|olan|i[çc]in|ve|ile|de|da|ta|te)\\s+", " ");
+            s = s.replaceAll("(?i)\\s+(?:olan|bir|yeni|i[çc]in|de|da|ta|te|hemen|[şs]imdi)\\s*$", " ");
+        }
         s = s.replaceAll("(?i)(?:^|\\s)['’](?:da|de|ta|te|nda|nde|a|e)\\b", " ");
         s = s.replaceAll("^\\s*[.,:;\\-–—'’\"!?]+\\s*", "");
         s = s.replaceAll("\\s*[.,:;\\-–—'’\"!?]+\\s*$", "");
         s = s.replaceAll("\\s+", " ").trim();
+        // If only generic framing words remain (e.g. "sadece hatırlatma ekle" -> "sadece"), return empty -> fallback "Hatırlatma"
+        if (foldTr(s).matches("^(?:sadece|yeni|bir|bos|normal|basit|rastgele|hemen|simdi|saatsiz|alarmsiz|herhangi|tane|adet|ve|ile|icin|de|da|bu|su|o|\\s)+$")) {
+            return "";
+        }
 
         return s.isEmpty() ? "" : capitalizeTr(s);
     }
@@ -3120,13 +3198,17 @@ public class M11AssistantEngine {
     }
 
     private static JSONObject parseTurkishDirectReminder(String msg) {
+        return parseTurkishDirectReminder(msg, false);
+    }
+
+    private static JSONObject parseTurkishDirectReminder(String msg, boolean forceAdd) {
         try {
             String low = foldTr(msg);
             // NEVER create a new reminder when the user is asking to delete, clear, cancel, or list reminders!
-            if (isDeleteOrClearVerb(low) && !low.contains("ekle") && !low.contains("yerine")) {
+            if (!forceAdd && isDeleteOrClearVerb(low) && !low.contains("ekle") && !low.contains("yerine")) {
                 return null;
             }
-            if (low.contains("neler var") || low.contains("goster") || low.contains("listele") || low.contains("kac tane")) {
+            if (!forceAdd && (low.contains("neler var") || low.contains("goster") || low.contains("listele") || low.contains("kac tane"))) {
                 return null;
             }
             Calendar cal = Calendar.getInstance();
@@ -3144,10 +3226,12 @@ public class M11AssistantEngine {
             List<String> times = extractTurkishTimes(msg, cal);
             if (!times.isEmpty()) hasTimeSignal = true;
 
-            boolean wantsReminder = hasTimeSignal || low.contains("hatirlat") || low.contains("ekle") || low.contains("unutma") || low.contains("alarm");
+            boolean wantsReminder = forceAdd || hasTimeSignal || isReminderAddIntent(msg, low);
             if (!wantsReminder) return null;
 
-            if (times.isEmpty()) {
+            boolean wantsTimeless = low.contains("saatsiz") || low.contains("alarmsiz")
+                    || low.contains("saat yok") || low.contains("alarm yok");
+            if (times.isEmpty() && !wantsTimeless) {
                 if (fmtDate(cal).equals(fmtDate(Calendar.getInstance()))) {
                     cal.add(Calendar.MINUTE, 15);
                     times.add(fmtHm(cal));
@@ -3167,7 +3251,9 @@ public class M11AssistantEngine {
             for (String t : times) tArr.put(t);
             p.put("times", tArr);
             p.put("repeat", repeat);
-            p.put("cat", low.contains("ilac") || low.contains("acil") ? "urgent" : (low.contains("ders") || low.contains("toplanti") ? "work" : "personal"));
+            p.put("cat", low.contains("ilac") || low.contains("acil") ? "urgent"
+                    : (low.contains("ders") || low.contains("toplanti") ? "work"
+                    : (low.contains("market") || low.contains("alisveris") ? "shop" : "personal")));
             p.put("sendToWatch", true);
             return p;
         } catch (Exception ignored) {
@@ -3195,6 +3281,24 @@ public class M11AssistantEngine {
         return sanitizePlansArray(raw, null);
     }
 
+    private static String optCleanStr(JSONObject o, String key) {
+        if (o == null || !o.has(key) || o.isNull(key)) return "";
+        String v = o.optString(key, "").trim();
+        String low = v.toLowerCase(Locale.ROOT);
+        if (low.equals("null") || low.equals("undefined") || low.equals("none") || low.equals("n/a") || low.equals("...")) {
+            return "";
+        }
+        return v;
+    }
+
+    private static String normalizeIsoDateOrFallback(String rawDate, String fallbackIso) {
+        if (rawDate == null) return fallbackIso;
+        Matcher m = Pattern.compile("^(20\\d{2})-(0?[1-9]|1[0-2])-(0?[1-9]|[12]\\d|3[01])$").matcher(rawDate.trim());
+        if (!m.matches()) return fallbackIso;
+        return String.format(Locale.ROOT, "%s-%02d-%02d",
+                m.group(1), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)));
+    }
+
     private static JSONArray sanitizePlansArray(JSONArray raw, String originalUserMsg) {
         JSONArray out = new JSONArray();
         if (raw == null) return out;
@@ -3202,17 +3306,20 @@ public class M11AssistantEngine {
         Calendar extractedFromMsg = Calendar.getInstance();
         boolean msgHadExplicitDate = originalUserMsg != null && extractTurkishExplicitDate(originalUserMsg, extractedFromMsg);
         String msgDateIso = fmtDate(extractedFromMsg);
-        String msgDayPeriod = originalUserMsg != null ? detectTurkishDayPeriod(foldTr(originalUserMsg)) : "";
+        String msgLow = originalUserMsg != null ? foldTr(originalUserMsg) : "";
+        String msgDayPeriod = !msgLow.isEmpty() ? detectTurkishDayPeriod(msgLow) : "";
         List<String> msgExtractedTimes = originalUserMsg != null ? extractTurkishTimes(originalUserMsg, Calendar.getInstance()) : new ArrayList<>();
+        boolean msgWantsTimeless = msgLow.contains("saatsiz") || msgLow.contains("alarmsiz")
+                || msgLow.contains("saat yok") || msgLow.contains("alarm yok");
 
         for (int i = 0; i < raw.length(); i++) {
             JSONObject p = raw.optJSONObject(i);
             if (p == null) continue;
-            String rawTitle = p.optString("title", "").trim();
-            if (rawTitle.isEmpty()) rawTitle = p.optString("name", "").trim();
-            if (rawTitle.isEmpty()) rawTitle = p.optString("task", "").trim();
-            if (rawTitle.isEmpty()) rawTitle = p.optString("label", "").trim();
-            if (rawTitle.isEmpty()) rawTitle = p.optString("text", "").trim();
+            String rawTitle = optCleanStr(p, "title");
+            if (rawTitle.isEmpty()) rawTitle = optCleanStr(p, "name");
+            if (rawTitle.isEmpty()) rawTitle = optCleanStr(p, "task");
+            if (rawTitle.isEmpty()) rawTitle = optCleanStr(p, "label");
+            if (rawTitle.isEmpty()) rawTitle = optCleanStr(p, "text");
             if (rawTitle.isEmpty() && originalUserMsg != null) rawTitle = cleanPlanTitle(originalUserMsg);
             if (rawTitle.isEmpty()) rawTitle = "Hatırlatma";
             try {
@@ -3226,8 +3333,7 @@ public class M11AssistantEngine {
                     title = !fromMsg.isEmpty() ? fromMsg : "Hatırlatma";
                 }
 
-                String d = p.optString("date", today).trim();
-                if (d.length() != 10) d = today;
+                String d = normalizeIsoDateOrFallback(optCleanStr(p, "date"), today);
                 if (d.equals(today)) {
                     if (titleHadDate && !fmtDate(titleDateCal).equals(today)) {
                         d = fmtDate(titleDateCal);
@@ -3236,13 +3342,15 @@ public class M11AssistantEngine {
                     }
                 }
 
+                String cat = optCleanStr(p, "cat");
+                if (cat.isEmpty()) cat = "personal";
                 JSONObject clean = new JSONObject();
                 clean.put("title", title);
-                clean.put("note", p.optString("note", "").trim());
-                clean.put("date", d);
+                clean.put("note", optCleanStr(p, "note"));
                 JSONArray ts = p.optJSONArray("times");
                 if (ts == null) {
-                    String singleT = p.optString("time", p.optString("times", "")).trim();
+                    String singleT = optCleanStr(p, "time");
+                    if (singleT.isEmpty()) singleT = optCleanStr(p, "times");
                     if (!singleT.isEmpty()) {
                         ts = new JSONArray();
                         for (String part : singleT.split("[,;\\s]+")) {
@@ -3251,7 +3359,7 @@ public class M11AssistantEngine {
                     }
                 }
                 JSONArray validTs = new JSONArray();
-                if (ts != null) {
+                if (ts != null && !msgWantsTimeless) {
                     for (int k = 0; k < ts.length(); k++) {
                         String hm = ts.optString(k, "").trim().replace('.', ':');
                         if (hm.matches("^([01]?\\d|2[0-3]):[0-5]\\d$")) {
@@ -3266,27 +3374,29 @@ public class M11AssistantEngine {
                         }
                     }
                 }
-                if (validTs.length() == 0 && raw.length() == 1 && !msgExtractedTimes.isEmpty()) {
+                if (validTs.length() == 0 && raw.length() == 1 && !msgExtractedTimes.isEmpty() && !msgWantsTimeless) {
                     for (String mt : msgExtractedTimes) validTs.put(mt);
                 }
-                if (validTs.length() == 0 && raw.length() == 1 && originalUserMsg != null) {
-                    String oLow = foldTr(originalUserMsg);
-                    if (oLow.contains("hatirlat") || oLow.contains("alarm")) {
-                        if (d.equals(today)) {
-                            Calendar c15 = Calendar.getInstance();
-                            c15.add(Calendar.MINUTE, 15);
-                            validTs.put(fmtHm(c15));
-                        } else {
-                            validTs.put("09:00");
-                        }
+                // If user omitted the time (and did NOT ask for a timeless note/shopping item), assign a sensible default alarm time so it ALWAYS saves & notifies!
+                if (validTs.length() == 0 && raw.length() == 1 && !msgWantsTimeless
+                        && !"note".equals(cat) && !"shop".equals(cat) && !msgLow.contains("not al")) {
+                    if (d.equals(today)) {
+                        Calendar c15 = Calendar.getInstance();
+                        c15.add(Calendar.MINUTE, 15);
+                        d = fmtDate(c15);
+                        validTs.put(fmtHm(c15));
+                    } else {
+                        validTs.put("09:00");
                     }
                 }
+                clean.put("date", d);
                 clean.put("times", validTs);
-                clean.put("repeat", p.optString("repeat", "once"));
+                String rep = optCleanStr(p, "repeat");
+                clean.put("repeat", rep.isEmpty() ? "once" : rep);
                 if (p.optJSONArray("weekdays") != null) clean.put("weekdays", p.optJSONArray("weekdays"));
-                clean.put("cat", p.optString("cat", "personal"));
-                if (p.has("sourceKey")) clean.put("sourceKey", p.optString("sourceKey"));
-                if (p.has("tone")) clean.put("tone", p.optString("tone"));
+                clean.put("cat", cat);
+                if (p.has("sourceKey") && !p.isNull("sourceKey")) clean.put("sourceKey", p.optString("sourceKey"));
+                if (p.has("tone") && !p.isNull("tone")) clean.put("tone", p.optString("tone"));
                 if (p.has("autoDelete")) clean.put("autoDelete", p.optBoolean("autoDelete", false));
                 clean.put("sendToWatch", p.optBoolean("sendToWatch", true));
                 out.put(clean);

@@ -56,29 +56,29 @@ jobs:
       - name: Prepare Release Files
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v35.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v36.apk
           cp android/app/build/outputs/apk/release/app-release.apk dist/Meleven-Plan.apk
-          (cd dist && zip -9 MelevenPlan-v35-APK.zip MelevenPlan-v35.apk)
+          (cd dist && zip -9 MelevenPlan-v36-APK.zip MelevenPlan-v36.apk)
           ls -lh dist/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Meleven-Plan-v35.0-APK
+          name: Meleven-Plan-v36.0-APK
           path: dist/
 
-      - name: Publish Clean v35.0 GitHub Release
+      - name: Publish Clean v36.0 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v35.0
-          name: Meleven Plan v35.0 — Android APK (Tarihe Göre Silme + Görev Silme + Güvenilir Ekleme)
+          tag_name: v36.0
+          name: Meleven Plan v36.0 — Android APK (Tek Komutla Eksiksiz Hatırlatma Ekleme)
           body: |
-            ## Meleven Plan v35.0 — Tarihe Göre Silme, Doğru Görev Kaldırma & Kesintisiz Ekleme
-            - **Tarih Söyleyerek Silme:** *"6 Ocak'taki bütün hatırlatmaları sil"*, *"15.02.2027 planlarını temizle"*, *"Cuma günkü hatırlatmaları sil"* komutları o tarihteki tüm hatırlatmaları (günlük rutinlerine dokunmadan!) tek hamlede temizler ve `↩ Geri Al` sunar.
-            - **Görev Silme Tamamen Düzeltildi:** *"Az önce eklediğin görevi sil"*, *"Beşiktaş görevini kaldır"*, *"Tüm görevleri sil"* artık **asla hatırlatmaları silmez**; doğrudan M11 Görevler listesinden (Türkçe harf/ek duyarsız eşleşme + son eklenen görev hafızasıyla) hedef görevi kaldırır!
-            - **Kesintisiz Hatırlatma Ekleme (`ADD_PLAN` Koruma Ağı):** Ücretsiz yapay zeka modeli JSON aksiyonunu unutsa veya farklı anahtar (`name`/`time`/`CREATE_REMINDER`) kullansa bile M11 otomatik olarak hatırlatmayı temiz başlık, doğru tarih ve doğru sabah/akşam saatiyle kesin ekler.
+            ## Meleven Plan v36.0 — Eksik Bilgiyle Anında Hatırlatma Ekleme
+            - **Sadece "Hatırlatma Ekle" Deseniz Bile Ekler:** Saat, tarih veya isim söylemediğinizde M11 artık *"Saat kaçta olsun?"* diye sormaz veya boş form açmaz — eksik alanları akıllı varsayılanlarla doldurup (bugün +15 dk, başka bir günse 09:00, başlıksızsa *"Hatırlatma"*) anında kaydeder!
+            - **Saatsiz & Hızlı Güncelleme Desteği:** *"Saatsiz Melih hatırlatma ekle"* ile alarsız kayıt oluşturabilir; ekledikten hemen sonra *"Adını Melih yap"*, *"Saatini akşam 8 yap"* veya *"Tarihini 6 Ocak yap"* diyerek tek cümlede güncelleyebilirsiniz.
+            - **Manuel + Ekranı da Esnek:** `+` ekranında başlık yazmadan bile doğrudan kaydedebilirsiniz (varsa notun ilk satırını, yoksa *"Hatırlatma"* adını otomatik verir).
           files: |
-            dist/MelevenPlan-v35.apk
-            dist/MelevenPlan-v35-APK.zip
+            dist/MelevenPlan-v36.apk
+            dist/MelevenPlan-v36-APK.zip
             dist/Meleven-Plan.apk
           make_latest: true
