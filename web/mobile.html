@@ -888,8 +888,8 @@
   <!-- NATIVE APK AUTO-UPDATE BANNER -->
   <div id="apkUpgradeBanner" class="banner hidden">
     <div class="banner-txt">
-      <div id="apkBannerTitle">⚡ Yeni v32.0 Güncellemesi Hazır!</div>
-      <span id="apkBannerSub">Sessiz Anlık Arayüz OTA (APK Kurulumu Olmadan!) + M11 Tam Uygulama Kontrolü!</span>
+      <div id="apkBannerTitle">⚡ Yeni v33.0 Güncellemesi Hazır!</div>
+      <span id="apkBannerSub">M11 Temiz Hatırlatma Başlığı &amp; Tarih Algılama + Sonsuz Dönen Saat/Dakika Çarkı (23→00 / 59→00)!</span>
       <div id="apkProgTrack" class="upd-prog-track hidden"><div id="apkProgFill" class="upd-prog-fill"></div></div>
     </div>
     <button id="apkBannerBtn" class="btn primary" style="padding:7px 11px;font-size:11px;white-space:nowrap;" onclick="installNativeApk()">⬆ Yükle</button>
@@ -1783,6 +1783,8 @@
     let editId = null, draftCat = "personal", draftRepeat = "once", draftTone = "chime", draftTimes = [], draftImages = [], draftDayMode = "today";
     let tpHour = 18, tpMin = 0, toastTmr = null, firedSlots = new Set(), lastTickMinute = "";
     const WHEEL_ROW_H = 40;
+    const WHEEL_LOOPS = 5;
+    const WHEEL_MID_LOOP = 2;
     let wheelBuilt = false, wheelLinkedToFirst = true, wheelProgrammaticUntil = 0;
     let wheelScrollTmrs = { h: null, m: null };
 
@@ -3520,21 +3522,28 @@
       renderEmails();
     }
 
-    // ===== COMPOSER & SCROLLABLE WHEEL TIME PICKER =====
+    // ===== COMPOSER & INFINITE CIRCULAR SCROLLABLE WHEEL TIME PICKER (23->00 & 59->00) =====
     function initTimeWheels() {
       if (wheelBuilt) return;
       const wh = $("wheelH"), wm = $("wheelM");
       if (!wh || !wm) return;
+
       let hHtml = `<div class="wheel-spacer"></div>`;
-      for (let i = 0; i < 24; i++) {
-        hHtml += `<div class="wheel-item" data-v="${i}" onclick="tapWheelVal('h',${i})">${String(i).padStart(2, "0")}</div>`;
+      for (let loop = 0; loop < WHEEL_LOOPS; loop++) {
+        for (let i = 0; i < 24; i++) {
+          const absIdx = loop * 24 + i;
+          hHtml += `<div class="wheel-item" data-v="${i}" data-abs="${absIdx}" onclick="tapWheelVal('h',${i},${absIdx})">${String(i).padStart(2, "0")}</div>`;
+        }
       }
       hHtml += `<div class="wheel-spacer"></div>`;
       wh.innerHTML = hHtml;
 
       let mHtml = `<div class="wheel-spacer"></div>`;
-      for (let i = 0; i < 60; i++) {
-        mHtml += `<div class="wheel-item" data-v="${i}" onclick="tapWheelVal('m',${i})">${String(i).padStart(2, "0")}</div>`;
+      for (let loop = 0; loop < WHEEL_LOOPS; loop++) {
+        for (let i = 0; i < 60; i++) {
+          const absIdx = loop * 60 + i;
+          mHtml += `<div class="wheel-item" data-v="${i}" data-abs="${absIdx}" onclick="tapWheelVal('m',${i},${absIdx})">${String(i).padStart(2, "0")}</div>`;
+        }
       }
       mHtml += `<div class="wheel-spacer"></div>`;
       wm.innerHTML = mHtml;
@@ -3560,19 +3569,30 @@
       }
     }
 
+    function jumpWheelSilent(el, targetTop) {
+      if (!el) return;
+      wheelProgrammaticUntil = Date.now() + 90;
+      const prevSnap = el.style.scrollSnapType;
+      el.style.scrollSnapType = "none";
+      el.scrollTop = targetTop;
+      void el.offsetHeight;
+      el.style.scrollSnapType = prevSnap || "";
+    }
+
     function syncWheelsToTime(h, m, smooth = false) {
       initTimeWheels();
       tpHour = ((Number(h) || 0) % 24 + 24) % 24;
       tpMin = ((Number(m) || 0) % 60 + 60) % 60;
-      wheelProgrammaticUntil = Date.now() + (smooth ? 380 : 180);
+      const hTop = (WHEEL_MID_LOOP * 24 + tpHour) * WHEEL_ROW_H;
+      const mTop = (WHEEL_MID_LOOP * 60 + tpMin) * WHEEL_ROW_H;
       const wh = $("wheelH"), wm = $("wheelM");
-      if (wh) {
-        try { wh.scrollTo({ top: tpHour * WHEEL_ROW_H, behavior: smooth ? "smooth" : "auto" }); }
-        catch { wh.scrollTop = tpHour * WHEEL_ROW_H; }
-      }
-      if (wm) {
-        try { wm.scrollTo({ top: tpMin * WHEEL_ROW_H, behavior: smooth ? "smooth" : "auto" }); }
-        catch { wm.scrollTop = tpMin * WHEEL_ROW_H; }
+      if (smooth) {
+        wheelProgrammaticUntil = Date.now() + 360;
+        if (wh) { try { wh.scrollTo({ top: hTop, behavior: "smooth" }); } catch { wh.scrollTop = hTop; } }
+        if (wm) { try { wm.scrollTo({ top: mTop, behavior: "smooth" }); } catch { wm.scrollTop = mTop; } }
+      } else {
+        jumpWheelSilent(wh, hTop);
+        jumpWheelSilent(wm, mTop);
       }
       updateWheelHighlight();
     }
@@ -3594,30 +3614,60 @@
       if (Date.now() < wheelProgrammaticUntil) return;
       const el = unit === "h" ? $("wheelH") : $("wheelM");
       if (!el) return;
-      const maxVal = unit === "h" ? 23 : 59;
-      const idx = Math.max(0, Math.min(maxVal, Math.round(el.scrollTop / WHEEL_ROW_H)));
+      const count = unit === "h" ? 24 : 60;
+      const totalRows = count * WHEEL_LOOPS;
+      const rawIdx = Math.max(0, Math.min(totalRows - 1, Math.round(el.scrollTop / WHEEL_ROW_H)));
+      const val = ((rawIdx % count) + count) % count;
       const prev = unit === "h" ? tpHour : tpMin;
-      if (idx !== prev) {
-        if (unit === "h") tpHour = idx;
-        else tpMin = idx;
+
+      // Keep scrolling completely endless even during super-fast multi-loop flings
+      if (rawIdx < Math.floor(count * 0.5)) {
+        jumpWheelSilent(el, el.scrollTop + count * 2 * WHEEL_ROW_H);
+      } else if (rawIdx >= totalRows - Math.floor(count * 0.5)) {
+        jumpWheelSilent(el, el.scrollTop - count * 2 * WHEEL_ROW_H);
+      }
+
+      if (val !== prev) {
+        if (unit === "h") tpHour = val;
+        else tpMin = val;
         applyWheelSelectionToDraft(true);
       }
+
       clearTimeout(wheelScrollTmrs[unit]);
       wheelScrollTmrs[unit] = setTimeout(() => {
         if (Date.now() < wheelProgrammaticUntil) return;
-        const snapped = Math.max(0, Math.min(maxVal, Math.round(el.scrollTop / WHEEL_ROW_H)));
-        if (Math.abs(el.scrollTop - snapped * WHEEL_ROW_H) > 1) {
-          wheelProgrammaticUntil = Date.now() + 180;
-          try { el.scrollTo({ top: snapped * WHEEL_ROW_H, behavior: "smooth" }); }
-          catch { el.scrollTop = snapped * WHEEL_ROW_H; }
+        const curRaw = Math.max(0, Math.min(totalRows - 1, Math.round(el.scrollTop / WHEEL_ROW_H)));
+        const curVal = ((curRaw % count) + count) % count;
+        const centerIdx = WHEEL_MID_LOOP * count + curVal;
+        if (Math.abs(el.scrollTop - curRaw * WHEEL_ROW_H) > 1) {
+          wheelProgrammaticUntil = Date.now() + 170;
+          try { el.scrollTo({ top: curRaw * WHEEL_ROW_H, behavior: "smooth" }); }
+          catch { el.scrollTop = curRaw * WHEEL_ROW_H; }
+          if (curRaw !== centerIdx) {
+            setTimeout(() => jumpWheelSilent(el, centerIdx * WHEEL_ROW_H), 185);
+          }
+        } else if (curRaw !== centerIdx) {
+          // Pixel-identical invisible recenter back into middle loop (ready to wrap both ways!)
+          jumpWheelSilent(el, centerIdx * WHEEL_ROW_H);
         }
-      }, 110);
+      }, 135);
     }
 
-    function tapWheelVal(unit, val) {
+    function tapWheelVal(unit, val, absIdx) {
+      const count = unit === "h" ? 24 : 60;
+      const el = unit === "h" ? $("wheelH") : $("wheelM");
       if (unit === "h") tpHour = val;
       else tpMin = val;
-      syncWheelsToTime(tpHour, tpMin, true);
+      const targetIdx = typeof absIdx === "number" ? absIdx : (WHEEL_MID_LOOP * count + val);
+      const centerIdx = WHEEL_MID_LOOP * count + val;
+      wheelProgrammaticUntil = Date.now() + 280;
+      if (el) {
+        try { el.scrollTo({ top: targetIdx * WHEEL_ROW_H, behavior: "smooth" }); }
+        catch { el.scrollTop = targetIdx * WHEEL_ROW_H; }
+        if (targetIdx !== centerIdx) {
+          setTimeout(() => jumpWheelSilent(el, centerIdx * WHEEL_ROW_H), 300);
+        }
+      }
       applyWheelSelectionToDraft(true);
     }
 

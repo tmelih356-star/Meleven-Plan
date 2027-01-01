@@ -56,28 +56,29 @@ jobs:
       - name: Prepare Release Files
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v32.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v33.apk
           cp android/app/build/outputs/apk/release/app-release.apk dist/Meleven-Plan.apk
-          (cd dist && zip -9 MelevenPlan-v32-APK.zip MelevenPlan-v32.apk)
+          (cd dist && zip -9 MelevenPlan-v33-APK.zip MelevenPlan-v33.apk)
           ls -lh dist/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Meleven-Plan-v32.0-APK
+          name: Meleven-Plan-v33.0-APK
           path: dist/
 
-      - name: Publish Clean v32.0 GitHub Release
+      - name: Publish Clean v33.0 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v32.0
-          name: Meleven Plan v32.0 — Android APK (Sessiz Anlık Arayüz OTA + M11 Tam Kontrol)
+          tag_name: v33.0
+          name: Meleven Plan v33.0 — Android APK (Temiz M11 Başlık/Tarih + Sonsuz Dönen Saat/Dakika Çarkı)
           body: |
-            ## Meleven Plan v32.0 — Önbelleksiz Sessiz Arayüz OTA Önceliği + M11 Tam Kontrol
-            - **Arayüz Güncellemelerinde Sıfır APK Kurulumu & Sıfır Play Taraması:** Güncelleyici artık anlık önbelleksiz `ota.json` kontrolü yapar; yalnızca gerçek Android/Java değişikliği gerektiğinde APK indirir. Tüm tasarım, arayüz ve JS iyileştirmeleri uygulama içinde 1 saniyede sessizce uygulanır!
-            - **M11 Tam Uygulama Kontrolü (30+ araç), Sabit Görevler Çubuğu, Akıllı Bağlam Hafızası ve Özel Sesli Sohbet** eksiksiz dahil!
+            ## Meleven Plan v33.0 — Temiz Hatırlatma Başlığı/Tarih & Sonsuz Dönen Saat Çarkı
+            - **Temiz Hatırlatma Başlığı (`Melih adında` → `Melih`):** M11 artık `adında`, `isminde`, `diye`, `tarihinde`, `o tarihte`, `15 Ocak`, `saat 18:00` gibi ekleri başlıktan otomatik ayıklayıp gerçek tarih/saat alanlarına yazar.
+            - **Tam Türkçe Tarih Algılama:** `15 Ocak`, `20 Mart 2027`, `10.02.2027`, `cuma günü`, `3 gün sonra`, `haftaya` gibi tüm tarihleri doğrudan doğru güne kaydeder; tarih asla hatırlatma ismi olarak yazılmaz!
+            - **Sonsuz Dönen Saat & Dakika Çarkı:** Saat kaydırma çarkı `23`'ten sonra `00` olarak (geriye doğru `00`'dan `23`'e), dakika çarkı da `59`'dan sonra `00` olarak (ve geriye `00`'dan `59`'a) kesintisiz döngüyle devam eder!
           files: |
-            dist/MelevenPlan-v32.apk
-            dist/MelevenPlan-v32-APK.zip
+            dist/MelevenPlan-v33.apk
+            dist/MelevenPlan-v33-APK.zip
             dist/Meleven-Plan.apk
           make_latest: true

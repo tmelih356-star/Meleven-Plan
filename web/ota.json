@@ -1,8 +1,8 @@
 {
-  "uiVersion": "32.0.0",
-  "minApkCode": 320,
-  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v32.0/MelevenPlan-v32.apk",
-  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v32.0",
+  "uiVersion": "33.0.0",
+  "minApkCode": 330,
+  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v33.0/MelevenPlan-v33.apk",
+  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v33.0",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v32.0: Önbelleksiz Sessiz Arayüz OTA önceliği (arayüz güncellemelerinde artık APK kurulumu ve Play taraması çıkmaz!) + M11 Tam Uygulama Kontrolü!"
+  "notes": "Meleven Plan v33.0: M11 temiz hatırlatma adı & tam Türkçe tarih ayrıştırma ('Melih adında' -> 'Melih', tarih başlığa karışmaz!) + sonsuz dönen saat/dakika kaydırma çarkı (23→00 ve 59→00)!"
 }

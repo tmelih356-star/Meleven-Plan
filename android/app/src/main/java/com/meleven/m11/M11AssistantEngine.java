@@ -187,7 +187,7 @@ public class M11AssistantEngine {
                 if (minsBefore < 0 || minsBefore > 180) minsBefore = 15;
 
                 if ("ADD_PLAN".equals(type)) {
-                    JSONArray one = sanitizePlansArray(new JSONArray().put(act));
+                    JSONArray one = sanitizePlansArray(new JSONArray().put(act), msg);
                     for (int k = 0; k < one.length(); k++) plansToAdd.put(one.optJSONObject(k));
                 } else if ("EDIT_PLAN".equals(type) || "COMPLETE_PLAN".equals(type)
                         || "DELETE_PLAN".equals(type) || "CLEAR_PLANS".equals(type)
@@ -546,7 +546,7 @@ public class M11AssistantEngine {
                 + "ALTIN ZEKÂ VE KONTROL KURALLARI:\n"
                 + "1. BAĞLAM VE ZAMİR ZEKÂSI (ASLA İSİM SORMA!): Kullanıcı 'az önce eklediğimizi sil', 'onu sil', 'bunu 21:00 yap', 'onu 20 dk ertele', 'onu tamamla', 'notuna şunu ekle', 'geri al' dediğinde ASLA 'hangi hatırlatma, ismini yaz' DEME! SON EKLENEN PLAN(LAR) ve sohbet geçmişine bakıp doğrudan `scope: \"last_added\"` (veya exact plan id) ile işlemi HEMEN yap!\n"
                 + "2. TAM UYGULAMA KONTROLÜ: Kullanıcının uygulamada elle yapabildiği HER ŞEYİ tek mesajda yap (plan ekle/düzenle/ertele/tamamla/sil/temizle/geri al, e-posta oku/ara/okundu yap/sil/süre ayarla, akıllı saat durumu/bağla/test, tema/renk/ses/titreşim/sesli yanıt/çeviri ayarları, takvim tarihine git, sekmelere geç, görevleri duraklat/tara/sil, bildirim kasası, güncelleme, yedekleme). Aynı mesajda birden fazla şey istenirse HEPSİNİ actions dizisine koy!\n"
-                + "3. HATIRLATMA SİLME/TEMİZLEME: Sil/temizle/kaldır/iptal isteğinde ASLA ADD_PLAN kullanma! Toplu temizlikte CLEAR_PLANS, belirli veya az önceki planda DELETE_PLAN kullan.\n"
+                + "3. TEMİZ BAŞLIK & TARİH KURALI (ÇOK ÖNEMLİ!): ADD_PLAN oluştururken `title` alanına SADECE saf görev/başlık adını yaz! ASLA 'adında', 'isminde', 'diye', 'başlıklı', 'tarihinde', 'o tarihte', 'yarın', '15 Ocak', 'saat 18:00', 'hatırlatma' kelimelerini `title` içine koyma! Tarih mutlaka `date` ('YYYY-MM-DD') alanına, saat mutlaka `times` (['HH:MM']) alanına yazılır. Örnek: '15 Ocak'ta Melih adında saat 18:00 hatırlatma ekle' -> title:'Melih', date:'2027-01-15', times:['18:00']. Sil/temizle/kaldır/iptal isteğinde ASLA ADD_PLAN kullanma!\n"
                 + "4. DERİN ZEKA & SOHBET: Analiz, program oluşturma, özetleme, kodlama, matematik, tavsiye, yazı veya karmaşık sorularda yüzeysel kalma — net, derin, yapılandırılmış, gerçekten amiral gemisi kalitesinde Türkçe yanıt ver!\n"
                 + "5. CANLI VERİ: Güncel olay/gündem -> GET_AGENDA/TRACK_AGENDA, maç -> TRACK_TEAM, YouTube -> TRACK_YOUTUBE, e-posta -> CHECK_EMAILS/SEARCH_EMAILS/READ_EMAIL/MARK_EMAIL_READ/DELETE_EMAIL, güncel internet bilgisi -> WEB_SEARCH.";
     }
@@ -2635,6 +2635,146 @@ public class M11AssistantEngine {
         return d;
     }
 
+    private static final String[] TR_MONTH_KEYS = {
+            "ocak", "subat", "mart", "nisan", "mayis", "haziran",
+            "temmuz", "agustos", "eylul", "ekim", "kasim", "aralik"
+    };
+
+    private static boolean extractTurkishExplicitDate(String rawMsg, Calendar cal) {
+        if (rawMsg == null || rawMsg.trim().isEmpty()) return false;
+        String low = foldTr(rawMsg);
+        Calendar now = Calendar.getInstance();
+
+        // 1) Relative days / weeks ("3 gün sonra", "2 hafta sonra", "yarın", "öbür gün")
+        Matcher mDays = Pattern.compile("\\b(\\d{1,3})\\s*gun\\s*sonra\\b").matcher(low);
+        if (mDays.find()) {
+            cal.add(Calendar.DAY_OF_YEAR, Integer.parseInt(mDays.group(1)));
+            return true;
+        }
+        Matcher mWeeks = Pattern.compile("\\b(\\d{1,2})\\s*hafta\\s*sonra\\b").matcher(low);
+        if (mWeeks.find()) {
+            cal.add(Calendar.DAY_OF_YEAR, Integer.parseInt(mWeeks.group(1)) * 7);
+            return true;
+        }
+        if (low.contains("obur gun") || low.contains("ertesi gun")) {
+            cal.add(Calendar.DAY_OF_YEAR, 2);
+            return true;
+        }
+        if (low.contains("yarin")) {
+            cal.add(Calendar.DAY_OF_YEAR, 1);
+            return true;
+        }
+
+        // 2) Turkish month name ("15 Ocak", "15 Ocak 2027", "5 Şubat'ta", "20 Mart tarihinde")
+        Matcher mTrMonth = Pattern.compile("\\b(0?[1-9]|[12]\\d|3[01])\\s+(ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik)(?:\\s+(20\\d{2}))?").matcher(low);
+        if (mTrMonth.find()) {
+            int day = Integer.parseInt(mTrMonth.group(1));
+            String monStr = mTrMonth.group(2);
+            int monIdx = -1;
+            for (int i = 0; i < TR_MONTH_KEYS.length; i++) {
+                if (TR_MONTH_KEYS[i].equals(monStr)) { monIdx = i; break; }
+            }
+            if (monIdx >= 0) {
+                int yr = mTrMonth.group(3) != null ? Integer.parseInt(mTrMonth.group(3)) : now.get(Calendar.YEAR);
+                cal.set(Calendar.YEAR, yr);
+                cal.set(Calendar.MONTH, monIdx);
+                cal.set(Calendar.DAY_OF_MONTH, Math.min(day, cal.getActualMaximum(Calendar.DAY_OF_MONTH)));
+                if (mTrMonth.group(3) == null && fmtDate(cal).compareTo(fmtDate(now)) < 0) {
+                    cal.add(Calendar.YEAR, 1);
+                }
+                return true;
+            }
+        }
+
+        // 3) ISO date ("2027-01-15")
+        Matcher mIso = Pattern.compile("\\b(20\\d{2})-(0?[1-9]|1[0-2])-(0?[1-9]|[12]\\d|3[01])\\b").matcher(low);
+        if (mIso.find()) {
+            cal.set(Calendar.YEAR, Integer.parseInt(mIso.group(1)));
+            cal.set(Calendar.MONTH, Integer.parseInt(mIso.group(2)) - 1);
+            cal.set(Calendar.DAY_OF_MONTH, Integer.parseInt(mIso.group(3)));
+            return true;
+        }
+
+        // 4) Numeric Turkish date ("15.01.2027", "15/01/2027", "15.01", avoiding "saat 10.05")
+        Matcher mNum = Pattern.compile("(?<!saat\\s)\\b(0?[1-9]|[12]\\d|3[01])[./-](0?[1-9]|1[0-2])(?:[./-](20\\d{2}))?\\b").matcher(low);
+        if (mNum.find()) {
+            int day = Integer.parseInt(mNum.group(1));
+            int mon = Integer.parseInt(mNum.group(2)) - 1;
+            int yr = mNum.group(3) != null ? Integer.parseInt(mNum.group(3)) : now.get(Calendar.YEAR);
+            // Guard against clock times like "09.10" when no year and explicitly paired with colon/time context
+            boolean looksLikeClock = mNum.group(3) == null && (low.contains("saat " + mNum.group(0)) || low.contains("sabah " + mNum.group(0)) || low.contains("aksam " + mNum.group(0)));
+            if (!looksLikeClock) {
+                cal.set(Calendar.YEAR, yr);
+                cal.set(Calendar.MONTH, mon);
+                cal.set(Calendar.DAY_OF_MONTH, Math.min(day, cal.getActualMaximum(Calendar.DAY_OF_MONTH)));
+                if (mNum.group(3) == null && fmtDate(cal).compareTo(fmtDate(now)) < 0) {
+                    cal.add(Calendar.YEAR, 1);
+                }
+                return true;
+            }
+        }
+
+        // 5) Turkish weekday name ("pazartesi", "salı", "çarşamba", "perşembe", "cuma", "cumartesi", "pazar")
+        String[] wds = {"pazar", "pazartesi", "sali", "carsamba", "persembe", "cuma", "cumartesi"};
+        for (int i = 0; i < wds.length; i++) {
+            // Check exact word so "pazar" doesn't match "pazartesi"
+            if (Pattern.compile("\\b" + wds[i] + "\\b").matcher(low).find() && !low.contains("her " + wds[i])) {
+                int targetCalDow = i + 1; // Calendar.SUNDAY=1 .. Calendar.SATURDAY=7
+                int diff = (targetCalDow - now.get(Calendar.DAY_OF_WEEK) + 7) % 7;
+                if (diff == 0) diff = 7;
+                if (low.contains("haftaya") && diff < 5) diff += 7;
+                cal.add(Calendar.DAY_OF_YEAR, diff);
+                return true;
+            }
+        }
+
+        if (low.contains("haftaya")) {
+            cal.add(Calendar.DAY_OF_YEAR, 7);
+            return true;
+        }
+        return false;
+    }
+
+    public static String cleanPlanTitle(String rawTitle) {
+        if (rawTitle == null) return "";
+        String s = rawTitle.trim();
+        if (s.isEmpty()) return "";
+
+        // 0) If user quoted a specific title ("Melih" adında / 'Melih' isminde)
+        Matcher mQuote = Pattern.compile("[\"'“”‘’]([^\"'“”‘’]{1,80})[\"'“”‘’]\\s*(?:ad[ıi]nda|isminde|ad[ıi]yla|ismiyle|diye|ba[şs]l[ıi]kl[ıi])", Pattern.CASE_INSENSITIVE).matcher(s);
+        if (mQuote.find()) {
+            String q = mQuote.group(1).trim();
+            if (!q.isEmpty()) return capitalizeTr(q);
+        }
+
+        // 1) Remove explicit dates, relative days, weekday markers & times
+        s = s.replaceAll("(?i)\\b20\\d{2}-(0?[1-9]|1[0-2])-(0?[1-9]|[12]\\d|3[01])(?:['’]?(?:da|de|ta|te|nda|nde))?\\b", " ");
+        s = s.replaceAll("(?i)\\b(0?[1-9]|[12]\\d|3[01])[./-](0?[1-9]|1[0-2])(?:[./-]20\\d{2})?(?:['’]?(?:da|de|ta|te|nda|nde))?\\b", " ");
+        s = s.replaceAll("(?i)\\b(0?[1-9]|[12]\\d|3[01])\\s+(?:ocak|[şs]ubat|mart|nisan|may[ıi]s|haziran|temmuz|a[ğg]ustos|eyl[üu]l|ekim|kas[ıi]m|aral[ıi]k)(?:\\s+20\\d{2})?(?:['’]?(?:ta|te|da|de|a|e))?\\b", " ");
+        s = s.replaceAll("(?i)\\b\\d{1,3}\\s*(?:dk|dakika|sa|saat|g[üu]n|hafta)\\s*sonra\\b", " ");
+        s = s.replaceAll("(?i)\\b(?:saat|sabah|[öo][ğg]len|ak[şs]am|gece)\\s*\\d{1,2}(?:[:.]\\d{2}|\\s*bu[çc]uk)?(?:['’]?(?:da|de|ta|te|a|e))?\\b", " ");
+        s = s.replaceAll("(?i)\\b([01]?\\d|2[0-3])[:.]\\d{2}(?:['’]?(?:da|de|ta|te|a|e))?\\b", " ");
+        s = s.replaceAll("(?i)\\b(?:her\\s+g[üu]n|hafta\\s*i[çc]i|[öo]b[üu]r\\s+g[üu]n|ertesi\\s+g[üu]n|yar[ıi]n|bug[üu]n|haftaya|bu\\s+ak[şs]am|bu\\s+gece)\\b", " ");
+        s = s.replaceAll("(?i)\\b(?:pazartesi|sal[ıi]|[çc]ar[şs]amba|per[şs]embe|cuma|cumartesi|pazar)\\s*(?:g[üu]n[üu](?:nde|ne)?)?\\b", " ");
+
+        // 2) Strip Turkish naming & date framing words ("adında", "isminde", "o tarihte", "tarihinde", "diye", "olarak", "olsun", "hatırlatma ekle")
+        s = s.replaceAll("(?i)(?:^|\\s)(?:ad[ıi]nda|isminde|ad[ıi]yla|ismiyle|ba[şs]l[ıi]kl[ıi]|ba[şs]l[ıi][ğg][ıi]yla|konulu|diye|olarak|olsun|olacak\\s+[şs]ekilde|ad[ıi]|ismi|o\\s+tarihte|o\\s+tarihde|bu\\s+tarihte|bu\\s+tarihde|tarihinde|tarihde|tarihte|tarihine|tarihli|g[üu]n[üu]nde|g[üu]n[üu]ne|hat[ıi]rlatmas[ıi]n[ıi]|hat[ıi]rlatmay[ıi]|hat[ıi]rlatma|hat[ıi]rlat|hat[ıi]rlar|alarm\\s+kur|alarm[ıi]|alarm|plan\\s+ekle|plan[ıi]|plan|ekler\\s*misin|ekle|kurar\\s*m[ıi]s[ıi]n|kur|olu[şs]tur|yapar\\s*m[ıi]s[ıi]n|yap|koy|kaydet|unutma|bana|benim\\s+i[çc]in|l[üu]tfen|bir\\s+tane|bir\\s+adet)(?=$|\\s|[.,!?;:])", " ");
+        s = s.replaceAll("(?i)^\\s*(?:bir|yeni|olan|i[çc]in|ve|ile|de|da|ta|te)\\s+", " ");
+        s = s.replaceAll("(?i)\\s+(?:olan|bir|yeni|i[çc]in|de|da|ta|te)\\s*$", " ");
+        s = s.replaceAll("(?i)(?:^|\\s)['’](?:da|de|ta|te|nda|nde|a|e)\\b", " ");
+        s = s.replaceAll("^\\s*[.,:;\\-–—'’\"!?]+\\s*", "");
+        s = s.replaceAll("\\s*[.,:;\\-–—'’\"!?]+\\s*$", "");
+        s = s.replaceAll("\\s+", " ").trim();
+
+        return s.isEmpty() ? "" : capitalizeTr(s);
+    }
+
+    private static String capitalizeTr(String s) {
+        if (s == null || s.isEmpty()) return "";
+        Locale tr = new Locale("tr", "TR");
+        return s.substring(0, 1).toUpperCase(tr) + s.substring(1);
+    }
+
     private static JSONObject parseTurkishDirectReminder(String msg) {
         try {
             String low = foldTr(msg);
@@ -2664,24 +2804,27 @@ public class M11AssistantEngine {
 
             if (low.contains("her gun")) repeat = "daily";
             else if (low.contains("hafta ici")) repeat = "weekdays";
-            else if (low.contains("yarin")) cal.add(Calendar.DAY_OF_YEAR, 1);
-            else if (low.contains("obur gun")) cal.add(Calendar.DAY_OF_YEAR, 2);
+            else {
+                if (extractTurkishExplicitDate(msg, cal)) {
+                    hasTimeSignal = true;
+                }
+            }
 
             if (times.isEmpty()) {
-                Matcher mHm = Pattern.compile("\\b([01]?\\d|2[0-3])[:.]([0-5]\\d)\\b").matcher(low);
+                Matcher mHm = Pattern.compile("\\b([01]?\\d|2[0-3]):([0-5]\\d)\\b").matcher(low);
                 while (mHm.find()) {
                     times.add(String.format(Locale.ROOT, "%02d:%02d", Integer.parseInt(mHm.group(1)), Integer.parseInt(mHm.group(2))));
                     hasTimeSignal = true;
                 }
             }
             if (times.isEmpty()) {
-                Matcher mSaat = Pattern.compile("(saat|sabah|oglen|aksam|gece)\\s*(\\d{1,2})(\\s*bucuk)?").matcher(low);
+                Matcher mSaat = Pattern.compile("(saat|sabah|oglen|aksam|gece)\\s*(\\d{1,2})(?:[:.](\\d{2})|(\\s*bucuk))?").matcher(low);
                 if (mSaat.find()) {
                     String part = mSaat.group(1);
                     int h = Integer.parseInt(mSaat.group(2));
-                    int m = mSaat.group(3) != null ? 30 : 0;
+                    int m = mSaat.group(3) != null ? Integer.parseInt(mSaat.group(3)) : (mSaat.group(4) != null ? 30 : 0);
                     if (("aksam".equals(part) || "gece".equals(part)) && h >= 1 && h <= 11) h += 12;
-                    if (h >= 0 && h <= 23) {
+                    if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
                         times.add(String.format(Locale.ROOT, "%02d:%02d", h, m));
                         hasTimeSignal = true;
                     }
@@ -2692,15 +2835,16 @@ public class M11AssistantEngine {
             if (!wantsReminder) return null;
 
             if (times.isEmpty()) {
-                cal.add(Calendar.MINUTE, 15);
-                times.add(fmtHm(cal));
+                if (fmtDate(cal).equals(fmtDate(Calendar.getInstance()))) {
+                    cal.add(Calendar.MINUTE, 15);
+                    times.add(fmtHm(cal));
+                } else {
+                    times.add("09:00");
+                }
             }
 
-            String title = msg.replaceAll("(?i)(bana|lütfen|lutfen|hatırlat|hatirlat|hatırlar|alarm kur|plan ekle|ekle|unutma|yarın|yarin|bugün|bugun|öbür gün|her gün|her gun|hafta içi|hafta ici|\\d{1,3}\\s*(dk|dakika|sa|saat)\\s*sonra|(saat|sabah|öğlen|oglen|akşam|aksam|gece)\\s*\\d{1,2}(\\s*buçuk|bucuk)?['’]?(da|de|ta|te)?|\\b\\d{1,2}[:.]\\d{2}['’]?(da|de|ta|te)?)", "")
-                    .replaceAll("\\s+", " ")
-                    .trim();
-            if (title.length() < 2) title = msg.trim();
-            title = Character.toUpperCase(title.charAt(0)) + title.substring(1);
+            String title = cleanPlanTitle(msg);
+            if (title.isEmpty()) title = "Hatırlatma";
 
             JSONObject p = new JSONObject();
             p.put("title", title);
@@ -2735,20 +2879,47 @@ public class M11AssistantEngine {
     }
 
     private static JSONArray sanitizePlansArray(JSONArray raw) {
+        return sanitizePlansArray(raw, null);
+    }
+
+    private static JSONArray sanitizePlansArray(JSONArray raw, String originalUserMsg) {
         JSONArray out = new JSONArray();
         if (raw == null) return out;
         String today = fmtDate(Calendar.getInstance());
+        Calendar extractedFromMsg = Calendar.getInstance();
+        boolean msgHadExplicitDate = originalUserMsg != null && extractTurkishExplicitDate(originalUserMsg, extractedFromMsg);
+        String msgDateIso = fmtDate(extractedFromMsg);
+
         for (int i = 0; i < raw.length(); i++) {
             JSONObject p = raw.optJSONObject(i);
             if (p == null) continue;
-            String title = p.optString("title", "").trim();
-            if (title.isEmpty()) continue;
+            String rawTitle = p.optString("title", "").trim();
+            if (rawTitle.isEmpty()) continue;
             try {
+                // Also extract explicit date if LLM accidentally dumped the date inside the title instead of the date field!
+                Calendar titleDateCal = Calendar.getInstance();
+                boolean titleHadDate = extractTurkishExplicitDate(rawTitle, titleDateCal);
+                String title = cleanPlanTitle(rawTitle);
+                if (title.isEmpty()) {
+                    // Fallback: if LLM put only a date in title, try cleaning original user message
+                    String fromMsg = originalUserMsg != null ? cleanPlanTitle(originalUserMsg) : "";
+                    title = !fromMsg.isEmpty() ? fromMsg : "Hatırlatma";
+                }
+
+                String d = p.optString("date", today).trim();
+                if (d.length() != 10) d = today;
+                if (d.equals(today)) {
+                    if (titleHadDate && !fmtDate(titleDateCal).equals(today)) {
+                        d = fmtDate(titleDateCal);
+                    } else if (raw.length() == 1 && msgHadExplicitDate && !msgDateIso.equals(today)) {
+                        d = msgDateIso;
+                    }
+                }
+
                 JSONObject clean = new JSONObject();
                 clean.put("title", title);
                 clean.put("note", p.optString("note", "").trim());
-                String d = p.optString("date", today).trim();
-                clean.put("date", d.length() == 10 ? d : today);
+                clean.put("date", d);
                 JSONArray ts = p.optJSONArray("times");
                 JSONArray validTs = new JSONArray();
                 if (ts != null) {
@@ -2765,6 +2936,8 @@ public class M11AssistantEngine {
                 if (p.optJSONArray("weekdays") != null) clean.put("weekdays", p.optJSONArray("weekdays"));
                 clean.put("cat", p.optString("cat", "personal"));
                 if (p.has("sourceKey")) clean.put("sourceKey", p.optString("sourceKey"));
+                if (p.has("tone")) clean.put("tone", p.optString("tone"));
+                if (p.has("autoDelete")) clean.put("autoDelete", p.optBoolean("autoDelete", false));
                 clean.put("sendToWatch", p.optBoolean("sendToWatch", true));
                 out.put(clean);
             } catch (Exception ignored) {}
