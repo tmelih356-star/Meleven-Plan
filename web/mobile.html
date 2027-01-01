@@ -888,8 +888,8 @@
   <!-- NATIVE APK AUTO-UPDATE BANNER -->
   <div id="apkUpgradeBanner" class="banner hidden">
     <div class="banner-txt">
-      <div id="apkBannerTitle">⚡ Yeni v34.0 Güncellemesi Hazır!</div>
-      <span id="apkBannerSub">M11 Sabah/Akşam/Gece Saat Anlama + Sesli Dolgu (eee/aaa/şey) Filtresi!</span>
+      <div id="apkBannerTitle">⚡ Yeni v35.0 Güncellemesi Hazır!</div>
+      <span id="apkBannerSub">Tarihe Göre Hatırlatma Silme (6 Ocak) · Görev Kaldırma Düzeltmesi · Kesintisiz Hatırlatma Ekleme!</span>
       <div id="apkProgTrack" class="upd-prog-track hidden"><div id="apkProgFill" class="upd-prog-fill"></div></div>
     </div>
     <button id="apkBannerBtn" class="btn primary" style="padding:7px 11px;font-size:11px;white-space:nowrap;" onclick="installNativeApk()">⬆ Yükle</button>
@@ -4712,20 +4712,22 @@
         } else if (t === "CLEAR_PLANS") {
           result.hadDeleteAction = true;
           const scope = String(act.scope || "all").toLowerCase();
+          const matchByDateExactFirst = (isoD) => {
+            const exact = plans.filter(p => p.date === isoD);
+            return exact.length ? exact : plans.filter(p => planOccursOn(p, isoD));
+          };
           let targets = [];
           if (scope === "all") {
             targets = [...plans];
           } else if (scope === "done") {
             targets = plans.filter(p => !!p.done);
           } else if (scope === "today") {
-            const td = todayIso();
-            targets = plans.filter(p => p.date === td || planOccursOn(p, td));
+            targets = matchByDateExactFirst(todayIso());
           } else if (scope === "tomorrow") {
             const d = new Date(); d.setDate(d.getDate() + 1);
-            const tm = isoOf(d);
-            targets = plans.filter(p => p.date === tm || planOccursOn(p, tm));
+            targets = matchByDateExactFirst(isoOf(d));
           } else if (scope === "date" && act.date) {
-            targets = plans.filter(p => p.date === act.date || planOccursOn(p, act.date));
+            targets = matchByDateExactFirst(act.date);
           } else if (scope === "category" && act.cat) {
             targets = plans.filter(p => p.cat === act.cat);
           } else {
@@ -4733,9 +4735,11 @@
           }
           if (targets.length) {
             removePlansList(targets, scope === "all");
-            result.badges.push(`🗑 ${targets.length} hatırlatma temizlendi (Geri alınabilir)`);
+            result.badges.push(scope === "date" && act.date
+              ? `🗑 ${act.date} tarihindeki ${targets.length} hatırlatma silindi (Geri alınabilir)`
+              : `🗑 ${targets.length} hatırlatma temizlendi (Geri alınabilir)`);
           } else {
-            result.failedDeletes.push(scope);
+            result.failedDeletes.push(scope === "date" && act.date ? act.date : scope);
           }
         } else if (t === "DELETE_PLAN") {
           result.hadDeleteAction = true;
@@ -4753,6 +4757,10 @@
             }
           } else {
             targets = resolveContextualTargets(act, scope === "last_added" || act.allMatches !== false);
+            if (act.date && String(act.date).length === 10 && targets.length) {
+              const onDate = targets.filter(p => p.date === act.date || planOccursOn(p, act.date));
+              if (onDate.length) targets = onDate;
+            }
             if (targets.length) {
               removePlansList(targets, false);
               if (targets.length === 1) {

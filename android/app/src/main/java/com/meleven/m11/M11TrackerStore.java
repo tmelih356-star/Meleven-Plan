@@ -18,6 +18,7 @@ public class M11TrackerStore {
 
     private static final String PREFS = "meleven_m11_ai_v25";
     private static final String KEY_TRACKERS = "trackers_json";
+    private static final String KEY_LAST_TRACKER_ID = "last_added_tracker_id";
     private static final String KEY_PENDING_PLANS = "pending_plans_json";
     private static final String KEY_MISSION_LOGS = "mission_logs_json";
     private static final String KEY_GEMINI_KEY = "gemini_api_key";
@@ -99,6 +100,10 @@ public class M11TrackerStore {
                 next.put(tracker);
             }
             saveTrackers(ctx, next);
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    .edit()
+                    .putString(KEY_LAST_TRACKER_ID, tracker.optString("id", ""))
+                    .apply();
             M11TrackerReceiver.ensureScheduled(ctx);
         } catch (Exception ignored) {}
         return tracker;
@@ -125,19 +130,54 @@ public class M11TrackerStore {
         return changed;
     }
 
-    public static synchronized boolean removeTracker(Context ctx, String trackerIdOrQuery) {
-        if (ctx == null || trackerIdOrQuery == null || trackerIdOrQuery.trim().isEmpty()) return false;
-        String needle = trackerIdOrQuery.trim().toLowerCase();
+    private static String foldTrSimple(String s) {
+        if (s == null) return "";
+        return s.toLowerCase(java.util.Locale.ROOT)
+                .replace('ç', 'c').replace('ğ', 'g').replace('ı', 'i')
+                .replace('İ', 'i').replace('ö', 'o').replace('ş', 's').replace('ü', 'u')
+                .replaceAll("[^a-z0-9\\s]", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+    }
+
+    public static synchronized JSONObject getLastAddedTracker(Context ctx) {
+        if (ctx == null) return null;
+        JSONArray cur = getTrackers(ctx);
+        if (cur.length() == 0) return null;
+        String lastId = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_LAST_TRACKER_ID, "");
+        if (lastId != null && !lastId.isEmpty()) {
+            for (int i = 0; i < cur.length(); i++) {
+                JSONObject o = cur.optJSONObject(i);
+                if (o != null && lastId.equals(o.optString("id"))) return o;
+            }
+        }
+        JSONObject newest = null;
+        long bestTs = -1L;
+        for (int i = 0; i < cur.length(); i++) {
+            JSONObject o = cur.optJSONObject(i);
+            if (o == null) continue;
+            long ts = o.optLong("createdAt", i);
+            if (newest == null || ts >= bestTs) {
+                bestTs = ts;
+                newest = o;
+            }
+        }
+        return newest;
+    }
+
+    public static synchronized String removeLastAddedTracker(Context ctx) {
+        if (ctx == null) return null;
+        JSONObject target = getLastAddedTracker(ctx);
+        if (target == null) return null;
+        String targetId = target.optString("id", "");
+        String targetName = target.optString("name", "Görev");
         JSONArray cur = getTrackers(ctx);
         JSONArray next = new JSONArray();
         boolean removed = false;
         for (int i = 0; i < cur.length(); i++) {
             JSONObject o = cur.optJSONObject(i);
             if (o == null) continue;
-            String id = o.optString("id", "").toLowerCase();
-            String name = o.optString("name", "").toLowerCase();
-            String q = o.optString("query", "").toLowerCase();
-            if (id.equals(needle) || name.contains(needle) || q.contains(needle)) {
+            if (!removed && targetId.equals(o.optString("id"))) {
                 removed = true;
             } else {
                 next.put(o);
@@ -145,9 +185,83 @@ public class M11TrackerStore {
         }
         if (removed) {
             saveTrackers(ctx, next);
+            String newLast = next.length() > 0 ? next.optJSONObject(next.length() - 1).optString("id", "") : "";
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_LAST_TRACKER_ID, newLast).apply();
+            M11TrackerReceiver.ensureScheduled(ctx);
+            return targetName;
+        }
+        return null;
+    }
+
+    public static synchronized int clearAllTrackers(Context ctx) {
+        if (ctx == null) return 0;
+        JSONArray cur = getTrackers(ctx);
+        int cnt = cur.length();
+        if (cnt > 0) {
+            saveTrackers(ctx, new JSONArray());
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_LAST_TRACKER_ID, "").apply();
             M11TrackerReceiver.ensureScheduled(ctx);
         }
-        return removed;
+        return cnt;
+    }
+
+    public static synchronized java.util.List<String> removeTrackerBySmartQuery(Context ctx, String trackerIdOrQuery) {
+        java.util.List<String> removedNames = new java.util.ArrayList<>();
+        if (ctx == null || trackerIdOrQuery == null || trackerIdOrQuery.trim().isEmpty()) return removedNames;
+        String raw = trackerIdOrQuery.trim();
+        String needle = foldTrSimple(raw);
+        JSONArray cur = getTrackers(ctx);
+        JSONArray next = new JSONArray();
+
+        String wantType = "";
+        if ("youtube".equals(needle) || "kanal".equals(needle) || "video".equals(needle)) wantType = "youtube";
+        else if ("mac".equals(needle) || "takim".equals(needle) || "futbol".equals(needle)) wantType = "team";
+        else if ("gundem".equals(needle) || "haber".equals(needle)) wantType = "agenda";
+        else if ("web".equals(needle) || "konu".equals(needle)) wantType = "topic";
+
+        String[] tokens = needle.split("\\s+");
+
+        for (int i = 0; i < cur.length(); i++) {
+            JSONObject o = cur.optJSONObject(i);
+            if (o == null) continue;
+            String id = o.optString("id", "");
+            String name = o.optString("name", "");
+            String q = o.optString("query", "");
+            String tp = o.optString("type", "");
+            String fName = foldTrSimple(name);
+            String fQ = foldTrSimple(q);
+            String fAll = (fName + " " + fQ).trim();
+
+            boolean match = id.equalsIgnoreCase(raw)
+                    || (!needle.isEmpty() && (fAll.contains(needle) || (!fName.isEmpty() && needle.contains(fName)) || (!fQ.isEmpty() && needle.contains(fQ))))
+                    || (!wantType.isEmpty() && wantType.equals(tp));
+
+            if (!match && tokens.length > 0) {
+                int hits = 0;
+                int sig = 0;
+                for (String tk : tokens) {
+                    if (tk.length() < 2 || tk.equals("gorev") || tk.equals("takip") || tk.equals("kanal") || tk.equals("mac") || tk.equals("sil")) continue;
+                    sig++;
+                    if (fAll.contains(tk)) hits++;
+                }
+                if (sig > 0 && hits >= sig) match = true;
+            }
+
+            if (match) {
+                removedNames.add(name.isEmpty() ? id : name);
+            } else {
+                next.put(o);
+            }
+        }
+        if (!removedNames.isEmpty()) {
+            saveTrackers(ctx, next);
+            M11TrackerReceiver.ensureScheduled(ctx);
+        }
+        return removedNames;
+    }
+
+    public static synchronized boolean removeTracker(Context ctx, String trackerIdOrQuery) {
+        return !removeTrackerBySmartQuery(ctx, trackerIdOrQuery).isEmpty();
     }
 
     // ==================== MISSION ACTIVITY LOG ====================

@@ -56,28 +56,29 @@ jobs:
       - name: Prepare Release Files
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v34.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v35.apk
           cp android/app/build/outputs/apk/release/app-release.apk dist/Meleven-Plan.apk
-          (cd dist && zip -9 MelevenPlan-v34-APK.zip MelevenPlan-v34.apk)
+          (cd dist && zip -9 MelevenPlan-v35-APK.zip MelevenPlan-v35.apk)
           ls -lh dist/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Meleven-Plan-v34.0-APK
+          name: Meleven-Plan-v35.0-APK
           path: dist/
 
-      - name: Publish Clean v34.0 GitHub Release
+      - name: Publish Clean v35.0 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v34.0
-          name: Meleven Plan v34.0 — Android APK (M11 Sabah/Akşam Saat + Sesli Dolgu Filtresi)
+          tag_name: v35.0
+          name: Meleven Plan v35.0 — Android APK (Tarihe Göre Silme + Görev Silme + Güvenilir Ekleme)
           body: |
-            ## Meleven Plan v34.0 — Sabah/Akşam Saat Zekâsı & Sesli Dolgu Temizleme
-            - **Sabah / Öğlen / İkindi / Akşam / Gece Tam Saat Algılama:** *"akşam saat 8"* → `20:00`, *"akşam 8:30"* → `20:30`, *"akşam dokuz buçuk"* → `21:30`, *"sabah 8"* → `08:00`, *"öğleden sonra 3"* → `15:00`, *"gece 12"* → `00:00`, *"sabah 8 ve akşam 9"* → `08:00, 21:00` — hem sesli hem yazılı komutlarda tam doğru algılar.
-            - **Akıllı İsim Algılama (Sesli Dolgu Temizleme):** Konuşurken söylenen `eee`, `aaa`, `ııı`, `hmm`, `şey`, `yani`, `işte`, `m11`, `hey` gibi tüm duraksama/dolgu sesleri hatırlatma adından otomatik ayıklanır (`"eee aaa şey melih adında akşam 8'de hatırlatma ekle"` → Başlık: **`Melih`**, Saat: **`20:00`**).
+            ## Meleven Plan v35.0 — Tarihe Göre Silme, Doğru Görev Kaldırma & Kesintisiz Ekleme
+            - **Tarih Söyleyerek Silme:** *"6 Ocak'taki bütün hatırlatmaları sil"*, *"15.02.2027 planlarını temizle"*, *"Cuma günkü hatırlatmaları sil"* komutları o tarihteki tüm hatırlatmaları (günlük rutinlerine dokunmadan!) tek hamlede temizler ve `↩ Geri Al` sunar.
+            - **Görev Silme Tamamen Düzeltildi:** *"Az önce eklediğin görevi sil"*, *"Beşiktaş görevini kaldır"*, *"Tüm görevleri sil"* artık **asla hatırlatmaları silmez**; doğrudan M11 Görevler listesinden (Türkçe harf/ek duyarsız eşleşme + son eklenen görev hafızasıyla) hedef görevi kaldırır!
+            - **Kesintisiz Hatırlatma Ekleme (`ADD_PLAN` Koruma Ağı):** Ücretsiz yapay zeka modeli JSON aksiyonunu unutsa veya farklı anahtar (`name`/`time`/`CREATE_REMINDER`) kullansa bile M11 otomatik olarak hatırlatmayı temiz başlık, doğru tarih ve doğru sabah/akşam saatiyle kesin ekler.
           files: |
-            dist/MelevenPlan-v34.apk
-            dist/MelevenPlan-v34-APK.zip
+            dist/MelevenPlan-v35.apk
+            dist/MelevenPlan-v35-APK.zip
             dist/Meleven-Plan.apk
           make_latest: true

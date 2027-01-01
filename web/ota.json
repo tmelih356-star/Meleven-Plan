@@ -1,8 +1,8 @@
 {
-  "uiVersion": "34.0.0",
-  "minApkCode": 340,
-  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v34.0/MelevenPlan-v34.apk",
-  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v34.0",
+  "uiVersion": "35.0.0",
+  "minApkCode": 350,
+  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v35.0/MelevenPlan-v35.apk",
+  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v35.0",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v34.0: M11 artık sabah/akşam/öğlen/gece saatlerini tüm söylenişlerle (akşam 8 -> 20:00, akşam 8:30 -> 20:30, sabah 7 buçuk -> 07:30) anlar ve konuşma dolgularını (eee, aaa, ııı, hmm, şey, yani) hatırlatma adından otomatik temizler!"
+  "notes": "Meleven Plan v35.0: Tarihe göre hatırlatma silme ('6 Ocak'taki bütün hatırlatmaları sil'), görev silme düzeltmesi ('az önce eklediğin görevi sil' artık hatırlatmayı değil görevi siler!) ve kesintisiz ADD_PLAN güvencesi!"
 }
