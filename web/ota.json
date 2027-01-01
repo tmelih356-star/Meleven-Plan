@@ -1,8 +1,8 @@
 {
-  "uiVersion": "29.0.0",
-  "minApkCode": 290,
-  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v29.0/MelevenPlan-v29.apk",
-  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v29.0",
+  "uiVersion": "30.0.0",
+  "minApkCode": 300,
+  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v30.0/MelevenPlan-v30.apk",
+  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v30.0",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v29.0: M11 hatırlatma/plan silme ve toplu temizleme düzeltildi — artık 'hatırlatma sil/temizle' deyince asla yenisini eklemez; tekil, isimli, bugünkü, biten veya tüm hatırlatmaları alarmlarıyla silip ↩ Geri Al sunar!"
+  "notes": "Meleven Plan v30.0: Önbelleksiz anlık otomatik güncelleme (GitHub Releases 0 sn algılama!), M11 hatırlatma silme/temizleme + E-Posta kontrolü + Özel sesli sohbet!"
 }

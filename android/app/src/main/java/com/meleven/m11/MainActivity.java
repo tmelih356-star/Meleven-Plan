@@ -74,6 +74,7 @@ public class MainActivity extends Activity {
     private String pendingApkNotes = "";
     private String pendingOpenTab = "";
     private boolean launchOtaTriggered = false;
+    private boolean waitingInstallPermReturn = false;
     private boolean pendingAutoWatchConnect = false;
     private boolean btReceiverRegistered = false;
     private long lastBackPressMs = 0L;
@@ -383,8 +384,13 @@ public class MainActivity extends Activity {
         }
         pushWatchStatusToWeb(false);
         // If user just granted "Install unknown apps" permission, immediately install the already-downloaded update!
-        if (OtaUpdateManager.hasReadyPendingApk(this, getApkVersionCode()) && OtaUpdateManager.canInstallPackages(this)) {
-            OtaUpdateManager.tryInstallPendingApkNow(this, mainHandler, makeOtaCallback());
+        if (waitingInstallPermReturn && OtaUpdateManager.canInstallPackages(this)) {
+            waitingInstallPermReturn = false;
+            if (OtaUpdateManager.hasReadyPendingApk(this, getApkVersionCode())) {
+                OtaUpdateManager.tryInstallPendingApkNow(this, mainHandler, makeOtaCallback());
+            } else {
+                triggerOtaCheck(true);
+            }
         } else if (OtaUpdateManager.shouldAutoCheck(this)) {
             triggerOtaCheck(false);
         }
@@ -427,16 +433,16 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
         } catch (Exception ignored) {
-            return 290;
+            return 300;
         }
     }
 
     private String getApkVersionName() {
         try {
             String vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            return vn != null ? vn : "29.0";
+            return vn != null ? vn : "30.0";
         } catch (Exception ignored) {
-            return "29.0";
+            return "30.0";
         }
     }
 
@@ -959,6 +965,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void openInstallPermissionSettings() {
+            waitingInstallPermReturn = true;
             mainHandler.post(() -> OtaUpdateManager.openInstallPermissionSettings(MainActivity.this));
         }
 
@@ -967,6 +974,7 @@ public class MainActivity extends Activity {
             mainHandler.post(() -> {
                 if (OtaUpdateManager.hasReadyPendingApk(MainActivity.this, getApkVersionCode())) {
                     if (!OtaUpdateManager.canInstallPackages(MainActivity.this)) {
+                        waitingInstallPermReturn = true;
                         OtaUpdateManager.openInstallPermissionSettings(MainActivity.this);
                         return;
                     }
@@ -974,20 +982,7 @@ public class MainActivity extends Activity {
                         return;
                     }
                 }
-                if (pendingReleaseUrl != null && pendingReleaseUrl.endsWith(".apk")) {
-                    OtaUpdateManager.downloadAndInstallApkAsync(
-                            MainActivity.this,
-                            mainHandler,
-                            pendingReleaseUrl,
-                            pendingApkVersion,
-                            getApkVersionCode() + 1,
-                            pendingApkNotes,
-                            true,
-                            makeOtaCallback()
-                    );
-                } else {
-                    triggerOtaCheck(true);
-                }
+                triggerOtaCheck(true);
             });
         }
 

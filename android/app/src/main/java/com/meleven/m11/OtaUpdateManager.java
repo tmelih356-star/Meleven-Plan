@@ -195,13 +195,64 @@ public class OtaUpdateManager {
     public static boolean shouldAutoCheck(Context ctx) {
         SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         long last = sp.getLong(KEY_LAST_CHECK, 0L);
-        return (System.currentTimeMillis() - last) > 20_000L;
+        return (System.currentTimeMillis() - last) > 8_000L;
     }
 
     /**
-     * Checks ota.json on launch / resume / manual tap:
-     * - If UI-only update -> downloads and applies silently with 0 taps.
+     * Zero-cache, zero-rate-limit instant check via GitHub Releases HTTP 302 redirect!
+     * Unlike raw.githubusercontent.com (which Fastly CDN caches for up to 5 minutes),
+     * /releases/latest points to the new tag the EXACT second the APK release finishes publishing.
+     */
+    private static String fetchLatestReleaseTag() {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(RELEASES_PAGE_URL).openConnection();
+            c.setRequestMethod("HEAD");
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(6000);
+            c.setReadTimeout(6000);
+            c.setRequestProperty("Cache-Control", "no-cache");
+            c.setRequestProperty("User-Agent", "MelevenPlan/30.0");
+            int code = c.getResponseCode();
+            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                String loc = c.getHeaderField("Location");
+                if (loc != null) {
+                    int idx = loc.lastIndexOf("/tag/");
+                    if (idx >= 0) {
+                        String tag = loc.substring(idx + 5).trim();
+                        int q = tag.indexOf('?');
+                        if (q >= 0) tag = tag.substring(0, q);
+                        return tag;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (c != null) c.disconnect();
+        }
+        return "";
+    }
+
+    private static int parseVersionCodeFromTag(String tag) {
+        if (tag == null) return 0;
+        String clean = tag.trim();
+        if (clean.startsWith("v") || clean.startsWith("V")) clean = clean.substring(1);
+        String[] parts = clean.split("\\.");
+        if (parts.length == 0) return 0;
+        try {
+            int maj = Integer.parseInt(parts[0].replaceAll("[^0-9]", ""));
+            int min = parts.length > 1 ? Integer.parseInt(parts[1].replaceAll("[^0-9]", "")) : 0;
+            return maj * 10 + Math.min(9, Math.max(0, min));
+        } catch (Exception ignored) {
+            return 0;
+        }
+    }
+
+    /**
+     * Checks GitHub Releases latest tag FIRST (0-second cache, guaranteed APK attached),
+     * then ota.json for release notes or UI-only hot-updates:
      * - If native APK update -> automatically downloads APK in-app AND installs via PackageInstaller!
+     * - If UI-only update -> downloads and applies silently with 0 taps.
      */
     public static void checkAndApplyAutoAsync(
             Context ctx,
@@ -230,6 +281,34 @@ public class OtaUpdateManager {
                 SharedPreferences sp = appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
                 sp.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply();
 
+                // STEP 1: Instant zero-cache GitHub Release tag check (bypasses 5-min raw.githubusercontent.com CDN lag!)
+                String latestTag = fetchLatestReleaseTag();
+                int releaseApkCode = parseVersionCodeFromTag(latestTag);
+                if (releaseApkCode > currentApkCode && !latestTag.isEmpty()) {
+                    String cleanVer = latestTag.startsWith("v") || latestTag.startsWith("V") ? latestTag.substring(1) : latestTag;
+                    String releaseApkUrl = "https://github.com/tmelih356-star/Meleven-Plan/releases/download/" + latestTag + "/Meleven-Plan.apk";
+                    String releaseNotes = "Meleven Plan " + latestTag + " hazır — otomatik indiriliyor...";
+                    try {
+                        String mStr = httpGetString(VERSION_MANIFEST_URL + "?t=" + System.currentTimeMillis(), 3500);
+                        JSONObject mj = new JSONObject(mStr);
+                        if (mj.optInt("minApkCode", 0) >= releaseApkCode) {
+                            String n = mj.optString("notes", "").trim();
+                            if (!n.isEmpty()) releaseNotes = n;
+                        }
+                    } catch (Exception ignored) {}
+
+                    final String fVer = cleanVer;
+                    final String fUrl = releaseApkUrl;
+                    final String fNotes = releaseNotes;
+                    if (cb != null) {
+                        mainHandler.post(() -> cb.onUpdateAvailable("apk", fVer, fUrl, fNotes));
+                    }
+                    checking = false;
+                    downloadAndInstallApkAsync(appCtx, mainHandler, fUrl, fVer, releaseApkCode, fNotes, manual, cb);
+                    return;
+                }
+
+                // STEP 2: Fallback / UI-only hot-update check via web/ota.json
                 String manifestStr = httpGetString(VERSION_MANIFEST_URL + "?t=" + System.currentTimeMillis(), 8000);
                 JSONObject manifest = new JSONObject(manifestStr);
                 String remoteVer = manifest.optString("uiVersion", "").trim();
