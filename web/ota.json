@@ -1,8 +1,8 @@
 {
-  "uiVersion": "36.0.0",
-  "minApkCode": 360,
-  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v36.0/MelevenPlan-v36.apk",
-  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v36.0",
+  "uiVersion": "37.0.0",
+  "minApkCode": 370,
+  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v37.0/MelevenPlan-v37.apk",
+  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v37.0",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v36.0: Eksik bilgiyle anında hatırlatma ekleme! Saat, tarih veya isim söylemeseniz bile (sadece 'hatırlatma ekle' deseniz bile) M11 soru sormadan hemen ekler."
+  "notes": "Meleven Plan v37.0: Zaten var olan hatırlatmaları M11 AI ile düzeltme ve değiştirme! İsim, saat, tarih (6 Ocak'tan 10 Ocak'a taşıma dahil), not, tekrar, kategori ve alarm ayarlarını tek cümleyle güncelleyebilirsiniz."
 }

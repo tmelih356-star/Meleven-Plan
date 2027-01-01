@@ -433,16 +433,16 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
         } catch (Exception ignored) {
-            return 360;
+            return 370;
         }
     }
 
     private String getApkVersionName() {
         try {
             String vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            return vn != null ? vn : "36.0";
+            return vn != null ? vn : "37.0";
         } catch (Exception ignored) {
-            return "36.0";
+            return "37.0";
         }
     }
 

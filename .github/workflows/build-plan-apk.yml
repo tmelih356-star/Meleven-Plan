@@ -56,29 +56,29 @@ jobs:
       - name: Prepare Release Files
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v36.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v37.apk
           cp android/app/build/outputs/apk/release/app-release.apk dist/Meleven-Plan.apk
-          (cd dist && zip -9 MelevenPlan-v36-APK.zip MelevenPlan-v36.apk)
+          (cd dist && zip -9 MelevenPlan-v37-APK.zip MelevenPlan-v37.apk)
           ls -lh dist/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Meleven-Plan-v36.0-APK
+          name: Meleven-Plan-v37.0-APK
           path: dist/
 
-      - name: Publish Clean v36.0 GitHub Release
+      - name: Publish Clean v37.0 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v36.0
-          name: Meleven Plan v36.0 — Android APK (Tek Komutla Eksiksiz Hatırlatma Ekleme)
+          tag_name: v37.0
+          name: Meleven Plan v37.0 — Android APK (Mevcut Hatırlatmaları AI ile Düzenleme)
           body: |
-            ## Meleven Plan v36.0 — Eksik Bilgiyle Anında Hatırlatma Ekleme
-            - **Sadece "Hatırlatma Ekle" Deseniz Bile Ekler:** Saat, tarih veya isim söylemediğinizde M11 artık *"Saat kaçta olsun?"* diye sormaz veya boş form açmaz — eksik alanları akıllı varsayılanlarla doldurup (bugün +15 dk, başka bir günse 09:00, başlıksızsa *"Hatırlatma"*) anında kaydeder!
-            - **Saatsiz & Hızlı Güncelleme Desteği:** *"Saatsiz Melih hatırlatma ekle"* ile alarsız kayıt oluşturabilir; ekledikten hemen sonra *"Adını Melih yap"*, *"Saatini akşam 8 yap"* veya *"Tarihini 6 Ocak yap"* diyerek tek cümlede güncelleyebilirsiniz.
-            - **Manuel + Ekranı da Esnek:** `+` ekranında başlık yazmadan bile doğrudan kaydedebilirsiniz (varsa notun ilk satırını, yoksa *"Hatırlatma"* adını otomatik verir).
+            ## Meleven Plan v37.0 — Mevcut Hatırlatmaları AI ile Düzeltme & Değiştirme
+            - **Her Şeyi Tek Cümleyle Değiştir:** Var olan herhangi bir hatırlatmanın adını (*"Melih'in adını Ahmet yap"*), saatini (*"Melih hatırlatmasını akşam 8 yap"*), tarihini (*"Dişçiyi 10 Ocak'a al"*, *"6 Ocak'taki hatırlatmayı 8 Ocak'a taşı"*), notunu (*"Melih hatırlatmasına not ekle: kimliğini al"*, *"Notunu sil"*), tekrarını (*"Her gün yap"*), kategorisini (*"Acil yap"*) veya alarmını (*"Saatsiz yap"*, *"Alarmını kapat"*) kopya oluşturmadan doğrudan günceller!
+            - **Türkçe Akıllı Plan Eşleştirme:** *"Dişçiyi"*, *"Yemeği"*, *"Kitabı"*, *"Melih'in"* gibi ekli/ünsüz yumuşamalı ifadelerde bile doğru mevcut hatırlatmayı bulur, alarmını anında yeniden kurar ve önce/sonra özetini gösterir.
+            - **Dürüst Hata Bildirimi:** Söylenen isimle eşleşen kayıt yoksa boş yere "güncelledim" demez; mevcut hatırlatmalarını listeleyip tek cümlelik örnek verir.
           files: |
-            dist/MelevenPlan-v36.apk
-            dist/MelevenPlan-v36-APK.zip
+            dist/MelevenPlan-v37.apk
+            dist/MelevenPlan-v37-APK.zip
             dist/Meleven-Plan.apk
           make_latest: true

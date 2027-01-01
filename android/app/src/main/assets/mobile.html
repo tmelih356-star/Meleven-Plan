@@ -888,8 +888,8 @@
   <!-- NATIVE APK AUTO-UPDATE BANNER -->
   <div id="apkUpgradeBanner" class="banner hidden">
     <div class="banner-txt">
-      <div id="apkBannerTitle">⚡ Yeni v36.0 Güncellemesi Hazır!</div>
-      <span id="apkBannerSub">Eksik Bilgiyle Anında Hatırlatma Ekleme · Saat/Tarih/İsim Söylemeden Tek Komutla Kaydetme!</span>
+      <div id="apkBannerTitle">⚡ Yeni v37.0 Güncellemesi Hazır!</div>
+      <span id="apkBannerSub">Mevcut Hatırlatmaları AI ile Düzenleme & Değiştirme · Ad, Saat, Tarih, Not, Tekrar & Alarm Güncelleme!</span>
       <div id="apkProgTrack" class="upd-prog-track hidden"><div id="apkProgFill" class="upd-prog-fill"></div></div>
     </div>
     <button id="apkBannerBtn" class="btn primary" style="padding:7px 11px;font-size:11px;white-space:nowrap;" onclick="installNativeApk()">⬆ Yükle</button>
@@ -4539,8 +4539,22 @@
         .trim();
     }
 
-    function findMatchingPlans(target, allowMultiple = false) {
+    function trSoftStemJs(w) {
+      if (!w || w.length < 3) return w || "";
+      const last = w[w.length - 1];
+      if (last === "k") return w.slice(0, -1) + "g";
+      if (last === "p") return w.slice(0, -1) + "b";
+      if (last === "t") return w.slice(0, -1) + "d";
+      return w;
+    }
+
+    function findMatchingPlans(target, allowMultiple = false, preferredDateIso = "") {
       const raw = String(target || "").trim();
+      const prefDate = String(preferredDateIso || "").trim();
+      if (!raw && prefDate) {
+        const byDate = plans.filter(p => p.date === prefDate || planOccursOn(p, prefDate));
+        return allowMultiple ? byDate : (byDate.length ? [byDate[0]] : []);
+      }
       if (!raw) return [];
       const exactId = plans.find(p => p.id === raw);
       if (exactId) return [exactId];
@@ -4548,36 +4562,52 @@
       const needle = foldTrJs(raw);
       if (!needle) return [];
 
+      const sortByDatePref = (arr) => {
+        if (!prefDate || arr.length <= 1) return arr;
+        return [...arr].sort((a, b) => Number(b.date === prefDate) - Number(a.date === prefDate));
+      };
+
       // Exact normalized title match
-      const exactTitles = plans.filter(p => foldTrJs(p.title) === needle);
+      const exactTitles = sortByDatePref(plans.filter(p => foldTrJs(p.title) === needle));
       if (exactTitles.length) return allowMultiple ? exactTitles : [exactTitles[0]];
 
-      // Direct substring match (needle inside plan title or title inside needle)
-      const subMatches = plans.filter(p => {
+      // Direct substring or Turkish consonant-softened stem match (e.g. "dişçiyi" -> "dişçi", "yemeği" -> "yemek", "kitabı" -> "kitap")
+      const subMatches = sortByDatePref(plans.filter(p => {
         const pt = foldTrJs(p.title);
-        return pt && (pt.includes(needle) || (pt.length >= 3 && needle.includes(pt)));
-      });
+        if (!pt) return false;
+        const soft = trSoftStemJs(pt);
+        return pt.includes(needle)
+          || (pt.length >= 3 && needle.includes(pt))
+          || (soft.length >= 3 && needle.includes(soft));
+      }));
       if (subMatches.length) return allowMultiple ? subMatches : [subMatches[0]];
 
       // Smart token scoring (strips generic Turkish nouns like maci/maclarini/hatirlatmasi/plani)
-      const STOP = new Set(["hatirlatma", "hatirlatmasi", "hatirlatmasini", "hatirlatmalari", "plan", "plani", "planini", "planlari", "alarm", "alarmi", "alarmlari", "mac", "maci", "macini", "maclari", "maclarini", "icin", "olan", "ve", "ile", "sil", "temizle"]);
+      const STOP = new Set(["hatirlatma", "hatirlatmasi", "hatirlatmasini", "hatirlatmasina", "hatirlatmanin", "hatirlatmayi", "hatirlatmalari", "plan", "plani", "planini", "planina", "planin", "planlari", "alarm", "alarmi", "alarmini", "alarmlari", "mac", "maci", "macini", "maclari", "maclarini", "icin", "olan", "ve", "ile", "sil", "temizle", "duzelt", "degistir", "guncelle"]);
       const tokens = needle.split(" ").filter(t => t.length >= 2 && !STOP.has(t));
       if (!tokens.length) return [];
 
       const scored = [];
       for (const p of plans) {
         const pt = foldTrJs((p.title || "") + " " + (p.note || ""));
+        const ptWords = pt.split(" ").filter(Boolean);
         let hits = 0;
         for (const tk of tokens) {
-          if (pt.includes(tk)) hits++;
+          const tkSoft = trSoftStemJs(tk);
+          if (pt.includes(tk) || ptWords.some(w => w.length >= 3 && (tk.startsWith(w) || tk.startsWith(trSoftStemJs(w)) || w.startsWith(tkSoft)))) {
+            hits++;
+          }
         }
-        if (hits > 0) scored.push({ p, hits });
+        if (hits > 0) {
+          const bonus = (prefDate && p.date === prefDate) ? 0.5 : 0;
+          scored.push({ p, hits: hits + bonus });
+        }
       }
       scored.sort((a, b) => b.hits - a.hits);
       if (!scored.length) return [];
       if (!allowMultiple) return [scored[0].p];
-      const topHits = scored[0].hits;
-      return scored.filter(x => x.hits >= topHits).map(x => x.p);
+      const topHits = Math.floor(scored[0].hits);
+      return scored.filter(x => Math.floor(x.hits) >= topHits).map(x => x.p);
     }
 
     function findPlanByTarget(target) {
@@ -4604,14 +4634,18 @@
     function resolveContextualTargets(act, allowMultiDefault = false) {
       const scope = String(act.scope || "match").toLowerCase();
       const rawTarget = String(act.target || act.query || "").trim();
+      const matchDate = String(act.matchDate || "").trim();
       const fTarget = foldTrJs(rawTarget);
       if (scope === "last_added" || fTarget === "last_added" || fTarget === "az once" || fTarget === "onu" || fTarget === "bunu" || fTarget === "onlari") {
         return resolveLastAddedPlans();
       }
+      if (!rawTarget && matchDate) {
+        return findMatchingPlans("", act.allMatches === true || allowMultiDefault, matchDate);
+      }
       if (scope === "latest" || !rawTarget) {
         return plans.length ? [plans[0]] : [];
       }
-      const matched = findMatchingPlans(rawTarget, act.allMatches === true || allowMultiDefault);
+      const matched = findMatchingPlans(rawTarget, act.allMatches === true || allowMultiDefault, matchDate);
       if (matched.length) return matched;
       // Fallback: if LLM wrote a contextual Turkish phrase as target, still resolve last added!
       if (fTarget.includes("ekledi") || fTarget.includes("az once") || fTarget.includes("sonuncu")) {
@@ -4621,7 +4655,11 @@
     }
 
     function applyM11AppActions(appActions) {
-      const result = { badges: [], deletedCount: 0, deletedTitles: [], hadDeleteAction: false, failedDeletes: [], clearChatAfter: false };
+      const result = {
+        badges: [], deletedCount: 0, deletedTitles: [], hadDeleteAction: false, failedDeletes: [],
+        hadEditAction: false, editedCount: 0, editedDetails: [], failedEdits: [],
+        clearChatAfter: false
+      };
       if (!Array.isArray(appActions) || !appActions.length) return result;
       let changed = false;
       const undoBatch = [];
@@ -4673,41 +4711,81 @@
             changed = true;
             result.badges.push(`${doneVal ? "✓ Tamamlandı" : "↩ Yeniden açıldı"}: ${p.title}`);
           });
-        } else if (t === "EDIT_PLAN") {
+        } else if (t === "EDIT_PLAN" || t === "RESCHEDULE_PLAN") {
+          result.hadEditAction = true;
           const targets = resolveContextualTargets(act, false);
           if (targets.length) {
             const p = targets[0];
-            if (act.newTitle && String(act.newTitle).trim()) p.title = String(act.newTitle).trim();
-            if (typeof act.note === "string" && act.note.trim()) p.note = act.note.trim();
-            if (act.date && String(act.date).length === 10) p.date = act.date;
-            if (Array.isArray(act.times) && act.times.length) { p.times = act.times; p.hasAlarm = true; }
-            if (act.repeat && ["once", "daily", "weekdays", "custom"].includes(act.repeat)) p.repeat = act.repeat;
-            if (Array.isArray(act.weekdays)) p.weekdays = act.weekdays;
-            if (act.cat && CAT_META[act.cat]) p.cat = act.cat;
-            if (act.tone && ["chime", "bell", "pulse", "urgent"].includes(act.tone)) p.tone = act.tone;
-            if (typeof act.sendToWatch === "boolean") p.sendToWatch = act.sendToWatch;
-            if (typeof act.autoDelete === "boolean") p.autoDelete = act.autoDelete;
-            syncNativeAlarm(p);
-            changed = true;
-            result.badges.push(`✏️ Düzenlendi: ${p.title} (${p.date} ${(p.times || []).join(",")})`);
-          }
-        } else if (t === "RESCHEDULE_PLAN") {
-          const targets = resolveContextualTargets(act, false);
-          if (targets.length) {
-            const p = targets[0];
+            const prevTitle = p.title;
+            const changes = [];
+            if (act.newTitle && String(act.newTitle).trim()) {
+              p.title = String(act.newTitle).trim();
+              if (p.title !== prevTitle) changes.push(`Ad: ${p.title}`);
+            }
+            if (act.clearNote === true) {
+              p.note = "";
+              changes.push("Not temizlendi");
+            } else if (typeof act.appendNote === "string" && act.appendNote.trim()) {
+              const addN = act.appendNote.trim();
+              p.note = p.note ? `${p.note} · ${addN}` : addN;
+              changes.push(`Not: ${addN}`);
+            } else if (typeof act.note === "string" && act.note.trim()) {
+              p.note = act.note.trim();
+              changes.push(`Not: ${p.note}`);
+            }
             const snooze = Number(act.snoozeMinutes) || 0;
             if (snooze > 0) {
               const d = new Date(Date.now() + snooze * 60000);
               p.date = isoOf(d);
               p.times = [`${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`];
               p.hasAlarm = true;
+              p.done = false;
+              changes.push(`+${snooze} dk ertelendi → ${p.times[0]}`);
             }
-            if (act.date && String(act.date).length === 10) p.date = act.date;
-            if (Array.isArray(act.times) && act.times.length) { p.times = act.times; p.hasAlarm = true; }
-            p.done = false;
+            if (typeof act.date === "string" && /^20\d{2}-\d{2}-\d{2}$/.test(act.date.trim())) {
+              p.date = act.date.trim();
+              p.done = false;
+              changes.push(`Tarih: ${p.date}`);
+            }
+            if (act.hasAlarm === false) {
+              p.hasAlarm = false;
+              p.times = [];
+              changes.push("Saatsiz (Alarm kapalı)");
+            } else if (Array.isArray(act.times) && act.times.length) {
+              p.times = act.times;
+              p.hasAlarm = true;
+              p.done = false;
+              changes.push(`Saat: ${p.times.join(", ")}`);
+            }
+            if (act.repeat && ["once", "daily", "weekdays", "custom"].includes(act.repeat)) {
+              p.repeat = act.repeat;
+              const repLbl = act.repeat === "daily" ? "Her gün" : (act.repeat === "weekdays" ? "Hafta içi" : (act.repeat === "once" ? "Tek sefer" : "Özel"));
+              changes.push(`Tekrar: ${repLbl}`);
+            }
+            if (Array.isArray(act.weekdays)) p.weekdays = act.weekdays;
+            if (act.cat && CAT_META[act.cat]) {
+              p.cat = act.cat;
+              changes.push(`Kategori: ${CAT_META[act.cat].label || act.cat}`);
+            }
+            if (act.tone && ["chime", "bell", "pulse", "urgent"].includes(act.tone)) p.tone = act.tone;
+            if (typeof act.sendToWatch === "boolean") {
+              p.sendToWatch = act.sendToWatch;
+              changes.push(act.sendToWatch ? "Saate gönderim açık" : "Saate gönderim kapalı");
+            }
+            if (typeof act.autoDelete === "boolean") p.autoDelete = act.autoDelete;
+            if (typeof act.done === "boolean") p.done = act.done;
             syncNativeAlarm(p);
+            rememberLastAddedPlans([p.id]);
             changed = true;
-            result.badges.push(`⏰ Güncellendi: ${p.title} → ${p.date} ${(p.times || []).join(",")}`);
+            result.editedCount++;
+            const whenStr = p.hasAlarm && p.times && p.times.length ? `${p.date} · ${p.times.join(",")}` : `${p.date} · Saatsiz`;
+            const detailLine = prevTitle !== p.title
+              ? `✏️ "${prevTitle}" → "${p.title}" olarak güncellendi (${whenStr}${changes.length ? " · " + changes.join(", ") : ""}).`
+              : `✏️ "${p.title}" hatırlatması güncellendi (${whenStr}${changes.length ? " · " + changes.join(", ") : ""}).`;
+            result.editedDetails.push(detailLine);
+            result.badges.push(`✏️ ${p.title} · ${whenStr}`);
+          } else {
+            result.failedEdits.push(String(act.target || act.matchDate || "hatırlatma").trim());
           }
         } else if (t === "CLEAR_PLANS") {
           result.hadDeleteAction = true;
@@ -5001,6 +5079,16 @@
     function buildM11ContextJson() {
       const activePlans = plans.slice(0, 45)
         .map(p => `[id=${p.id} | ${p.done ? "BİTTİ" : "AKTİF"}] ${p.title} (${p.date || ""} ${(p.times || []).join(",")} ${p.repeat || ""}${p.note ? " | not: " + p.note : ""})`).join("; ");
+      const plansList = plans.slice(0, 60).map(p => ({
+        id: p.id,
+        title: p.title || "",
+        date: p.date || "",
+        times: Array.isArray(p.times) ? p.times : [],
+        repeat: p.repeat || "once",
+        cat: p.cat || "personal",
+        note: p.note || "",
+        done: !!p.done
+      }));
       const lastAddedList = resolveLastAddedPlans();
       const lastAddedSummary = lastAddedList.length
         ? lastAddedList.map(p => `[id=${p.id}] ${p.title} (${p.date || ""} ${(p.times || []).join(",")})`).join("; ")
@@ -5013,6 +5101,7 @@
         trashCount: deletedPlans.length,
         lastAddedSummary,
         plansSummary: activePlans || "Yok",
+        plansList,
         mailsSummary: mailsSummary || "Yok",
         unreadMails: allEmails.filter(m => m.unread).length,
         history: hist
@@ -5555,6 +5644,21 @@
           } else {
             const sample = plans.slice(0, 5).map(p => `• ${p.title}`).join("\n");
             replyText = `ℹ️ İstediğin isimle eşleşen bir hatırlatma bulamadım.\n\nMevcut hatırlatmaların:\n${sample}\n\nHepsini silmek için "tüm hatırlatmaları temizle" diyebilirsin.`;
+          }
+        }
+      }
+      if (appRes.hadEditAction) {
+        if (appRes.editedCount > 0) {
+          if (!replyText || replyText.includes("uygulanıyor") || replyText.includes("?")) {
+            replyText = appRes.editedDetails.join("\n");
+          }
+          say(appRes.editedCount === 1 ? "✏️ Hatırlatma güncellendi!" : `✏️ ${appRes.editedCount} hatırlatma güncellendi!`);
+        } else if (appRes.failedEdits.length > 0 && added.length === 0) {
+          if (plans.length === 0) {
+            replyText = "ℹ️ Düzenlenecek kayıtlı bir hatırlatman yok. Önce yeni bir hatırlatma ekleyebilirsin!";
+          } else {
+            const sample = plans.slice(0, 6).map(p => `• ${p.title} (${p.date}${p.times && p.times.length ? " " + p.times.join(",") : ""})`).join("\n");
+            replyText = `ℹ️ İstediğin isimle eşleşen düzenlenecek bir hatırlatma bulamadım.\n\nMevcut hatırlatmaların:\n${sample}\n\nÖrn: "${plans[0].title} saatini akşam 8 yap" diyebilirsin.`;
           }
         }
       }
