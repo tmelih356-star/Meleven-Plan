@@ -881,8 +881,8 @@
   <!-- NATIVE APK AUTO-UPDATE BANNER -->
   <div id="apkUpgradeBanner" class="banner hidden">
     <div class="banner-txt">
-      <div id="apkBannerTitle">⚡ Yeni v28.0 Güncellemesi Hazır!</div>
-      <span id="apkBannerSub">M11 Akıllı E-Posta Kontrolü · Mail Oku / Özetle / Okundu Yap / Sil + Özel Sesli Sohbet!</span>
+      <div id="apkBannerTitle">⚡ Yeni v29.0 Güncellemesi Hazır!</div>
+      <span id="apkBannerSub">M11 Akıllı Hatırlatma Silme &amp; Temizleme · Toplu Silme · Geri Alma + E-Posta Kontrolü!</span>
       <div id="apkProgTrack" class="upd-prog-track hidden"><div id="apkProgFill" class="upd-prog-fill"></div></div>
     </div>
     <button id="apkBannerBtn" class="btn primary" style="padding:7px 11px;font-size:11px;white-space:nowrap;" onclick="installNativeApk()">⬆ Yükle</button>
@@ -4460,18 +4460,71 @@
       say(`🗑️ ${name || "Görev"} kaldırıldı`);
     }
 
+    function foldTrJs(s) {
+      return String(s || "")
+        .replace(/İ/g, "i").replace(/I/g, "i").replace(/ı/g, "i")
+        .replace(/Ş/g, "s").replace(/ş/g, "s")
+        .replace(/Ç/g, "c").replace(/ç/g, "c")
+        .replace(/Ğ/g, "g").replace(/ğ/g, "g")
+        .replace(/Ö/g, "o").replace(/ö/g, "o")
+        .replace(/Ü/g, "u").replace(/ü/g, "u")
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function findMatchingPlans(target, allowMultiple = false) {
+      const raw = String(target || "").trim();
+      if (!raw) return [];
+      const exactId = plans.find(p => p.id === raw);
+      if (exactId) return [exactId];
+
+      const needle = foldTrJs(raw);
+      if (!needle) return [];
+
+      // Exact normalized title match
+      const exactTitles = plans.filter(p => foldTrJs(p.title) === needle);
+      if (exactTitles.length) return allowMultiple ? exactTitles : [exactTitles[0]];
+
+      // Direct substring match (needle inside plan title or title inside needle)
+      const subMatches = plans.filter(p => {
+        const pt = foldTrJs(p.title);
+        return pt && (pt.includes(needle) || (pt.length >= 3 && needle.includes(pt)));
+      });
+      if (subMatches.length) return allowMultiple ? subMatches : [subMatches[0]];
+
+      // Smart token scoring (strips generic Turkish nouns like maci/maclarini/hatirlatmasi/plani)
+      const STOP = new Set(["hatirlatma", "hatirlatmasi", "hatirlatmasini", "hatirlatmalari", "plan", "plani", "planini", "planlari", "alarm", "alarmi", "alarmlari", "mac", "maci", "macini", "maclari", "maclarini", "icin", "olan", "ve", "ile", "sil", "temizle"]);
+      const tokens = needle.split(" ").filter(t => t.length >= 2 && !STOP.has(t));
+      if (!tokens.length) return [];
+
+      const scored = [];
+      for (const p of plans) {
+        const pt = foldTrJs((p.title || "") + " " + (p.note || ""));
+        let hits = 0;
+        for (const tk of tokens) {
+          if (pt.includes(tk)) hits++;
+        }
+        if (hits > 0) scored.push({ p, hits });
+      }
+      scored.sort((a, b) => b.hits - a.hits);
+      if (!scored.length) return [];
+      if (!allowMultiple) return [scored[0].p];
+      const topHits = scored[0].hits;
+      return scored.filter(x => x.hits >= topHits).map(x => x.p);
+    }
+
     function findPlanByTarget(target) {
-      const needle = String(target || "").trim().toLowerCase();
-      if (!needle) return null;
-      return plans.find(p => p.id === target)
-        || plans.find(p => (p.title || "").toLowerCase() === needle)
-        || plans.find(p => (p.title || "").toLowerCase().includes(needle));
+      const m = findMatchingPlans(target, false);
+      return m.length ? m[0] : null;
     }
 
     function applyM11AppActions(appActions) {
-      if (!Array.isArray(appActions) || !appActions.length) return [];
-      const badges = [];
+      const result = { badges: [], deletedCount: 0, deletedTitles: [], hadDeleteAction: false, failedDeletes: [] };
+      if (!Array.isArray(appActions) || !appActions.length) return result;
       let changed = false;
+      const undoBatch = [];
       const THEME_MAP = {
         orange:  ["#ff6a00","#ffa048","#ffbe55","#070606","#0f0b09"],
         amber:   ["#f59e0b","#fbbf24","#fde68a","#080705","#120e07"],
@@ -4482,6 +4535,27 @@
         crimson: ["#f43f5e","#fda4af","#fecdd3","#0c0507","#16090c"],
         silver:  ["#e2e8f0","#ffffff","#cbd5e1","#08090c","#111318"],
       };
+
+      const removePlansList = (targets, clearedAllFlag) => {
+        if (!targets.length) return;
+        const removeIds = new Set(targets.map(x => x.id));
+        targets.forEach(p => {
+          const curIdx = plans.findIndex(x => x.id === p.id);
+          if (curIdx >= 0) undoBatch.push({ item: p, idx: curIdx });
+          if (window.M11Android && window.M11Android.cancelPlanAlarm) {
+            try { window.M11Android.cancelPlanAlarm(p.id); } catch {}
+          }
+          deletedPlans.unshift({ ...p, _deletedAt: Date.now() });
+          result.deletedCount++;
+          result.deletedTitles.push(p.title);
+        });
+        plans = plans.filter(x => !removeIds.has(x.id));
+        if (clearedAllFlag && window.M11Android && window.M11Android.resetAllNativePlanAlarms) {
+          try { window.M11Android.resetAllNativePlanAlarms(); } catch {}
+        }
+        changed = true;
+      };
+
       for (const act of appActions) {
         if (!act || !act.type) continue;
         const t = String(act.type).toUpperCase();
@@ -4491,16 +4565,68 @@
             p.done = true;
             syncNativeAlarm(p);
             changed = true;
-            badges.push(`✓ Tamamlandı: ${p.title}`);
+            result.badges.push(`✓ Tamamlandı: ${p.title}`);
+          }
+        } else if (t === "CLEAR_PLANS") {
+          result.hadDeleteAction = true;
+          const scope = String(act.scope || "all").toLowerCase();
+          let targets = [];
+          if (scope === "all") {
+            targets = [...plans];
+          } else if (scope === "done") {
+            targets = plans.filter(p => !!p.done);
+          } else if (scope === "today") {
+            const td = todayIso();
+            targets = plans.filter(p => p.date === td || planOccursOn(p, td));
+          } else if (scope === "tomorrow") {
+            const d = new Date(); d.setDate(d.getDate() + 1);
+            const tm = isoOf(d);
+            targets = plans.filter(p => p.date === tm || planOccursOn(p, tm));
+          } else if (scope === "date" && act.date) {
+            targets = plans.filter(p => p.date === act.date || planOccursOn(p, act.date));
+          } else {
+            targets = [...plans];
+          }
+          if (targets.length) {
+            removePlansList(targets, scope === "all");
+            result.badges.push(`🗑 ${targets.length} hatırlatma temizlendi (Geri alınabilir)`);
+          } else {
+            result.failedDeletes.push(scope);
           }
         } else if (t === "DELETE_PLAN") {
-          const p = findPlanByTarget(act.target || act.query);
-          if (p) {
-            if (window.M11Android && window.M11Android.cancelPlanAlarm) try { window.M11Android.cancelPlanAlarm(p.id); } catch {}
-            deletedPlans.unshift({ ...p, _deletedAt: Date.now() });
-            plans = plans.filter(x => x.id !== p.id);
-            changed = true;
-            badges.push(`🗑 Silindi (Geri alınabilir): ${p.title}`);
+          result.hadDeleteAction = true;
+          const scope = String(act.scope || "match").toLowerCase();
+          const rawTarget = String(act.target || act.query || "").trim();
+          const fTarget = foldTrJs(rawTarget);
+          let targets = [];
+          if (fTarget === "all" || fTarget === "hepsi" || fTarget === "tumu" || fTarget === "tum" || fTarget === "butun") {
+            targets = [...plans];
+            if (targets.length) {
+              removePlansList(targets, true);
+              result.badges.push(`🗑 ${targets.length} hatırlatma temizlendi (Geri alınabilir)`);
+            } else {
+              result.failedDeletes.push("all");
+            }
+          } else if (scope === "latest" || !rawTarget) {
+            if (plans.length) {
+              targets = [plans[0]];
+              removePlansList(targets, false);
+              result.badges.push(`🗑 Silindi (Geri alınabilir): ${targets[0].title}`);
+            } else {
+              result.failedDeletes.push("latest");
+            }
+          } else {
+            targets = findMatchingPlans(rawTarget, act.allMatches !== false);
+            if (targets.length) {
+              removePlansList(targets, false);
+              if (targets.length === 1) {
+                result.badges.push(`🗑 Silindi (Geri alınabilir): ${targets[0].title}`);
+              } else {
+                result.badges.push(`🗑 ${targets.length} eşleşen hatırlatma silindi (Geri alınabilir)`);
+              }
+            } else {
+              result.failedDeletes.push(rawTarget);
+            }
           }
         } else if (t === "RESCHEDULE_PLAN") {
           const p = findPlanByTarget(act.target || act.query);
@@ -4510,22 +4636,31 @@
             p.done = false;
             syncNativeAlarm(p);
             changed = true;
-            badges.push(`⏰ Güncellendi: ${p.title} → ${p.date} ${(p.times || []).join(",")}`);
+            result.badges.push(`⏰ Güncellendi: ${p.title} → ${p.date} ${(p.times || []).join(",")}`);
           }
         } else if (t === "CHANGE_THEME") {
           const c = String(act.color || "").toLowerCase();
-          if (c === "oled") { setPlanBg("#000000", "#040404"); badges.push("🎨 Arka plan OLED Siyah yapıldı"); }
-          else if (THEME_MAP[c]) { applyPlanPreset(...THEME_MAP[c]); badges.push(`🎨 Tema rengi güncellendi (${c})`); }
+          if (c === "oled") { setPlanBg("#000000", "#040404"); result.badges.push("🎨 Arka plan OLED Siyah yapıldı"); }
+          else if (THEME_MAP[c]) { applyPlanPreset(...THEME_MAP[c]); result.badges.push(`🎨 Tema rengi güncellendi (${c})`); }
         } else if (t === "SYNC_EMAILS") {
           syncEmailsNow(false);
-          badges.push("📧 E-postalar yenileniyor");
+          result.badges.push("📧 E-postalar yenileniyor");
         } else if (t === "SEND_WATCH_TEST") {
           sendWatchTest();
-          badges.push("⌚ Akıllı saate test gönderildi");
+          result.badges.push("⌚ Akıllı saate test gönderildi");
         }
       }
-      if (changed) { persist(); renderEverything(); }
-      return badges;
+      if (changed) {
+        persist();
+        renderEverything();
+        if (undoBatch.length) {
+          const lbl = undoBatch.length === 1
+            ? `🗑 "${undoBatch[0].item.title}" silindi`
+            : `🗑 ${undoBatch.length} hatırlatma silindi`;
+          showUndoBar(lbl, undoBatch);
+        }
+      }
+      return result;
     }
 
     function ingestM11Plans(newPlansArr) {
@@ -4579,12 +4714,13 @@
     window.drainPendingM11Plans = drainPendingM11Plans;
 
     function buildM11ContextJson() {
-      const activePlans = plans.slice(0, 25)
-        .map(p => `[${p.done ? "BİTTİ" : "AKTİF"}] ${p.title} (${p.date || ""} ${(p.times || []).join(",")} ${p.repeat || ""})`).join("; ");
+      const activePlans = plans.slice(0, 40)
+        .map(p => `[id=${p.id} | ${p.done ? "BİTTİ" : "AKTİF"}] ${p.title} (${p.date || ""} ${(p.times || []).join(",")} ${p.repeat || ""})`).join("; ");
       const mailsSummary = allEmails.slice(0, 5)
         .map(m => `${m.fromName || m.from}: ${m.subject}`).join("; ");
       const hist = m11Messages.slice(-12).map(m => ({ role: m.role, text: m.text }));
       return JSON.stringify({
+        plansCount: plans.length,
         plansSummary: activePlans || "Yok",
         mailsSummary: mailsSummary || "Yok",
         unreadMails: allEmails.filter(m => m.unread).length,
@@ -5104,7 +5240,8 @@
         return;
       }
       const added = ingestM11Plans(res.plansToAdd || []);
-      const appBadges = applyM11AppActions(res.appActions || []);
+      const appRes = applyM11AppActions(res.appActions || []);
+      const appBadges = appRes.badges || [];
       if (Array.isArray(res.trackers)) m11Trackers = res.trackers;
       if (Array.isArray(res.missionLogs)) m11MissionLogs = res.missionLogs;
       renderM11Trackers();
@@ -5113,7 +5250,23 @@
         ...appBadges
       ];
       const msgId = "ai_" + Date.now();
-      const replyText = res.reply || "Tamamdır!";
+      let replyText = res.reply || "Tamamdır!";
+      if (appRes.hadDeleteAction) {
+        if (appRes.deletedCount > 0) {
+          if (replyText.includes("uygulanıyor") || !replyText.trim()) {
+            replyText = appRes.deletedCount === 1
+              ? `🗑️ "${appRes.deletedTitles[0]}" hatırlatması silindi ve alarmı iptal edildi (istersen ↩ Geri Al'a dokunabilirsin).`
+              : `🗑️ ${appRes.deletedCount} hatırlatma temizlendi ve alarmları iptal edildi (istersen ↩ Geri Al veya Planlar → ♻️ Silinenler'den geri alabilirsin).`;
+          }
+        } else if (appRes.failedDeletes.length > 0 && added.length === 0) {
+          if (plans.length === 0) {
+            replyText = "ℹ️ Silinecek kayıtlı bir hatırlatman yok — listen zaten tertemiz!";
+          } else {
+            const sample = plans.slice(0, 5).map(p => `• ${p.title}`).join("\n");
+            replyText = `ℹ️ İstediğin isimle eşleşen bir hatırlatma bulamadım.\n\nMevcut hatırlatmaların:\n${sample}\n\nHepsini silmek için "tüm hatırlatmaları temizle" diyebilirsin.`;
+          }
+        }
+      }
       m11Messages.push({
         id: msgId,
         role: "ai",
@@ -5319,8 +5472,8 @@
         if (window.M11Android.setAutoConnect) window.M11Android.setAutoConnect(false);
         if (window.M11Android.setBgServiceEnabled) window.M11Android.setBgServiceEnabled(false);
         if (location.protocol !== "file:" && window.M11Android.disconnectToOffline) window.M11Android.disconnectToOffline();
-        // If running on older APK (lacks v28 M11 Email Control API), show 1-tap upgrade pill!
-        if (!window.M11Android.hasM11EmailControl || !window.M11Android.speakM11Text) {
+        // If running on older APK (lacks v29 M11 Smart Plan Delete/Clear API), show 1-tap upgrade pill!
+        if (!window.M11Android.hasM11PlanDeleteV2 || !window.M11Android.hasM11EmailControl) {
           $("apkUpgradeBanner")?.classList.remove("hidden");
         }
         if (window.M11Android.getOtaVersion && $("verLabel")) $("verLabel").textContent = "v" + window.M11Android.getOtaVersion();

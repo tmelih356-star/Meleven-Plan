@@ -56,30 +56,33 @@ jobs:
       - name: Prepare Release Files
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v28.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v29.apk
           cp android/app/build/outputs/apk/release/app-release.apk dist/Meleven-Plan.apk
-          (cd dist && zip -9 MelevenPlan-v28-APK.zip MelevenPlan-v28.apk)
+          (cd dist && zip -9 MelevenPlan-v29-APK.zip MelevenPlan-v29.apk)
           ls -lh dist/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Meleven-Plan-v28.0-APK
+          name: Meleven-Plan-v29.0-APK
           path: dist/
 
-      - name: Publish Clean v28.0 GitHub Release
+      - name: Publish Clean v29.0 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v28.0
-          name: Meleven Plan v28.0 — Android APK (M11 Akıllı E-Posta Kontrolü + Sesli Asistan)
+          tag_name: v29.0
+          name: Meleven Plan v29.0 — Android APK (M11 Hatırlatma Silme & Temizleme Düzeltmesi)
           body: |
-            ## Meleven Plan v28.0 — M11 AI Tam E-Posta Kontrolü
-            - **Gelen Kutusu Kontrolü & Canlı Özet:** M11'e yazılı veya sesli olarak *"E-postalarımı kontrol et"*, *"Okunmamış veya önemli mail var mı?"* dediğinde bağlı tüm hesaplarını canlı tarayıp Türkçe özetler.
-            - **Mail Arama & İçerik Okuma (İngilizce Dahil):** *"Trendyol / banka / kargo maili var mı?"*, *"Son gelen doğrulama kodu ne?"* veya *"Son gelen maili oku ve son ödeme gününü hatırlat"* dediğinde gerçek e-posta içeriğini indirip Türkçeye çevirerek özetler, isterse doğrudan plan & alarm ekler.
-            - **Okundu İşaretleme & Silme:** *"Tüm mailleri okundu yap"* veya *"X mailini sil"* komutlarını doğrudan e-posta sunucusunda uygular ve uygulamayı anında günceller.
-            - **Tıklanabilir E-Posta Kartları & Tek Dokunuş Özet:** M11 yanıtlarında bulunan mailler tıklanabilir kart olarak görünür (dokununca direkt okuma ekranı açılır); E-Posta sekmesine de **`✨ M11 Özetle`** kısayolu eklendi.
+            ## Meleven Plan v29.0 — M11 Hatırlatma Silme & Toplu Temizleme Düzeltmesi
+            - **Yanlışlıkla Yeni Hatırlatma Ekleme Hatası Giderildi:** Artık *"hatırlatma sil"*, *"hatırlatmaları temizle"*, *"planları kaldır"* dediğinde M11 kesinlikle yeni hatırlatma eklemez.
+            - **Akıllı Tekil & Toplu Silme (`CLEAR_PLANS` + `DELETE_PLAN`):**
+              - *"Tüm hatırlatmaları sil / temizle"* → Hepsini ve Android alarmlarını temizler.
+              - *"Bugünkü / yarınki / biten hatırlatmaları temizle"* → Sadece ilgili grubu siler.
+              - *"Su iç hatırlatmasını sil"* veya *"Beşiktaş maçlarını sil"* → Türkçe harf/emoji duyarsız akıllı eşleşmeyle tüm eşleşenleri siler.
+              - *"Hatırlatma sil"* / *"Son hatırlatmayı sil"* → En son eklenen hatırlatmayı siler.
+            - **Tek Dokunuş `↩ Geri Al`:** M11 üzerinden silinen tüm hatırlatmalar çöp kutusuna (`♻️ Silinenler`) alınır ve ekranda hemen **`↩ Geri Al`** çubuğu belirir.
           files: |
-            dist/MelevenPlan-v28.apk
-            dist/MelevenPlan-v28-APK.zip
+            dist/MelevenPlan-v29.apk
+            dist/MelevenPlan-v29-APK.zip
             dist/Meleven-Plan.apk
           make_latest: true

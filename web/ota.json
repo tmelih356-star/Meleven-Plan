@@ -1,8 +1,8 @@
 {
-  "uiVersion": "28.0.0",
-  "minApkCode": 280,
-  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v28.0/MelevenPlan-v28.apk",
-  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v28.0",
+  "uiVersion": "29.0.0",
+  "minApkCode": 290,
+  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v29.0/MelevenPlan-v29.apk",
+  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v29.0",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v28.0: M11 ile tam E-Posta kontrolü — okunmamış/önemli mailleri özetle, gönderen/kod/kargo/fatura ara, tam mail içeriğini Türkçe özetle, mailden hatırlatma oluştur, okundu işaretle ve sil!"
+  "notes": "Meleven Plan v29.0: M11 hatırlatma/plan silme ve toplu temizleme düzeltildi — artık 'hatırlatma sil/temizle' deyince asla yenisini eklemez; tekil, isimli, bugünkü, biten veya tüm hatırlatmaları alarmlarıyla silip ↩ Geri Al sunar!"
 }

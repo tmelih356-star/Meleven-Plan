@@ -427,16 +427,16 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
         } catch (Exception ignored) {
-            return 280;
+            return 290;
         }
     }
 
     private String getApkVersionName() {
         try {
             String vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            return vn != null ? vn : "28.0";
+            return vn != null ? vn : "29.0";
         } catch (Exception ignored) {
-            return "28.0";
+            return "29.0";
         }
     }
 
@@ -1489,6 +1489,11 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean hasM11EmailControl() {
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean hasM11PlanDeleteV2() {
             return true;
         }
 
