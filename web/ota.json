@@ -1,8 +1,8 @@
 {
-  "uiVersion": "26.0.0",
-  "minApkCode": 260,
-  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v26.0/MelevenPlan-v26.apk",
-  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v26.0",
+  "uiVersion": "27.0.0",
+  "minApkCode": 270,
+  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v27.0/MelevenPlan-v27.apk",
+  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v27.0",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v26.0: M11 Gemini 2.5 Pro (+ Google Search), çoklu eylem kontrolü, ayrı 🎯 Görevler merkezi ve sınırsız ileri haftalar + tam aylık takvim!"
+  "notes": "Meleven Plan v27.0: M11 özel sesli asistan tasarımı (Google penceresi kaldırıldı), canlı ses küresi & dalga animasyonu, doğal Türkçe sesli yanıt (TTS) ve karşılıklı sesli sohbet!"
 }

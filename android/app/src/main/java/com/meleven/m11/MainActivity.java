@@ -63,8 +63,11 @@ public class MainActivity extends Activity {
     private static final int REQ_BT_CONNECT_PERM = 4003;
     private static final int REQ_BT_ENABLE = 4004;
     private static final int REQ_VOICE_INPUT = 4005;
+    private static final int REQ_RECORD_AUDIO_PERM = 4006;
 
     private WebView webView;
+    private M11VoiceEngine m11VoiceEngine;
+    private boolean pendingStartVoiceAfterPerm = false;
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingReleaseUrl = OtaUpdateManager.RELEASES_PAGE_URL;
     private String pendingApkVersion = "";
@@ -210,6 +213,15 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void dispatchVoiceEventToWeb(String eventJson) {
+        final String safe = safeJson(eventJson);
+        mainHandler.post(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript("if(window.onNativeM11VoiceEvent){window.onNativeM11VoiceEvent(" + safe + ");}", null);
+            }
+        });
+    }
+
     private void applySystemBarColors(String bgHex) {
         if (bgHex == null || bgHex.trim().isEmpty()) return;
         mainHandler.post(() -> {
@@ -227,10 +239,11 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // Initialize notification channels, background email polling & M11 live trackers
+        // Initialize notification channels, background email polling & M11 live trackers + voice engine
         PlanAlarmReceiver.ensureChannel(this);
         EmailSyncReceiver.ensureScheduled(this);
         M11TrackerReceiver.ensureScheduled(this);
+        m11VoiceEngine = new M11VoiceEngine(this, this::dispatchVoiceEventToWeb);
         if (getIntent() != null && getIntent().hasExtra("open_tab")) {
             pendingOpenTab = getIntent().getStringExtra("open_tab");
         }
@@ -386,11 +399,21 @@ public class MainActivity extends Activity {
     protected void onPause() {
         if (foregroundActivity == this) foregroundActivity = null;
         WatchBridgeHelper.stopNearbyWatchScan();
+        if (m11VoiceEngine != null) m11VoiceEngine.cancelListening();
         if (btReceiverRegistered) {
             try { unregisterReceiver(btStateReceiver); } catch (Exception ignored) {}
             btReceiverRegistered = false;
         }
         super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (m11VoiceEngine != null) {
+            m11VoiceEngine.shutdown();
+            m11VoiceEngine = null;
+        }
+        super.onDestroy();
     }
 
     @Override
@@ -404,16 +427,16 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
         } catch (Exception ignored) {
-            return 260;
+            return 270;
         }
     }
 
     private String getApkVersionName() {
         try {
             String vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            return vn != null ? vn : "26.0";
+            return vn != null ? vn : "27.0";
         } catch (Exception ignored) {
-            return "26.0";
+            return "27.0";
         }
     }
 
@@ -570,6 +593,17 @@ public class MainActivity extends Activity {
                 pendingAutoWatchConnect = false;
                 pushWatchStatusToWeb(true);
             }
+            return;
+        }
+        if (requestCode == REQ_RECORD_AUDIO_PERM) {
+            boolean granted = grantResults != null && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (granted && pendingStartVoiceAfterPerm && m11VoiceEngine != null) {
+                pendingStartVoiceAfterPerm = false;
+                m11VoiceEngine.startListening();
+            } else {
+                pendingStartVoiceAfterPerm = false;
+                dispatchVoiceEventToWeb("{\"type\":\"error\",\"code\":\"perm\",\"message\":\"Mikrofon izni reddedildi — sesli konuşmak için izin vermelisin.\"}");
+            }
         }
     }
 
@@ -713,17 +747,24 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (webView.canGoBack()) {
-            webView.goBack();
+        if (webView != null) {
+            webView.evaluateJavascript("window.closeM11VoiceIfOpen ? window.closeM11VoiceIfOpen() : false", val -> {
+                if ("true".equals(val)) return;
+                if (webView.canGoBack()) {
+                    webView.goBack();
+                    return;
+                }
+                long now = System.currentTimeMillis();
+                if (now - lastBackPressMs < 1800) {
+                    MainActivity.super.onBackPressed();
+                } else {
+                    lastBackPressMs = now;
+                    Toast.makeText(MainActivity.this, "Çıkmak için tekrar geri tuşuna bas", Toast.LENGTH_SHORT).show();
+                }
+            });
             return;
         }
-        long now = System.currentTimeMillis();
-        if (now - lastBackPressMs < 1800) {
-            super.onBackPressed();
-        } else {
-            lastBackPressMs = now;
-            Toast.makeText(this, "Çıkmak için tekrar geri tuşuna bas", Toast.LENGTH_SHORT).show();
-        }
+        super.onBackPressed();
     }
 
     public class AndroidBridge {
@@ -1396,16 +1437,54 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void startM11VoiceInput() {
             mainHandler.post(() -> {
-                try {
-                    Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-                    i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-                    i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR");
-                    i.putExtra(RecognizerIntent.EXTRA_PROMPT, "M11 dinliyor — ne hatırlatayım?");
-                    startActivityForResult(i, REQ_VOICE_INPUT);
-                } catch (Exception e) {
-                    Toast.makeText(MainActivity.this, "Sesli giriş bu cihazda kullanılamıyor.", Toast.LENGTH_SHORT).show();
+                if (m11VoiceEngine == null) {
+                    m11VoiceEngine = new M11VoiceEngine(MainActivity.this, MainActivity.this::dispatchVoiceEventToWeb);
                 }
+                if (!m11VoiceEngine.hasMicPermission()) {
+                    pendingStartVoiceAfterPerm = true;
+                    dispatchVoiceEventToWeb("{\"type\":\"state\",\"state\":\"permission\"}");
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        requestPermissions(new String[]{"android.permission.RECORD_AUDIO"}, REQ_RECORD_AUDIO_PERM);
+                    }
+                    return;
+                }
+                m11VoiceEngine.startListening();
             });
+        }
+
+        @JavascriptInterface
+        public void stopM11VoiceInput() {
+            if (m11VoiceEngine != null) m11VoiceEngine.stopListening();
+        }
+
+        @JavascriptInterface
+        public void cancelM11VoiceInput() {
+            if (m11VoiceEngine != null) m11VoiceEngine.cancelListening();
+        }
+
+        @JavascriptInterface
+        public void speakM11Text(String text, String msgId) {
+            if (m11VoiceEngine != null) m11VoiceEngine.speak(text, msgId);
+        }
+
+        @JavascriptInterface
+        public void stopM11Speaking() {
+            if (m11VoiceEngine != null) m11VoiceEngine.stopSpeaking();
+        }
+
+        @JavascriptInterface
+        public void setM11VoiceConfig(String voiceName, float rate, float pitch) {
+            if (m11VoiceEngine != null) m11VoiceEngine.setVoiceConfig(voiceName, rate, pitch);
+        }
+
+        @JavascriptInterface
+        public String getM11VoiceInfoJson() {
+            return m11VoiceEngine != null ? m11VoiceEngine.getVoiceInfoJson() : "{}";
+        }
+
+        @JavascriptInterface
+        public boolean hasMicPermission() {
+            return m11VoiceEngine != null && m11VoiceEngine.hasMicPermission();
         }
 
         @JavascriptInterface

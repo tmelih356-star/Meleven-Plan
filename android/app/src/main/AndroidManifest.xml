@@ -18,6 +18,8 @@
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
     <!-- Direct Google Calendar sync for connected mobile Google accounts (optional runtime permission) -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- In-app custom Meleven M11 Voice Assistant (headless SpeechRecognizer — replaces Google popup) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <queries>
         <package android:name="com.samsung.android.app.watchmanager" />
@@ -26,6 +28,12 @@
         <package android:name="com.google.android.wearable.app" />
         <package android:name="com.google.android.gm" />
         <package android:name="com.google.android.calendar" />
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
     </queries>
 
     <application
