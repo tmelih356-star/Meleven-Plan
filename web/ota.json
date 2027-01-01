@@ -1,8 +1,8 @@
 {
-  "uiVersion": "23.1.0",
-  "minApkCode": 231,
-  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v23.1/MelevenPlan-v23.1.apk",
-  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v23.1",
+  "uiVersion": "24.0.0",
+  "minApkCode": 240,
+  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v24.0/MelevenPlan-v24.apk",
+  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v24.0",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v23.1: Uygulamada yapılan tüm plan bildirimleri (başlık + saat + not) benzersiz uyarı ID'si ile tüm Bluetooth Android saatlere anında titreşimle iletilir!"
+  "notes": "Meleven Plan v24.0: Uygulama içi otomatik güncelleme motoru (APK + arayüz güncellemeleri otomatik indirilir ve PackageInstaller ile kurulur)!"
 }

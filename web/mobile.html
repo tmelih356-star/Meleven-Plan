@@ -142,8 +142,10 @@
       background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.22), rgba(255, 160, 72, 0.08));
       border: 1px solid rgba(var(--accent-rgb), 0.5); display: flex; align-items: center; justify-content: space-between; gap: 10px;
     }
-    .banner-txt { font-size: 11.5px; line-height: 1.35; color: var(--text); font-weight: 700; }
+    .banner-txt { font-size: 11.5px; line-height: 1.35; color: var(--text); font-weight: 700; flex: 1; min-width: 0; }
     .banner-txt span { display: block; font-size: 10.5px; color: var(--sec); font-weight: 600; margin-top: 2px; }
+    .upd-prog-track { width: 100%; height: 6px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; margin-top: 6px; }
+    .upd-prog-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--amber)); transition: width 0.22s ease; }
 
     /* ===== HERO RING SUMMARY ===== */
     .hero-grid { display: flex; align-items: center; gap: 14px; }
@@ -497,13 +499,14 @@
 
   <div id="toast" class="toast"></div>
 
-  <!-- NATIVE APK UPGRADE BANNER -->
+  <!-- NATIVE APK AUTO-UPDATE BANNER -->
   <div id="apkUpgradeBanner" class="banner hidden">
     <div class="banner-txt">
-      <div id="apkBannerTitle">⚡ Yeni v23.1 APK Hazır!</div>
-      <span id="apkBannerSub">Plan Bildirimleri (Başlık + Not) Doğrudan Tüm Bluetooth Saatlere Gider · Tek Dokunuşla Bağlantı</span>
+      <div id="apkBannerTitle">⚡ Yeni v24.0 Güncellemesi Hazır!</div>
+      <span id="apkBannerSub">Uygulama içi otomatik indirme ve tek dokunuşla kurulum motoru</span>
+      <div id="apkProgTrack" class="upd-prog-track hidden"><div id="apkProgFill" class="upd-prog-fill"></div></div>
     </div>
-    <button class="btn primary" style="padding:7px 11px;font-size:11px;white-space:nowrap;" onclick="installNativeApk()">⬆ Yükle</button>
+    <button id="apkBannerBtn" class="btn primary" style="padding:7px 11px;font-size:11px;white-space:nowrap;" onclick="installNativeApk()">⬆ Yükle</button>
   </div>
 
   <!-- ==================== TAB 1: BUGÜN (GÜNLÜK AKIŞ & TAKVİM) ==================== -->
@@ -866,9 +869,16 @@
         <span>🔊 Bildirim Sesi</span>
         <input id="chkDefSound" type="checkbox" checked onchange="savePrefs()" />
       </div>
+      <div class="row" style="margin-top:6px;">
+        <div style="min-width:0;flex:1;">
+          <div style="font-size:12.5px;font-weight:700;">⚡ Otomatik Kurulum İzni</div>
+          <div id="autoInstallPermStatus" style="font-size:10.5px;color:var(--sec);font-weight:600;margin-top:1px;">Kontrol ediliyor...</div>
+        </div>
+        <button id="btnAutoInstallPerm" class="btn primary" style="padding:6px 10px;font-size:11px;white-space:nowrap;" onclick="openAutoInstallPerm()">🔓 İzni Aç</button>
+      </div>
       <div class="grid2" style="margin-top:8px;margin-bottom:8px;">
         <button class="btn primary" onclick="checkOta()">⚡ Güncelleme Kontrolü</button>
-        <button class="btn" onclick="installNativeApk()">⬇ Son APK'yı Kur</button>
+        <button class="btn" onclick="installNativeApk()">⬇ Şimdi Kur</button>
       </div>
       <div class="grid3">
         <button class="btn" onclick="exportBackup()">📤 Yedek Al</button>
@@ -878,7 +888,7 @@
       <div id="otaStatusTxt" style="font-size:11px;color:var(--amber);margin-top:10px;min-height:15px;"></div>
       <div style="font-size:10.5px;color:var(--muted);margin-top:8px;display:flex;justify-content:space-between;">
         <span>Meleven Plan · Dinamik Logo #03 · Bluetooth Saat</span>
-        <strong id="verLabel" style="color:var(--amber);">v23.1</strong>
+        <strong id="verLabel" style="color:var(--amber);">v24.0</strong>
       </div>
     </div>
   </section>
@@ -1224,7 +1234,7 @@
       document.querySelectorAll(".dock-btn").forEach(b => b.classList.toggle("active", b.dataset.t === target));
       if (target === "mail") { refreshGoogleData(); loadNativeEmailsFromCache(); syncEmailsNow(false); }
       if (target === "notifs") { refreshGoogleData(); refreshCapturedNotifs(); }
-      if (target === "settings") { refreshWatchStatus(); refreshLauncherIconStatus(); }
+      if (target === "settings") { refreshWatchStatus(); refreshLauncherIconStatus(); refreshInstallPermStatus(); }
       renderEverything();
     }
 
@@ -1234,29 +1244,89 @@
     window.switchMobTab = switchMobTab;
     window.toggleCepRail = toggleCepRail;
 
+    function refreshInstallPermStatus() {
+      const txt = $("autoInstallPermStatus");
+      const btn = $("btnAutoInstallPerm");
+      if (!txt || !btn) return;
+      if (window.M11Android && window.M11Android.canInstallApkUpdates) {
+        const ok = !!window.M11Android.canInstallApkUpdates();
+        if (ok) {
+          txt.textContent = "✓ Aktif — gelen güncellemeler otomatik indirilir ve kurulur";
+          txt.style.color = "#86efac";
+          btn.classList.add("hidden");
+        } else {
+          txt.textContent = "1 kez aç: güncellemeler tarayıcı olmadan oto kurulur";
+          txt.style.color = "var(--amber)";
+          btn.classList.remove("hidden");
+        }
+      } else {
+        txt.textContent = "Otomatik kurulum için son v24.0 APK'yı 1 kez yükle";
+        txt.style.color = "var(--sec)";
+        btn.classList.add("hidden");
+      }
+    }
+    window.refreshInstallPermStatus = refreshInstallPermStatus;
+
+    function openAutoInstallPerm() {
+      if (window.M11Android && window.M11Android.openInstallPermissionSettings) {
+        window.M11Android.openInstallPermissionSettings();
+      } else {
+        installNativeApk();
+      }
+    }
+
     window.onAndroidOtaStatus = function(state, msg, ver) {
       if ($("otaStatusTxt")) $("otaStatusTxt").textContent = msg || "";
       if ($("verLabel") && ver) $("verLabel").textContent = "v" + ver;
-      if (state === "apk_needed") {
+      if (state === "uptodate") {
+        $("apkUpgradeBanner")?.classList.add("hidden");
+        $("apkProgTrack")?.classList.add("hidden");
+      } else if (state === "apk_needed") {
         $("apkUpgradeBanner")?.classList.remove("hidden");
-        try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch {}
+        $("apkProgTrack")?.classList.add("hidden");
+        if ($("apkBannerBtn")) {
+          $("apkBannerBtn").textContent = "⬆ Kur";
+          $("apkBannerBtn").onclick = installNativeApk;
+        }
+      } else if (state === "perm_needed") {
+        $("apkUpgradeBanner")?.classList.remove("hidden");
+        $("apkProgTrack")?.classList.add("hidden");
+        if ($("apkBannerBtn")) {
+          $("apkBannerBtn").textContent = "🔓 İzni Aç";
+          $("apkBannerBtn").onclick = openAutoInstallPerm;
+        }
       }
+      refreshInstallPermStatus();
       if (msg) say(msg);
     };
     window.onAndroidUpdateBadge = function(kind, remoteVer, notes) {
-      if ($("apkBannerTitle") && remoteVer) $("apkBannerTitle").textContent = `⚡ Yeni v${remoteVer} APK Hazır!`;
+      if ($("apkBannerTitle") && remoteVer) $("apkBannerTitle").textContent = `⚡ v${remoteVer} Güncellemesi İndiriliyor...`;
       if ($("apkBannerSub") && notes) $("apkBannerSub").textContent = notes;
       $("apkUpgradeBanner")?.classList.remove("hidden");
     };
+    window.onAndroidInstallPermNeeded = function(remoteVer, notes) {
+      if ($("apkBannerTitle")) $("apkBannerTitle").textContent = `🔓 v${remoteVer || ""} Hazır — 1 Kez Kurulum İzni Ver`;
+      if ($("apkBannerSub")) $("apkBannerSub").textContent = "İzni açınca bu ve sonraki tüm güncellemeler otomatik kurulur!";
+      if ($("apkBannerBtn")) {
+        $("apkBannerBtn").textContent = "🔓 İzni Aç";
+        $("apkBannerBtn").onclick = openAutoInstallPerm;
+      }
+      $("apkProgTrack")?.classList.add("hidden");
+      $("apkUpgradeBanner")?.classList.remove("hidden");
+      refreshInstallPermStatus();
+    };
     window.onAndroidApkProgress = function(pct, msg) {
+      $("apkUpgradeBanner")?.classList.remove("hidden");
+      $("apkProgTrack")?.classList.remove("hidden");
+      if ($("apkProgFill")) $("apkProgFill").style.width = `${Math.max(4, Math.min(100, Number(pct) || 0))}%`;
+      if ($("apkBannerTitle") && msg) $("apkBannerTitle").textContent = msg;
       if ($("otaStatusTxt")) $("otaStatusTxt").textContent = msg || "";
-      if (msg) say(msg);
     };
 
     function installNativeApk() {
       if (window.M11Android && window.M11Android.installLatestApkNow) {
         window.M11Android.installLatestApkNow();
-        say("⬇️ Yeni APK indiriliyor...");
+        say("⬇️ Güncelleme indiriliyor ve kuruluyor...");
       } else {
         say("Güncelleme sadece Android uygulamasında çalışır.");
       }
@@ -3187,7 +3257,7 @@
     function checkOta() {
       if (!isAppOnline()) { say("📵 Çevrimdışı mod — internet gelince otomatik güncellenir."); return; }
       if (window.M11Android && window.M11Android.checkOtaNow) { window.M11Android.checkOtaNow(); say("🔄 Güncelleme kontrol ediliyor..."); }
-      else say("Meleven Plan v23.1 güncel ✓");
+      else say("Meleven Plan v24.0 güncel ✓");
     }
 
     // BOOT
@@ -3196,8 +3266,8 @@
         if (window.M11Android.setAutoConnect) window.M11Android.setAutoConnect(false);
         if (window.M11Android.setBgServiceEnabled) window.M11Android.setBgServiceEnabled(false);
         if (location.protocol !== "file:" && window.M11Android.disconnectToOffline) window.M11Android.disconnectToOffline();
-        // If running on older APK (lacks v23.1 schedulePlanAlarmV4 + Bluetooth watch hub), show 1-tap APK upgrade pill!
-        if (!window.M11Android.startBluetoothWatchConnect || !window.M11Android.schedulePlanAlarmV4) {
+        // If running on older APK (lacks v24 in-app PackageInstaller auto-updater), show 1-tap upgrade pill!
+        if (!window.M11Android.canInstallApkUpdates || !window.M11Android.openInstallPermissionSettings) {
           $("apkUpgradeBanner")?.classList.remove("hidden");
         }
         if (window.M11Android.getOtaVersion && $("verLabel")) $("verLabel").textContent = "v" + window.M11Android.getOtaVersion();
@@ -3210,6 +3280,7 @@
     if ($("chkAutoTrMail")) $("chkAutoTrMail").checked = prefs.autoTranslateMail !== false;
     refreshWatchStatus();
     refreshLauncherIconStatus();
+    refreshInstallPermStatus();
     refreshMailBgSyncChips();
     refreshGoogleData();
     loadNativeEmailsFromCache();

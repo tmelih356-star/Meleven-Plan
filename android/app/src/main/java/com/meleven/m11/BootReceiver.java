@@ -17,6 +17,9 @@ public class BootReceiver extends BroadcastReceiver {
             return;
         }
         try {
+            if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(act)) {
+                OtaUpdateManager.clearCachedUpdateApks(context);
+            }
             PlanAlarmReceiver.ensureChannel(context);
             PlanAlarmReceiver.rescheduleAllSavedAlarms(context);
             EmailSyncReceiver.ensureScheduled(context);

@@ -1,33 +1,45 @@
 package com.meleven.m11;
 
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInstaller;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Handler;
+import android.provider.Settings;
 import android.widget.Toast;
 
 import org.json.JSONObject;
 
+import java.io.BufferedInputStream;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Automatic Over-The-Air (OTA) UI Updater + Clean Release Checker for Meleven Plan.
- * - Whenever the phone is online and the user opens the app, checks web/ota.json silently.
- * - For UI/feature updates (minApkCode <= installedApkCode), automatically downloads, validates,
- *   saves, and applies the latest mobile.html with ZERO user clicks and ZERO APK reinstall!
- * - For native Android APK upgrades (minApkCode > installedApkCode), alerts the user and opens
- *   the direct signed APK download in the browser (zero REQUEST_INSTALL_PACKAGES -> Play Protect clean!).
+ * Full Automatic Self-Updater (UI OTA + In-App Native APK Auto-Download & PackageInstaller):
+ * 1) UI-only updates (minApkCode <= installedApkCode):
+ *    Silently downloads, validates, saves, and hot-applies web/mobile.html with ZERO user clicks!
+ * 2) Native Android APK updates (minApkCode > installedApkCode):
+ *    - Automatically downloads the signed APK in the background inside the app (no Chrome!).
+ *    - Automatically commits it to Android's official PackageInstaller with:
+ *        * setAppPackageName(self)
+ *        * setRequireUserAction(USER_ACTION_NOT_REQUIRED) on Android 12+
+ *        * setRequestUpdateOwnership(true) on Android 14+
+ *    - If "Install unknown apps" permission isn't granted yet, caches the downloaded APK, prompts
+ *      the user once to enable the toggle, and automatically installs immediately upon return!
  */
 public class OtaUpdateManager {
 
@@ -35,12 +47,18 @@ public class OtaUpdateManager {
         void onOtaApplied(String newVersion, String notes);
         void onOtaStatus(String state, String msg, String currentVersion);
         void onUpdateAvailable(String kind, String remoteVersion, String downloadUrl, String notes);
+        void onDownloadProgress(int pct, String msg);
+        void onInstallPermissionNeeded(String remoteVersion, String notes);
     }
 
     private static final String PREFS = "meleven_auto_ota_v21";
     private static final String KEY_SEEDED_APK = "seeded_apk_code";
     private static final String KEY_UI_VER = "ota_ui_version";
     private static final String KEY_LAST_CHECK = "last_check_ms";
+    private static final String KEY_PENDING_APK_PATH = "pending_apk_path";
+    private static final String KEY_PENDING_APK_VER = "pending_apk_ver";
+    private static final String KEY_PENDING_APK_CODE = "pending_apk_min_code";
+    private static final String KEY_LAST_AUTO_PROMPT_VER = "last_auto_prompt_ver";
     private static final String OTA_FILE = "mobile_ota.html";
 
     private static final String VERSION_MANIFEST_URL =
@@ -51,11 +69,18 @@ public class OtaUpdateManager {
             "https://github.com/tmelih356-star/Meleven-Plan/releases/latest";
 
     private static volatile boolean checking = false;
+    private static volatile boolean apkDownloading = false;
 
     private static File getOtaFile(Context ctx) {
         File dir = new File(ctx.getFilesDir(), "ota");
         if (!dir.exists()) dir.mkdirs();
         return new File(dir, OTA_FILE);
+    }
+
+    private static File getUpdatesDir(Context ctx) {
+        File dir = new File(ctx.getCacheDir(), "updates");
+        if (!dir.exists()) dir.mkdirs();
+        return dir;
     }
 
     public static boolean isOnline(Context ctx) {
@@ -71,17 +96,67 @@ public class OtaUpdateManager {
         }
     }
 
+    public static boolean canInstallPackages(Context ctx) {
+        if (ctx == null) return false;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true;
+        try {
+            return ctx.getPackageManager().canRequestPackageInstalls();
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    public static void openInstallPermissionSettings(Context ctx) {
+        if (ctx == null) return;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.getPackageName()));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(i);
+                Toast.makeText(ctx, "'Bu kaynaktan izin ver' anahtarını AÇ, geri dönünce güncelleme otomatik kurulur!", Toast.LENGTH_LONG).show();
+            }
+        } catch (Exception ignored) {}
+    }
+
+    public static void clearCachedUpdateApks(Context ctx) {
+        if (ctx == null) return;
+        try {
+            File dir = getUpdatesDir(ctx);
+            File[] files = dir.listFiles();
+            if (files != null) {
+                for (File f : files) {
+                    if (f != null && f.isFile()) f.delete();
+                }
+            }
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    .edit()
+                    .remove(KEY_PENDING_APK_PATH)
+                    .remove(KEY_PENDING_APK_VER)
+                    .remove(KEY_PENDING_APK_CODE)
+                    .apply();
+        } catch (Exception ignored) {}
+    }
+
+    public static boolean hasReadyPendingApk(Context ctx, int currentApkCode) {
+        if (ctx == null) return false;
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String p = sp.getString(KEY_PENDING_APK_PATH, "");
+        int minCode = sp.getInt(KEY_PENDING_APK_CODE, 0);
+        if (p == null || p.isEmpty() || minCode <= currentApkCode) {
+            if (minCode > 0 && minCode <= currentApkCode) clearCachedUpdateApks(ctx);
+            return false;
+        }
+        File f = new File(p);
+        return isValidApkFile(f);
+    }
+
     public static String getCurrentUiVersion(Context ctx, String fallbackApkName) {
         SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String v = sp.getString(KEY_UI_VER, "");
         if (v != null && !v.isEmpty()) return v;
-        return (fallbackApkName != null && !fallbackApkName.isEmpty()) ? (fallbackApkName + ".0") : "21.3.0";
+        return (fallbackApkName != null && !fallbackApkName.isEmpty()) ? (fallbackApkName + ".0") : "24.0.0";
     }
 
-    /**
-     * Returns the OTA-updated mobile.html content if one exists for the current APK version;
-     * otherwise clears any stale OTA from an older APK and returns null so bundled assets load.
-     */
     public static String readCachedOtaHtmlIfNewer(Context ctx, int apkVersionCode, String apkVersionName) {
         try {
             SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -89,16 +164,16 @@ public class OtaUpdateManager {
             File f = getOtaFile(ctx);
 
             if (apkVersionCode > seededApk) {
-                // Fresh APK was installed -> clear old cached OTA so bundled assets take priority
                 if (f.exists()) f.delete();
+                clearCachedUpdateApks(ctx);
                 sp.edit()
                         .putInt(KEY_SEEDED_APK, apkVersionCode)
-                        .putString(KEY_UI_VER, (apkVersionName != null ? apkVersionName : "21.3") + ".0")
+                        .putString(KEY_UI_VER, (apkVersionName != null ? apkVersionName : "24.0") + ".0")
                         .apply();
                 return null;
             }
 
-            if (f.isFile() && f.length() > 20_000 && f.length() < 2_000_000) {
+            if (f.isFile() && f.length() > 20_000 && f.length() < 2_500_000) {
                 try (FileInputStream fis = new FileInputStream(f)) {
                     byte[] buf = new byte[(int) f.length()];
                     int off = 0;
@@ -120,9 +195,14 @@ public class OtaUpdateManager {
     public static boolean shouldAutoCheck(Context ctx) {
         SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         long last = sp.getLong(KEY_LAST_CHECK, 0L);
-        return (System.currentTimeMillis() - last) > 30_000L; // 30s throttle on resume
+        return (System.currentTimeMillis() - last) > 20_000L;
     }
 
+    /**
+     * Checks ota.json on launch / resume / manual tap:
+     * - If UI-only update -> downloads and applies silently with 0 taps.
+     * - If native APK update -> automatically downloads APK in-app AND installs via PackageInstaller!
+     */
     public static void checkAndApplyAutoAsync(
             Context ctx,
             Handler mainHandler,
@@ -131,7 +211,7 @@ public class OtaUpdateManager {
             boolean manual,
             Callback cb
     ) {
-        if (checking) return;
+        if (checking || apkDownloading) return;
         final String curVer = getCurrentUiVersion(ctx, currentApkName);
         if (!isOnline(ctx)) {
             if (manual && cb != null) {
@@ -144,9 +224,10 @@ public class OtaUpdateManager {
             mainHandler.post(() -> cb.onOtaStatus("checking", "🔄 Güncellemeler kontrol ediliyor...", curVer));
         }
 
+        final Context appCtx = ctx.getApplicationContext();
         new Thread(() -> {
             try {
-                SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                SharedPreferences sp = appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
                 sp.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply();
 
                 String manifestStr = httpGetString(VERSION_MANIFEST_URL + "?t=" + System.currentTimeMillis(), 8000);
@@ -167,20 +248,17 @@ public class OtaUpdateManager {
                     return;
                 }
 
-                // Native APK update needed (only when Java/Manifest changes)
-                if (minApk > currentApkCode) {
+                // CASE 1: Native Android APK upgrade -> AUTOMATICALLY download inside app & install via PackageInstaller!
+                if (minApk > currentApkCode && apkUrl.startsWith("https://")) {
                     if (cb != null) {
-                        String msg = "⬆ Yeni Meleven Plan v" + remoteVer + " APK hazır — indirmek için Yükle'ye dokun!";
-                        mainHandler.post(() -> {
-                            Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show();
-                            cb.onUpdateAvailable("apk", remoteVer, downloadUrl, notes);
-                            cb.onOtaStatus("apk_needed", msg, curVer);
-                        });
+                        mainHandler.post(() -> cb.onUpdateAvailable("apk", remoteVer, downloadUrl, notes));
                     }
+                    checking = false;
+                    downloadAndInstallApkAsync(appCtx, mainHandler, apkUrl, remoteVer, minApk, notes, manual, cb);
                     return;
                 }
 
-                // Already on latest UI version
+                // CASE 2: Already on latest version
                 if (remoteVer.equals(curVer)) {
                     if (manual && cb != null) {
                         mainHandler.post(() -> cb.onOtaStatus("uptodate", "✅ Uygulaman en güncel sürümde (v" + curVer + ")", curVer));
@@ -188,7 +266,7 @@ public class OtaUpdateManager {
                     return;
                 }
 
-                // Newer UI update available -> download & apply AUTOMATICALLY on launch!
+                // CASE 3: UI-only OTA update -> silently download & hot-reload with ZERO clicks!
                 if (manual && cb != null) {
                     mainHandler.post(() -> cb.onOtaStatus("downloading", "⚡ v" + remoteVer + " otomatik indiriliyor...", curVer));
                 }
@@ -200,7 +278,7 @@ public class OtaUpdateManager {
                     return;
                 }
 
-                File target = getOtaFile(ctx);
+                File target = getOtaFile(appCtx);
                 File tmp = new File(target.getParentFile(), OTA_FILE + ".tmp");
                 try (FileOutputStream fos = new FileOutputStream(tmp)) {
                     fos.write(html.getBytes(StandardCharsets.UTF_8));
@@ -230,7 +308,263 @@ public class OtaUpdateManager {
             } finally {
                 checking = false;
             }
-        }).start();
+        }, "Meleven-AutoOtaCheck").start();
+    }
+
+    /**
+     * Automatically downloads the signed APK to private cache and commits it into Android's PackageInstaller.
+     */
+    public static void downloadAndInstallApkAsync(
+            Context ctx,
+            Handler mainHandler,
+            String apkUrl,
+            String remoteVer,
+            int minApkCode,
+            String notes,
+            boolean userInitiated,
+            Callback cb
+    ) {
+        if (ctx == null || apkUrl == null || !apkUrl.startsWith("https://")) return;
+        if (apkDownloading) return;
+        apkDownloading = true;
+
+        final Context appCtx = ctx.getApplicationContext();
+        final String safeVer = (remoteVer != null && !remoteVer.isEmpty()) ? remoteVer : "yeni";
+
+        new Thread(() -> {
+            try {
+                File dir = getUpdatesDir(appCtx);
+                String safeName = "meleven_" + safeVer.replaceAll("[^0-9A-Za-z._-]", "_") + ".apk";
+                File apkFile = new File(dir, safeName);
+
+                // Reuse already-downloaded valid APK if present!
+                if (!isValidApkFile(apkFile)) {
+                    if (cb != null) {
+                        mainHandler.post(() -> cb.onDownloadProgress(5, "⬇️ Meleven Plan v" + safeVer + " otomatik indiriliyor..."));
+                    }
+                    downloadFileWithProgress(apkUrl, apkFile, (pct) -> {
+                        if (cb != null) {
+                            mainHandler.post(() -> cb.onDownloadProgress(pct, "⬇️ v" + safeVer + " otomatik indiriliyor... %" + pct));
+                        }
+                    });
+                }
+
+                if (!isValidApkFile(apkFile)) {
+                    if (apkFile.exists()) apkFile.delete();
+                    if (cb != null) {
+                        mainHandler.post(() -> cb.onOtaStatus("apk_needed", "⚠️ APK indirilemedi — tekrar dene.", safeVer));
+                    }
+                    return;
+                }
+
+                // Persist ready APK so if user grants permission now, onResume installs it immediately!
+                SharedPreferences sp = appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                sp.edit()
+                        .putString(KEY_PENDING_APK_PATH, apkFile.getAbsolutePath())
+                        .putString(KEY_PENDING_APK_VER, safeVer)
+                        .putInt(KEY_PENDING_APK_CODE, minApkCode)
+                        .apply();
+
+                // Check "Install unknown apps" permission for this app
+                if (!canInstallPackages(appCtx)) {
+                    if (cb != null) {
+                        mainHandler.post(() -> {
+                            cb.onInstallPermissionNeeded(safeVer, notes != null ? notes : "");
+                            cb.onOtaStatus("perm_needed", "🔓 v" + safeVer + " indirildi! Otomatik kurulum iznini 1 kez aç.", safeVer);
+                        });
+                    }
+                    if (userInitiated) {
+                        mainHandler.post(() -> openInstallPermissionSettings(appCtx));
+                    }
+                    return;
+                }
+
+                // Avoid spamming confirmation popup repeatedly on every resume if user just dismissed it for same version
+                String lastAutoVer = sp.getString(KEY_LAST_AUTO_PROMPT_VER, "");
+                if (!userInitiated && safeVer.equals(lastAutoVer)) {
+                    if (cb != null) {
+                        mainHandler.post(() -> cb.onOtaStatus("apk_needed", "⚡ v" + safeVer + " hazır — kurmak için Yükle'ye dokun!", safeVer));
+                    }
+                    return;
+                }
+                sp.edit().putString(KEY_LAST_AUTO_PROMPT_VER, safeVer).apply();
+
+                if (cb != null) {
+                    mainHandler.post(() -> cb.onDownloadProgress(98, "⚙️ Meleven Plan v" + safeVer + " otomatik kuruluyor..."));
+                }
+                commitApkViaPackageInstaller(appCtx, apkFile);
+            } catch (Exception e) {
+                if (cb != null) {
+                    mainHandler.post(() -> cb.onOtaStatus("apk_needed", "⚠️ İndirme hatası: " + e.getMessage(), safeVer));
+                }
+            } finally {
+                apkDownloading = false;
+            }
+        }, "Meleven-ApkAutoDownload").start();
+    }
+
+    /**
+     * Immediately installs an already-downloaded pending APK once permission is granted (called onResume!).
+     */
+    public static boolean tryInstallPendingApkNow(Context ctx, Handler mainHandler, Callback cb) {
+        if (ctx == null || apkDownloading || !canInstallPackages(ctx)) return false;
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String path = sp.getString(KEY_PENDING_APK_PATH, "");
+        String ver = sp.getString(KEY_PENDING_APK_VER, "yeni");
+        if (path == null || path.isEmpty()) return false;
+        File apkFile = new File(path);
+        if (!isValidApkFile(apkFile)) return false;
+
+        final Context appCtx = ctx.getApplicationContext();
+        sp.edit().putString(KEY_LAST_AUTO_PROMPT_VER, ver).apply();
+        if (cb != null) {
+            mainHandler.post(() -> cb.onDownloadProgress(98, "⚙️ Meleven Plan v" + ver + " kuruluyor..."));
+        }
+        new Thread(() -> {
+            try {
+                commitApkViaPackageInstaller(appCtx, apkFile);
+            } catch (Exception e) {
+                if (cb != null) {
+                    mainHandler.post(() -> cb.onOtaStatus("apk_needed", "⚠️ Kurulum başlatılamadı: " + e.getMessage(), ver));
+                }
+            }
+        }, "Meleven-PendingInstall").start();
+        return true;
+    }
+
+    /**
+     * Official Android PackageInstaller self-update session:
+     * - Streams APK directly into OS PackageInstaller (zero FileProvider / external storage needed!)
+     * - Sets USER_ACTION_NOT_REQUIRED (API 31+) & setRequestUpdateOwnership(true) (API 34+)
+     *   so Android 12-15 silently installs subsequent self-updates without prompting!
+     * - Falls back cleanly via UpdateInstallReceiver to Android's native 1-tap "Güncelle" dialog when required.
+     */
+    private static void commitApkViaPackageInstaller(Context appCtx, File apkFile) throws Exception {
+        PackageInstaller piMgr = appCtx.getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
+                PackageInstaller.SessionParams.MODE_FULL_INSTALL
+        );
+        params.setAppPackageName(appCtx.getPackageName());
+        params.setSize(apkFile.length());
+        if (Build.VERSION.SDK_INT >= 31) {
+            params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        }
+        if (Build.VERSION.SDK_INT >= 34) {
+            params.setRequestUpdateOwnership(true);
+        }
+
+        int sessionId = piMgr.createSession(params);
+        PackageInstaller.Session session = null;
+        try {
+            session = piMgr.openSession(sessionId);
+            try (InputStream in = new BufferedInputStream(new FileInputStream(apkFile), 32768);
+                 OutputStream out = session.openWrite("meleven_plan_update.apk", 0, apkFile.length())) {
+                byte[] buf = new byte[32768];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                }
+                session.fsync(out);
+            }
+
+            // Explicit Broadcast Intent + FLAG_MUTABLE (required on API 31-35 so OS attaches EXTRA_STATUS & EXTRA_INTENT!)
+            Intent cbIntent = new Intent(appCtx, UpdateInstallReceiver.class);
+            cbIntent.setAction(UpdateInstallReceiver.ACTION_INSTALL_RESULT);
+            int pFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= 31) {
+                pFlags |= PendingIntent.FLAG_MUTABLE;
+            }
+            PendingIntent pending = PendingIntent.getBroadcast(appCtx, sessionId, cbIntent, pFlags);
+            session.commit(pending.getIntentSender());
+        } catch (Exception e) {
+            try { piMgr.abandonSession(sessionId); } catch (Exception ignored) {}
+            throw e;
+        } finally {
+            if (session != null) {
+                try { session.close(); } catch (Exception ignored) {}
+            }
+        }
+    }
+
+    private interface ProgressSink {
+        void onProgress(int pct);
+    }
+
+    private static void downloadFileWithProgress(String urlStr, File destFile, ProgressSink sink) throws Exception {
+        File tmp = new File(destFile.getParentFile(), destFile.getName() + ".part");
+        HttpURLConnection conn = null;
+        String currentUrl = urlStr;
+        // Follow up to 5 HTTPS redirects manually too (GitHub Releases redirects to objects.githubusercontent.com!)
+        for (int hop = 0; hop < 6; hop++) {
+            conn = (HttpURLConnection) new URL(currentUrl).openConnection();
+            conn.setInstanceFollowRedirects(true);
+            conn.setConnectTimeout(12000);
+            conn.setReadTimeout(30000);
+            conn.setRequestProperty("Cache-Control", "no-cache");
+            conn.setRequestProperty("User-Agent", "MelevenPlan/24.0");
+            int code = conn.getResponseCode();
+            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                String loc = conn.getHeaderField("Location");
+                conn.disconnect();
+                if (loc == null || loc.isEmpty()) throw new RuntimeException("Redirect missing location");
+                currentUrl = loc;
+                continue;
+            }
+            if (code != 200) {
+                conn.disconnect();
+                throw new RuntimeException("HTTP " + code);
+            }
+            break;
+        }
+        if (conn == null) throw new RuntimeException("Connection failed");
+
+        try {
+            long total = conn.getContentLengthLong();
+            long read = 0;
+            int lastPct = -1;
+            try (InputStream in = new BufferedInputStream(conn.getInputStream(), 32768);
+                 FileOutputStream fos = new FileOutputStream(tmp)) {
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    fos.write(buf, 0, n);
+                    read += n;
+                    if (total > 0 && sink != null) {
+                        int pct = (int) Math.min(95, (read * 95L) / total);
+                        if (pct >= lastPct + 4) {
+                            lastPct = pct;
+                            sink.onProgress(pct);
+                        }
+                    }
+                }
+                fos.flush();
+            }
+            if (destFile.exists()) destFile.delete();
+            if (!tmp.renameTo(destFile)) {
+                try (FileInputStream fis = new FileInputStream(tmp);
+                     FileOutputStream fos = new FileOutputStream(destFile)) {
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = fis.read(buf)) > 0) fos.write(buf, 0, n);
+                    fos.flush();
+                }
+                tmp.delete();
+            }
+        } finally {
+            conn.disconnect();
+            if (tmp.exists()) tmp.delete();
+        }
+    }
+
+    private static boolean isValidApkFile(File f) {
+        if (f == null || !f.isFile() || f.length() < 80_000L) return false;
+        try (FileInputStream fis = new FileInputStream(f)) {
+            int b0 = fis.read();
+            int b1 = fis.read();
+            return b0 == 'P' && b1 == 'K'; // Standard APK (ZIP) magic bytes
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     public static void openReleasesInBrowser(Context ctx, String url) {
@@ -255,7 +589,7 @@ public class OtaUpdateManager {
             c.setConnectTimeout(7000);
             c.setReadTimeout(readTimeoutMs);
             c.setRequestProperty("Cache-Control", "no-cache");
-            c.setRequestProperty("User-Agent", "MelevenPlan/21.3");
+            c.setRequestProperty("User-Agent", "MelevenPlan/24.0");
             int code = c.getResponseCode();
             if (code != 200) throw new RuntimeException("HTTP " + code);
             StringBuilder sb = new StringBuilder();

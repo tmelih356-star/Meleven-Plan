@@ -65,6 +65,8 @@ public class MainActivity extends Activity {
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingReleaseUrl = OtaUpdateManager.RELEASES_PAGE_URL;
+    private String pendingApkVersion = "";
+    private String pendingApkNotes = "";
     private String pendingOpenTab = "";
     private boolean launchOtaTriggered = false;
     private boolean pendingAutoWatchConnect = false;
@@ -72,6 +74,33 @@ public class MainActivity extends Activity {
     private long lastBackPressMs = 0L;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private static volatile MainActivity foregroundActivity = null;
+
+    public static void notifyInstallUiProgress(int pct, String msg) {
+        MainActivity fg = foregroundActivity;
+        if (fg == null) return;
+        fg.mainHandler.post(() -> {
+            if (fg.webView != null) {
+                fg.webView.evaluateJavascript(
+                        "if(window.onAndroidApkProgress){window.onAndroidApkProgress(" + pct + ",'" + jsEscape(msg) + "');}",
+                        null
+                );
+            }
+        });
+    }
+
+    public static void notifyInstallUiState(String state, String msg) {
+        MainActivity fg = foregroundActivity;
+        if (fg == null) return;
+        fg.mainHandler.post(() -> {
+            if (fg.webView != null) {
+                String curVer = OtaUpdateManager.getCurrentUiVersion(fg, fg.getApkVersionName());
+                fg.webView.evaluateJavascript(
+                        "if(window.onAndroidOtaStatus){window.onAndroidOtaStatus('" + jsEscape(state) + "','" + jsEscape(msg) + "','" + jsEscape(curVer) + "');}",
+                        null
+                );
+            }
+        });
+    }
 
     private final BroadcastReceiver btStateReceiver = new BroadcastReceiver() {
         @Override
@@ -328,9 +357,17 @@ public class MainActivity extends Activity {
             } catch (Exception ignored) {}
         }
         pushWatchStatusToWeb(false);
-        if (OtaUpdateManager.shouldAutoCheck(this)) {
+        // If user just granted "Install unknown apps" permission, immediately install the already-downloaded update!
+        if (OtaUpdateManager.hasReadyPendingApk(this, getApkVersionCode()) && OtaUpdateManager.canInstallPackages(this)) {
+            OtaUpdateManager.tryInstallPendingApkNow(this, mainHandler, makeOtaCallback());
+        } else if (OtaUpdateManager.shouldAutoCheck(this)) {
             triggerOtaCheck(false);
         }
+        mainHandler.post(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript("if(window.refreshInstallPermStatus){window.refreshInstallPermStatus();}", null);
+            }
+        });
     }
 
     @Override
@@ -355,16 +392,16 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
         } catch (Exception ignored) {
-            return 231;
+            return 240;
         }
     }
 
     private String getApkVersionName() {
         try {
             String vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            return vn != null ? vn : "23.1";
+            return vn != null ? vn : "24.0";
         } catch (Exception ignored) {
-            return "23.1";
+            return "24.0";
         }
     }
 
@@ -389,9 +426,31 @@ public class MainActivity extends Activity {
             @Override
             public void onUpdateAvailable(String kind, String remoteVersion, String downloadUrl, String notes) {
                 if (downloadUrl != null && !downloadUrl.isEmpty()) pendingReleaseUrl = downloadUrl;
+                if (remoteVersion != null && !remoteVersion.isEmpty()) pendingApkVersion = remoteVersion;
+                if (notes != null) pendingApkNotes = notes;
                 if (webView != null) {
                     String js = "if(window.onAndroidUpdateBadge){window.onAndroidUpdateBadge('"
                             + jsEscape(kind) + "','" + jsEscape(remoteVersion) + "','" + jsEscape(notes) + "');}";
+                    webView.evaluateJavascript(js, null);
+                }
+            }
+
+            @Override
+            public void onDownloadProgress(int pct, String msg) {
+                if (webView != null) {
+                    String js = "if(window.onAndroidApkProgress){window.onAndroidApkProgress("
+                            + pct + ",'" + jsEscape(msg) + "');}";
+                    webView.evaluateJavascript(js, null);
+                }
+            }
+
+            @Override
+            public void onInstallPermissionNeeded(String remoteVersion, String notes) {
+                if (remoteVersion != null && !remoteVersion.isEmpty()) pendingApkVersion = remoteVersion;
+                if (notes != null) pendingApkNotes = notes;
+                if (webView != null) {
+                    String js = "if(window.onAndroidInstallPermNeeded){window.onAndroidInstallPermNeeded('"
+                            + jsEscape(remoteVersion) + "','" + jsEscape(notes) + "');}";
                     webView.evaluateJavascript(js, null);
                 }
             }
@@ -807,7 +866,7 @@ public class MainActivity extends Activity {
             });
         }
 
-        // ===== VERSION CHECK & RELEASES PAGE =====
+        // ===== AUTOMATIC SELF-UPDATER (UI OTA + IN-APP APK PACKAGEINSTALLER) =====
         @JavascriptInterface
         public void checkOtaNow() {
             mainHandler.post(() -> triggerOtaCheck(true));
@@ -819,7 +878,46 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public boolean canInstallApkUpdates() {
+            return OtaUpdateManager.canInstallPackages(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void openInstallPermissionSettings() {
+            mainHandler.post(() -> OtaUpdateManager.openInstallPermissionSettings(MainActivity.this));
+        }
+
+        @JavascriptInterface
         public void installLatestApkNow() {
+            mainHandler.post(() -> {
+                if (OtaUpdateManager.hasReadyPendingApk(MainActivity.this, getApkVersionCode())) {
+                    if (!OtaUpdateManager.canInstallPackages(MainActivity.this)) {
+                        OtaUpdateManager.openInstallPermissionSettings(MainActivity.this);
+                        return;
+                    }
+                    if (OtaUpdateManager.tryInstallPendingApkNow(MainActivity.this, mainHandler, makeOtaCallback())) {
+                        return;
+                    }
+                }
+                if (pendingReleaseUrl != null && pendingReleaseUrl.endsWith(".apk")) {
+                    OtaUpdateManager.downloadAndInstallApkAsync(
+                            MainActivity.this,
+                            mainHandler,
+                            pendingReleaseUrl,
+                            pendingApkVersion,
+                            getApkVersionCode() + 1,
+                            pendingApkNotes,
+                            true,
+                            makeOtaCallback()
+                    );
+                } else {
+                    triggerOtaCheck(true);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openReleasesFallback() {
             mainHandler.post(() -> OtaUpdateManager.openReleasesInBrowser(MainActivity.this, pendingReleaseUrl));
         }
 
