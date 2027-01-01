@@ -1,8 +1,8 @@
 {
-  "uiVersion": "31.0.0",
-  "minApkCode": 310,
-  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v31.0/MelevenPlan-v31.apk",
-  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v31.0",
+  "uiVersion": "32.0.0",
+  "minApkCode": 320,
+  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v32.0/MelevenPlan-v32.apk",
+  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v32.0",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v31.0: M11 Tam Uygulama Kontrolü (30+ araç), 'az önce eklediğimizi sil/düzenle/ertele/geri al' akıllı bağlam hafızası, sabit üst Sohbet/Görevler çubuğu ve Gemini 2.5 Pro Derin Düşünme!"
+  "notes": "Meleven Plan v32.0: Önbelleksiz Sessiz Arayüz OTA önceliği (arayüz güncellemelerinde artık APK kurulumu ve Play taraması çıkmaz!) + M11 Tam Uygulama Kontrolü!"
 }

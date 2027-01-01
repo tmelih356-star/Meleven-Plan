@@ -56,30 +56,28 @@ jobs:
       - name: Prepare Release Files
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v31.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v32.apk
           cp android/app/build/outputs/apk/release/app-release.apk dist/Meleven-Plan.apk
-          (cd dist && zip -9 MelevenPlan-v31-APK.zip MelevenPlan-v31.apk)
+          (cd dist && zip -9 MelevenPlan-v32-APK.zip MelevenPlan-v32.apk)
           ls -lh dist/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Meleven-Plan-v31.0-APK
+          name: Meleven-Plan-v32.0-APK
           path: dist/
 
-      - name: Publish Clean v31.0 GitHub Release
+      - name: Publish Clean v32.0 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v31.0
-          name: Meleven Plan v31.0 — Android APK (M11 Tam Uygulama Kontrolü + Sabit Görevler + Derin Düşünme)
+          tag_name: v32.0
+          name: Meleven Plan v32.0 — Android APK (Sessiz Anlık Arayüz OTA + M11 Tam Kontrol)
           body: |
-            ## Meleven Plan v31.0 — M11 Tam Uygulama İşletim Zekâsı & Sabit Görevler Çubuğu
-            - **Bağlam & Zamir Zekâsı (Artık İsim Sormaz!):** *"Az önce eklediğimiz hatırlatmayı sil"*, *"onu 20 dk ertele"*, *"onun saatini 21:30 yap"*, *"onu tamamla"*, *"sildiğimi geri al"* komutları son eklenen plan(lar)ı otomatik tanır ve tek hamlede uygular.
-            - **Sabit (Sticky) Sohbet | Görevler Çubuğu:** `💬 Sohbet | 🎯 Görevler` sekmesi ve `🎙️ Konuş` üst çubuğu artık ekranda sabit kalır; sohbet ne kadar uzarsa uzasın en yukarı kaydırmadan tek dokunuşla Görevler'e geçebilirsin.
-            - **30+ Tam Uygulama Kontrol Aracı:** Manuel yapabildiğin her şeyi M11 yapabilir — plan ekle/düzenle/ertele/tamamla/sil/temizle/geri al/çöp kutusu, takvim tarihine git, sekmeleri aç, e-posta oku/ara/okundu/sil/süre ayarla, akıllı saat bağlantı & pil durumu, 7 günlük bildirim kasası & Google Takvim, görev duraklat/tara, canlı tema & logo rengi, ses/titreşim/çeviri/hız ayarları, yedekleme ve güncelleme kontrolü!
-            - **Derin Düşünme (Chain-of-Thought + Gemini 2.5 Pro Thinking):** 16 turluk geniş hafıza, içsel adım-adım düşünme (`thought` + Gemini 2.5 `thinkingConfig`) ile çok daha keskin ve akıllı yanıtlar.
+            ## Meleven Plan v32.0 — Önbelleksiz Sessiz Arayüz OTA Önceliği + M11 Tam Kontrol
+            - **Arayüz Güncellemelerinde Sıfır APK Kurulumu & Sıfır Play Taraması:** Güncelleyici artık anlık önbelleksiz `ota.json` kontrolü yapar; yalnızca gerçek Android/Java değişikliği gerektiğinde APK indirir. Tüm tasarım, arayüz ve JS iyileştirmeleri uygulama içinde 1 saniyede sessizce uygulanır!
+            - **M11 Tam Uygulama Kontrolü (30+ araç), Sabit Görevler Çubuğu, Akıllı Bağlam Hafızası ve Özel Sesli Sohbet** eksiksiz dahil!
           files: |
-            dist/MelevenPlan-v31.apk
-            dist/MelevenPlan-v31-APK.zip
+            dist/MelevenPlan-v32.apk
+            dist/MelevenPlan-v32-APK.zip
             dist/Meleven-Plan.apk
           make_latest: true

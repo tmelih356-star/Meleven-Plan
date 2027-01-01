@@ -61,6 +61,10 @@ public class OtaUpdateManager {
     private static final String KEY_LAST_AUTO_PROMPT_VER = "last_auto_prompt_ver";
     private static final String OTA_FILE = "mobile_ota.html";
 
+    private static final String API_MANIFEST_URL =
+            "https://api.github.com/repos/tmelih356-star/Meleven-Plan/contents/web/ota.json";
+    private static final String API_MOBILE_URL =
+            "https://api.github.com/repos/tmelih356-star/Meleven-Plan/contents/web/mobile.html";
     private static final String VERSION_MANIFEST_URL =
             "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/ota.json";
     private static final String FALLBACK_MOBILE_URL =
@@ -281,43 +285,50 @@ public class OtaUpdateManager {
                 SharedPreferences sp = appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
                 sp.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply();
 
-                // STEP 1: Instant zero-cache GitHub Release tag check (bypasses 5-min raw.githubusercontent.com CDN lag!)
-                String latestTag = fetchLatestReleaseTag();
-                int releaseApkCode = parseVersionCodeFromTag(latestTag);
-                if (releaseApkCode > currentApkCode && !latestTag.isEmpty()) {
-                    String cleanVer = latestTag.startsWith("v") || latestTag.startsWith("V") ? latestTag.substring(1) : latestTag;
-                    String releaseApkUrl = "https://github.com/tmelih356-star/Meleven-Plan/releases/download/" + latestTag + "/Meleven-Plan.apk";
-                    String releaseNotes = "Meleven Plan " + latestTag + " hazır — otomatik indiriliyor...";
+                // STEP 1: Read ota.json via zero-cache GitHub Contents API first (instant, honors minApkCode so UI-only updates NEVER trigger Play Protect APK scan!)
+                JSONObject manifest = null;
+                try {
+                    String apiManifest = httpGetGithubRaw(API_MANIFEST_URL, 6500);
+                    if (apiManifest != null && apiManifest.trim().startsWith("{")) {
+                        manifest = new JSONObject(apiManifest);
+                    }
+                } catch (Exception ignored) {}
+                if (manifest == null) {
                     try {
-                        String mStr = httpGetString(VERSION_MANIFEST_URL + "?t=" + System.currentTimeMillis(), 3500);
-                        JSONObject mj = new JSONObject(mStr);
-                        if (mj.optInt("minApkCode", 0) >= releaseApkCode) {
-                            String n = mj.optString("notes", "").trim();
-                            if (!n.isEmpty()) releaseNotes = n;
+                        String rawManifest = httpGetString(VERSION_MANIFEST_URL + "?t=" + System.currentTimeMillis(), 7000);
+                        if (rawManifest != null && rawManifest.trim().startsWith("{")) {
+                            manifest = new JSONObject(rawManifest);
                         }
                     } catch (Exception ignored) {}
+                }
 
-                    final String fVer = cleanVer;
-                    final String fUrl = releaseApkUrl;
-                    final String fNotes = releaseNotes;
-                    if (cb != null) {
-                        mainHandler.post(() -> cb.onUpdateAvailable("apk", fVer, fUrl, fNotes));
+                // Fallback to zero-cache Releases redirect if manifest endpoints were unreachable
+                if (manifest == null) {
+                    String latestTag = fetchLatestReleaseTag();
+                    int releaseApkCode = parseVersionCodeFromTag(latestTag);
+                    if (releaseApkCode > currentApkCode && !latestTag.isEmpty()) {
+                        String cleanVer = latestTag.startsWith("v") || latestTag.startsWith("V") ? latestTag.substring(1) : latestTag;
+                        String releaseApkUrl = "https://github.com/tmelih356-star/Meleven-Plan/releases/download/" + latestTag + "/Meleven-Plan.apk";
+                        String releaseNotes = "Meleven Plan " + latestTag + " hazır — otomatik indiriliyor...";
+                        if (cb != null) {
+                            mainHandler.post(() -> cb.onUpdateAvailable("apk", cleanVer, releaseApkUrl, releaseNotes));
+                        }
+                        checking = false;
+                        downloadAndInstallApkAsync(appCtx, mainHandler, releaseApkUrl, cleanVer, releaseApkCode, releaseNotes, manual, cb);
+                        return;
                     }
-                    checking = false;
-                    downloadAndInstallApkAsync(appCtx, mainHandler, fUrl, fVer, releaseApkCode, fNotes, manual, cb);
+                    if (manual && cb != null) {
+                        mainHandler.post(() -> cb.onOtaStatus("error", "Güncelleme sunucusuna ulaşılamadı (v" + curVer + ").", curVer));
+                    }
                     return;
                 }
 
-                // STEP 2: Fallback / UI-only hot-update check via web/ota.json
-                String manifestStr = httpGetString(VERSION_MANIFEST_URL + "?t=" + System.currentTimeMillis(), 8000);
-                JSONObject manifest = new JSONObject(manifestStr);
                 String remoteVer = manifest.optString("uiVersion", "").trim();
                 int minApk = manifest.optInt("minApkCode", 0);
                 String mobileUrl = manifest.optString("mobileUrl", FALLBACK_MOBILE_URL).trim();
                 if (mobileUrl.isEmpty()) mobileUrl = FALLBACK_MOBILE_URL;
                 String apkUrl = manifest.optString("apkUrl", "").trim();
                 String releaseUrl = manifest.optString("releaseUrl", RELEASES_PAGE_URL).trim();
-                String downloadUrl = !apkUrl.isEmpty() ? apkUrl : (!releaseUrl.isEmpty() ? releaseUrl : RELEASES_PAGE_URL);
                 String notes = manifest.optString("notes", "").trim();
 
                 if (remoteVer.isEmpty()) {
@@ -327,17 +338,37 @@ public class OtaUpdateManager {
                     return;
                 }
 
-                // CASE 1: Native Android APK upgrade -> AUTOMATICALLY download inside app & install via PackageInstaller!
-                if (minApk > currentApkCode && apkUrl.startsWith("https://")) {
-                    if (cb != null) {
-                        mainHandler.post(() -> cb.onUpdateAvailable("apk", remoteVer, downloadUrl, notes));
+                // CASE 1: Native Android APK upgrade ONLY when minApkCode > currentApkCode!
+                // Wait for GitHub Releases latest tag >= minApk so mid-build pushes never 404.
+                if (minApk > currentApkCode) {
+                    String latestTag = fetchLatestReleaseTag();
+                    int releaseApkCode = parseVersionCodeFromTag(latestTag);
+                    String targetUrl = apkUrl;
+                    String targetVer = remoteVer;
+                    int targetCode = minApk;
+                    if (releaseApkCode >= minApk && !latestTag.isEmpty()) {
+                        targetUrl = "https://github.com/tmelih356-star/Meleven-Plan/releases/download/" + latestTag + "/Meleven-Plan.apk";
+                        targetCode = releaseApkCode;
+                    } else if (releaseApkCode > currentApkCode && !latestTag.isEmpty()) {
+                        // A slightly older published release is ready while the newest build is still compiling
+                        targetUrl = "https://github.com/tmelih356-star/Meleven-Plan/releases/download/" + latestTag + "/Meleven-Plan.apk";
+                        targetVer = latestTag.startsWith("v") || latestTag.startsWith("V") ? latestTag.substring(1) : latestTag;
+                        targetCode = releaseApkCode;
                     }
-                    checking = false;
-                    downloadAndInstallApkAsync(appCtx, mainHandler, apkUrl, remoteVer, minApk, notes, manual, cb);
-                    return;
+                    if (targetUrl != null && targetUrl.startsWith("https://")) {
+                        final String fVer = targetVer;
+                        final String fUrl = targetUrl;
+                        final String fNotes = notes;
+                        if (cb != null) {
+                            mainHandler.post(() -> cb.onUpdateAvailable("apk", fVer, fUrl, fNotes));
+                        }
+                        checking = false;
+                        downloadAndInstallApkAsync(appCtx, mainHandler, fUrl, fVer, targetCode, fNotes, manual, cb);
+                        return;
+                    }
                 }
 
-                // CASE 2: Already on latest version
+                // CASE 2: Already on latest UI & APK version
                 if (remoteVer.equals(curVer)) {
                     if (manual && cb != null) {
                         mainHandler.post(() -> cb.onOtaStatus("uptodate", "✅ Uygulaman en güncel sürümde (v" + curVer + ")", curVer));
@@ -345,11 +376,17 @@ public class OtaUpdateManager {
                     return;
                 }
 
-                // CASE 3: UI-only OTA update -> silently download & hot-reload with ZERO clicks!
+                // CASE 3: Silent Instant UI Hot-OTA (NO APK install, ZERO Play Protect scan popup, 0 taps!)
                 if (manual && cb != null) {
-                    mainHandler.post(() -> cb.onOtaStatus("downloading", "⚡ v" + remoteVer + " otomatik indiriliyor...", curVer));
+                    mainHandler.post(() -> cb.onOtaStatus("downloading", "⚡ v" + remoteVer + " sessizce güncelleniyor...", curVer));
                 }
-                String html = httpGetString(mobileUrl + "?t=" + System.currentTimeMillis(), 15000);
+                String html = null;
+                try {
+                    html = httpGetGithubRaw(API_MOBILE_URL, 14000);
+                } catch (Exception ignored) {}
+                if (!isValidMobileHtml(html)) {
+                    html = httpGetString(mobileUrl + "?t=" + System.currentTimeMillis(), 15000);
+                }
                 if (!isValidMobileHtml(html)) {
                     if (manual && cb != null) {
                         mainHandler.post(() -> cb.onOtaStatus("error", "Güncelleme doğrulanamadı, mevcut sürüm korundu.", curVer));
@@ -659,6 +696,29 @@ public class OtaUpdateManager {
         if (html == null || html.length() < 20_000) return false;
         String head = html.substring(0, Math.min(250, html.length())).toLowerCase();
         return head.contains("<!doctype html") && html.contains("</html>") && html.contains("STORAGE_KEY");
+    }
+
+    private static String httpGetGithubRaw(String urlStr, int readTimeoutMs) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(urlStr).openConnection();
+        try {
+            c.setInstanceFollowRedirects(true);
+            c.setConnectTimeout(6500);
+            c.setReadTimeout(readTimeoutMs);
+            c.setRequestProperty("Accept", "application/vnd.github.v3.raw");
+            c.setRequestProperty("Cache-Control", "no-cache");
+            c.setRequestProperty("User-Agent", "MelevenPlan/32.0");
+            int code = c.getResponseCode();
+            if (code != 200) throw new RuntimeException("HTTP " + code);
+            StringBuilder sb = new StringBuilder();
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8))) {
+                char[] buf = new char[8192];
+                int n;
+                while ((n = br.read(buf)) > 0) sb.append(buf, 0, n);
+            }
+            return sb.toString();
+        } finally {
+            c.disconnect();
+        }
     }
 
     private static String httpGetString(String urlStr, int readTimeoutMs) throws Exception {
