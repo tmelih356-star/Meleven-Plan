@@ -404,16 +404,16 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
         } catch (Exception ignored) {
-            return 251;
+            return 260;
         }
     }
 
     private String getApkVersionName() {
         try {
             String vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            return vn != null ? vn : "25.1";
+            return vn != null ? vn : "26.0";
         } catch (Exception ignored) {
-            return "25.1";
+            return "26.0";
         }
     }
 
@@ -1313,8 +1313,47 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String getM11MissionLogsJson() {
+            return M11TrackerStore.getMissionLogsJson(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void clearM11MissionLogs() {
+            M11TrackerStore.clearMissionLogs(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public boolean toggleM11Tracker(String trackerId) {
+            return M11TrackerStore.toggleTrackerEnabled(MainActivity.this, trackerId);
+        }
+
+        @JavascriptInterface
         public boolean removeM11Tracker(String trackerId) {
             return M11TrackerStore.removeTracker(MainActivity.this, trackerId);
+        }
+
+        @JavascriptInterface
+        public void createM11MissionAsync(String type, String query, int minutesBefore) {
+            new Thread(() -> {
+                String resJson = safeJson(M11AssistantEngine.createMissionDirectly(MainActivity.this, type, query, minutesBefore));
+                mainHandler.post(() -> {
+                    if (webView != null) {
+                        webView.evaluateJavascript("if(window.onNativeM11MissionCreated){window.onNativeM11MissionCreated(" + resJson + ");}", null);
+                    }
+                });
+            }, "Meleven-M11CreateMission").start();
+        }
+
+        @JavascriptInterface
+        public void syncSingleM11TrackerAsync(String trackerId) {
+            new Thread(() -> {
+                String resJson = safeJson(M11AssistantEngine.syncSingleTrackerNow(MainActivity.this, trackerId));
+                mainHandler.post(() -> {
+                    if (webView != null) {
+                        webView.evaluateJavascript("if(window.onNativeM11TrackersSynced){window.onNativeM11TrackersSynced(" + resJson + ");}", null);
+                    }
+                });
+            }, "Meleven-M11SingleSync").start();
         }
 
         @JavascriptInterface
@@ -1342,6 +1381,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean hasM11GeminiKey() {
             return M11TrackerStore.hasGeminiApiKey(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public String getM11GeminiModel() {
+            return M11TrackerStore.getGeminiModel(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void setM11GeminiModel(String model) {
+            M11TrackerStore.setGeminiModel(MainActivity.this, model);
         }
 
         @JavascriptInterface

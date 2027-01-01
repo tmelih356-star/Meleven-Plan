@@ -56,29 +56,29 @@ jobs:
       - name: Prepare Release Files
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v25.1.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v26.apk
           cp android/app/build/outputs/apk/release/app-release.apk dist/Meleven-Plan.apk
-          (cd dist && zip -9 MelevenPlan-v25.1-APK.zip MelevenPlan-v25.1.apk)
+          (cd dist && zip -9 MelevenPlan-v26-APK.zip MelevenPlan-v26.apk)
           ls -lh dist/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Meleven-Plan-v25.1-APK
+          name: Meleven-Plan-v26.0-APK
           path: dist/
 
-      - name: Publish Clean v25.1 GitHub Release
+      - name: Publish Clean v26.0 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v25.1
-          name: Meleven Plan v25.1 — Android APK (M11 Gündem + AI)
+          tag_name: v26.0
+          name: Meleven Plan v26.0 — Android APK (M11 Gemini 2.5 Pro + Görevler + Tam Takvim)
           body: |
-            ## Meleven Plan v25.1 — M11 Canlı Türkiye Gündemi & Son Dakika Takibi
-            - **Anlık Gündem Özeti (`🗞️ Gündem`):** M11'e *"Gündemde ne var?"*, *"Ekonomi gündemi"*, *"Spor gündemi"*, *"Teknoloji gündemi"* de veya üstteki `🗞️ Gündem` tuşuna bas — canlı Türkiye başlıklarını yapay zekayla madde madde özetleyip kaynak linkleriyle sunar.
-            - **Sürekli Son Dakika Gündem Takibi:** *"Gündemi takip et"* dediğinde arka planda yeni son dakika gelişmelerini izler, telefonuna ve Bluetooth akıllı saatine anında bildirim gönderir.
-            - **Otomatik Kurulum:** v24.0+ yüklü cihazlarda uygulama açıldığında kendiliğinden inip kurulur.
+            ## Meleven Plan v26.0 — M11 Gemini 2.5 Pro, Otonom Görev Merkezi & Sınırsız İleri Takvim
+            - **Doğrudan Gemini 2.5 Pro (+ Google Search) & Çoklu Aksiyon:** M11 artık tek mesajda birden fazla işlemi (plan ekle/tamamla/sil/ertele, haftalık rutin oluştur, canlı web araması, gündem, maç, YouTube, tema değiştir, mail yenile) aynı anda yapar. 🚀 ikonuyla doğrudan **Gemini 2.5 Pro** veya Flash seçilebilir (anahtarsız ücretsiz canlı web + DuckDuckGo + `openai-fast` modu da tam aktif!).
+            - **M11 `🎯 Görevler` Bölümü:** M11 sekmesinin içinde sohbetin yanında ayrı **🎯 Görevler** alt sekmesi eklendi; YouTube kanalı, takım maçı, canlı gündem veya özel web/konu görevlerini tek dokunuşla ekleyip, duraklatıp, anında tarayıp ve görev geçmişini izleyebilirsin.
+            - **Sınırsız İleri Haftalar & Tam Aylık Takvim:** Bugün sekmesindeki 1 haftalık tarih şeridine **`‹` / `›` hafta değiştirme**, sola/sağa kaydırma ve tıklanabilir **Tam Aylık Takvim** (`📅 Ocak 2027 ▾`) eklendi — gelecek haftalar ve aylardaki tüm planlarını nokta işaretleriyle görebilirsin!
           files: |
-            dist/MelevenPlan-v25.1.apk
-            dist/MelevenPlan-v25.1-APK.zip
+            dist/MelevenPlan-v26.apk
+            dist/MelevenPlan-v26-APK.zip
             dist/Meleven-Plan.apk
           make_latest: true

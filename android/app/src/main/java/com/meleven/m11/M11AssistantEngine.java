@@ -28,23 +28,24 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * M11 AI Assistant Engine (v25.0 — Pure Java, Zero External Dependencies):
- * - 3-Tier Unbreakable Intelligence:
- *   1) Optional Google Gemini 2.5 Flash (when user sets free Gemini API key)
- *   2) Always-On Free Live LLM (Pollinations OpenAI-compatible chat endpoint, zero API key needed!)
- *   3) Deterministic Native Turkish NLU Fallback (works even offline or if LLM is busy!)
+ * M11 Pro Agentic AI Assistant Engine (v26.0 — Pure Java, Zero External Dependencies):
+ * - Direct Latest Google Gemini 2.5 Pro (+ Google Search Grounding!) with automatic fallback to
+ *   Gemini 2.5 Flash -> Free Live LLM (Pollinations openai-fast) -> Native Turkish NLU Engine.
+ * - Multi-Action Execution: can perform MULTIPLE actions in a single prompt:
+ *   ADD_PLAN, COMPLETE_PLAN, DELETE_PLAN, RESCHEDULE_PLAN, TRACK_TEAM, TRACK_YOUTUBE,
+ *   TRACK_AGENDA, GET_AGENDA, TRACK_TOPIC, WEB_SEARCH, REMOVE_MISSION, CHANGE_THEME,
+ *   SYNC_EMAILS, SEND_WATCH_TEST.
  * - Real Live Web Data Collectors (Zero CORS):
- *   * Live Sports Team Search & Exact Fixture Schedules (ESPN Public Global API — Süper Lig, UEFA, Premier League, La Liga, NBA, etc.)
- *   * Live YouTube Channel Resolver & Unlimited Official Atom Video Feed (videos.xml)
- *   * Live Turkish Google News RSS Search & Event Extraction
+ *   * DuckDuckGo Live Full-Web Search (html.duckduckgo.com)
+ *   * Google News Turkey Top Headlines + Category Feeds (Genel, Ekonomi, Spor, Teknoloji, Dünya, Bilim)
+ *   * ESPN Global Live Team Search & Exact Fixture Schedules (Süper Lig, UEFA, NBA, Europe)
+ *   * YouTube Live Channel Resolver & Unlimited Official Atom Feeds (videos.xml)
  */
 public class M11AssistantEngine {
 
     private static final String DESKTOP_UA =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
     private static final String POLLINATIONS_URL = "https://text.pollinations.ai/openai";
-    private static final String GEMINI_URL_PREFIX =
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=";
 
     private static final Map<String, String> TURKISH_TEAM_ALIASES = new HashMap<>();
     static {
@@ -93,7 +94,7 @@ public class M11AssistantEngine {
         TURKISH_TEAM_ALIASES.put("warriors", "Golden State Warriors");
     }
 
-    // ==================== MAIN ENTRY POINT ====================
+    // ==================== MAIN CONVERSATIONAL & MULTI-ACTION ENTRY POINT ====================
     public static String handleUserPrompt(Context ctx, String userMessage, String contextJson) {
         JSONObject out = new JSONObject();
         try {
@@ -114,19 +115,42 @@ public class M11AssistantEngine {
             boolean online = OtaUpdateManager.isOnline(ctx);
             JSONObject decision = null;
             String aiSource = "M11 NLU";
+            boolean usedNativeGoogleSearch = false;
 
-            // 1) Try Real LLM Brain first when online (Gemini 2.5 Flash if key set, else Free Live LLM)
+            // 1) Try Direct Gemini 2.5 Pro -> Gemini 2.5 Flash -> Free Pollinations openai-fast
             if (online) {
                 String systemPrompt = buildSystemPrompt(ctx, appCtx);
                 JSONArray history = appCtx.optJSONArray("history");
                 String geminiKey = M11TrackerStore.getGeminiApiKey(ctx);
+                String prefModel = M11TrackerStore.getGeminiModel(ctx);
                 String rawLlm = null;
+
                 if (!geminiKey.isEmpty()) {
-                    rawLlm = callGeminiJson(geminiKey, systemPrompt, history, msg);
-                    if (rawLlm != null) aiSource = "M11 · Gemini 2.5";
+                    // Try user-chosen Gemini model WITH Google Search Grounding first!
+                    rawLlm = callGemini(geminiKey, prefModel, systemPrompt, history, msg, true);
+                    if (rawLlm != null) {
+                        usedNativeGoogleSearch = true;
+                        aiSource = M11TrackerStore.MODEL_GEMINI_PRO.equals(prefModel)
+                                ? "M11 · Gemini 2.5 Pro 🌐"
+                                : "M11 · Gemini 2.5 Flash 🌐";
+                    }
+                    // Fallback to Gemini 2.5 Flash if Pro hit free-tier RPM/quota
+                    if (rawLlm == null && M11TrackerStore.MODEL_GEMINI_PRO.equals(prefModel)) {
+                        rawLlm = callGemini(geminiKey, M11TrackerStore.MODEL_GEMINI_FLASH, systemPrompt, history, msg, true);
+                        if (rawLlm != null) {
+                            usedNativeGoogleSearch = true;
+                            aiSource = "M11 · Gemini 2.5 Flash 🌐";
+                        }
+                    }
+                    // Fallback without Google Search tool if needed
+                    if (rawLlm == null) {
+                        rawLlm = callGemini(geminiKey, M11TrackerStore.MODEL_GEMINI_FLASH, systemPrompt, history, msg, false);
+                        if (rawLlm != null) aiSource = "M11 · Gemini 2.5";
+                    }
                 }
+
                 if (rawLlm == null) {
-                    rawLlm = callPollinationsJson(systemPrompt, history, msg);
+                    rawLlm = callPollinations(systemPrompt, history, msg);
                     if (rawLlm != null) aiSource = "M11 AI · Canlı Web";
                 }
                 if (rawLlm != null) {
@@ -134,131 +158,210 @@ public class M11AssistantEngine {
                 }
             }
 
-            // 2) Unbreakable Turkish NLU Fallback (if offline, timeout, or LLM returned invalid JSON)
+            // 2) Unbreakable Native Turkish NLU Fallback
             if (decision == null) {
                 decision = runDeterministicTurkishNlu(ctx, msg);
                 aiSource = online ? "M11 Akıllı Motor" : "M11 Çevrimdışı";
             }
 
-            // 3) Safety Override: if user clearly asked for team matches or YouTube channel but LLM forgot the tool, enforce it!
-            decision = enforceObviousLiveToolIfMissed(msg, decision);
+            // 3) Normalize legacy single tool/plansToAdd + multi-action array into unified actions list
+            JSONArray actions = normalizeActions(decision);
+            actions = enforceMissedIntentActions(msg, actions, usedNativeGoogleSearch, online);
 
-            // 4) Execute Live Web Tools & Assemble Real Plans / Trackers / Cards
-            String tool = decision.optString("tool", "NONE").toUpperCase(Locale.ROOT).trim();
-            String toolQuery = decision.optString("toolQuery", "").trim();
-            int minsBefore = decision.optInt("minutesBefore", 15);
-            if (minsBefore < 0 || minsBefore > 180) minsBefore = 15;
-
-            JSONArray plansToAdd = sanitizePlansArray(decision.optJSONArray("plansToAdd"));
+            // 4) Execute EVERY requested action (multi-action supported!)
+            JSONArray plansToAdd = new JSONArray();
+            JSONArray appActions = new JSONArray(); // COMPLETE_PLAN, DELETE_PLAN, RESCHEDULE_PLAN, CHANGE_THEME, SYNC_EMAILS, SEND_WATCH_TEST
             JSONArray links = new JSONArray();
-            String reply = decision.optString("reply", "").trim();
+            List<String> toolSummaries = new ArrayList<>();
+            boolean replaceReplyWithTool = false;
 
-            if ("TRACK_TEAM".equals(tool) && !toolQuery.isEmpty()) {
-                if (!online) {
-                    reply = "📵 Maç fikstürünü internetten çekebilmem için internete bağlı olman gerekir. Bağlanınca tekrar söyle, hemen ekleyeyim!";
-                } else {
-                    JSONObject teamRes = executeTrackTeam(ctx, toolQuery, minsBefore);
-                    if (teamRes.optBoolean("ok")) {
-                        JSONArray matchPlans = teamRes.optJSONArray("plans");
-                        if (matchPlans != null) {
-                            for (int i = 0; i < matchPlans.length(); i++) {
-                                plansToAdd.put(matchPlans.optJSONObject(i));
-                            }
-                        }
-                        reply = teamRes.optString("summary", reply);
+            for (int i = 0; i < actions.length(); i++) {
+                JSONObject act = actions.optJSONObject(i);
+                if (act == null) continue;
+                String type = act.optString("type", "").toUpperCase(Locale.ROOT).trim();
+                String query = act.optString("query", act.optString("target", "")).trim();
+                int minsBefore = act.optInt("minutesBefore", 15);
+                if (minsBefore < 0 || minsBefore > 180) minsBefore = 15;
+
+                if ("ADD_PLAN".equals(type)) {
+                    JSONArray one = sanitizePlansArray(new JSONArray().put(act));
+                    for (int k = 0; k < one.length(); k++) plansToAdd.put(one.optJSONObject(k));
+                } else if ("COMPLETE_PLAN".equals(type) || "DELETE_PLAN".equals(type)
+                        || "RESCHEDULE_PLAN".equals(type) || "CHANGE_THEME".equals(type)
+                        || "SYNC_EMAILS".equals(type) || "SEND_WATCH_TEST".equals(type)) {
+                    appActions.put(act);
+                } else if ("TRACK_TEAM".equals(type) && !query.isEmpty()) {
+                    if (!online) {
+                        toolSummaries.add("📵 Maç fikstürü için internet bağlantısı gerekir.");
                     } else {
-                        // Fallback to live Turkish news search if team not found in ESPN
-                        JSONObject newsFallback = executeTrackTopic(ctx, toolQuery + " maçı", true);
-                        reply = teamRes.optString("error", "") + "\n\n" + newsFallback.optString("summary", "");
-                        links = newsFallback.optJSONArray("links") != null ? newsFallback.optJSONArray("links") : links;
+                        JSONObject teamRes = executeTrackTeam(ctx, query, minsBefore);
+                        if (teamRes.optBoolean("ok")) {
+                            JSONArray mp = teamRes.optJSONArray("plans");
+                            if (mp != null) {
+                                for (int k = 0; k < mp.length(); k++) plansToAdd.put(mp.optJSONObject(k));
+                            }
+                            toolSummaries.add(teamRes.optString("summary", ""));
+                            replaceReplyWithTool = true;
+                        } else {
+                            JSONObject fb = executeTrackTopic(ctx, query + " maçı", true);
+                            toolSummaries.add(teamRes.optString("error", "") + "\n" + fb.optString("summary", ""));
+                            appendLinks(links, fb.optJSONArray("links"));
+                            replaceReplyWithTool = true;
+                        }
                     }
-                }
-            } else if ("TRACK_YOUTUBE".equals(tool) && !toolQuery.isEmpty()) {
-                if (!online) {
-                    reply = "📵 YouTube kanalını bulup takip başlatmak için internet bağlantısı gerekir.";
-                } else {
-                    JSONObject ytRes = executeTrackYouTube(ctx, toolQuery);
-                    reply = ytRes.optString("summary", reply);
-                    if (ytRes.optJSONArray("links") != null) links = ytRes.optJSONArray("links");
-                }
-            } else if ("TRACK_TOPIC".equals(tool) && !toolQuery.isEmpty()) {
-                if (!online) {
-                    reply = "📵 Web'den canlı takip başlatmak için internet bağlantısı gerekir.";
-                } else {
-                    JSONObject topicRes = executeTrackTopic(ctx, toolQuery, true);
-                    reply = topicRes.optString("summary", reply);
-                    if (topicRes.optJSONArray("links") != null) links = topicRes.optJSONArray("links");
-                }
-            } else if ("GET_AGENDA".equals(tool) || "TRACK_AGENDA".equals(tool)) {
-                if (!online) {
-                    reply = "📵 Canlı Türkiye gündemini çekebilmem için internet bağlantısı gerekir.";
-                } else {
-                    boolean saveTrk = "TRACK_AGENDA".equals(tool);
-                    JSONObject agRes = executeAgendaBriefing(ctx, msg, toolQuery.isEmpty() ? msg : toolQuery, saveTrk);
-                    reply = agRes.optString("summary", reply);
-                    if (agRes.optJSONArray("links") != null) links = agRes.optJSONArray("links");
-                }
-            } else if ("WEB_SEARCH".equals(tool) && !toolQuery.isEmpty()) {
-                if (!online) {
-                    reply = "📵 Canlı web araması için internet bağlantısı gerekir; çevrimdışıyken normal plan ve hatırlatma ekleyebilirsin!";
-                } else {
-                    JSONObject searchRes = executeWebSearchWithSynthesis(ctx, msg, toolQuery);
-                    reply = searchRes.optString("summary", reply);
-                    if (searchRes.optJSONArray("links") != null) links = searchRes.optJSONArray("links");
-                    JSONArray extractedPlans = sanitizePlansArray(searchRes.optJSONArray("plansToAdd"));
-                    for (int i = 0; i < extractedPlans.length(); i++) {
-                        plansToAdd.put(extractedPlans.optJSONObject(i));
+                } else if ("TRACK_YOUTUBE".equals(type) && !query.isEmpty()) {
+                    if (!online) {
+                        toolSummaries.add("📵 YouTube kanal takibi başlatmak için internet gerekir.");
+                    } else {
+                        JSONObject ytRes = executeTrackYouTube(ctx, query);
+                        toolSummaries.add(ytRes.optString("summary", ""));
+                        appendLinks(links, ytRes.optJSONArray("links"));
+                        replaceReplyWithTool = true;
                     }
-                }
-            } else if ("REMOVE_TRACKER".equals(tool) && !toolQuery.isEmpty()) {
-                boolean removed = M11TrackerStore.removeTracker(ctx, toolQuery);
-                reply = removed
-                        ? ("🗑️ \"" + toolQuery + "\" takibi kaldırıldı.")
-                        : ("⚠️ \"" + toolQuery + "\" adında aktif bir takip bulunamadı.");
-            } else if ("LIST_TRACKERS".equals(tool)) {
-                JSONArray trks = M11TrackerStore.getTrackers(ctx);
-                if (trks.length() == 0) {
-                    reply = "Şu an aktif seri/takip kaydın yok. Mesela \"Beşiktaş'ın maçlarını hatırlat\" veya \"Barış Özcan YouTube kanalını takip et\" diyebilirsin!";
-                } else {
-                    StringBuilder sb = new StringBuilder("📡 Aktif M11 Takiplerin (").append(trks.length()).append("):\n");
-                    for (int i = 0; i < trks.length(); i++) {
-                        JSONObject t = trks.optJSONObject(i);
-                        if (t == null) continue;
-                        String ico = "team".equals(t.optString("type")) ? "⚽"
-                                : ("youtube".equals(t.optString("type")) ? "📺"
-                                : ("agenda".equals(t.optString("type")) ? "🗞️" : "📰"));
-                        sb.append("• ").append(ico).append(" ").append(t.optString("name")).append("\n");
+                } else if ("GET_AGENDA".equals(type) || "TRACK_AGENDA".equals(type)) {
+                    if (!online) {
+                        toolSummaries.add("📵 Canlı Türkiye gündemi için internet bağlantısı gerekir.");
+                    } else {
+                        boolean saveTrk = "TRACK_AGENDA".equals(type);
+                        JSONObject agRes = executeAgendaBriefing(ctx, msg, query.isEmpty() ? msg : query, saveTrk);
+                        toolSummaries.add(agRes.optString("summary", ""));
+                        appendLinks(links, agRes.optJSONArray("links"));
+                        replaceReplyWithTool = true;
                     }
-                    reply = sb.toString().trim();
+                } else if ("TRACK_TOPIC".equals(type) && !query.isEmpty()) {
+                    if (!online) {
+                        toolSummaries.add("📵 Canlı konu takibi için internet bağlantısı gerekir.");
+                    } else {
+                        JSONObject tpRes = executeTrackTopic(ctx, query, true);
+                        toolSummaries.add(tpRes.optString("summary", ""));
+                        appendLinks(links, tpRes.optJSONArray("links"));
+                        replaceReplyWithTool = true;
+                    }
+                } else if ("WEB_SEARCH".equals(type) && !query.isEmpty()) {
+                    if (!online) {
+                        toolSummaries.add("📵 Web araması için internet bağlantısı gerekir.");
+                    } else {
+                        JSONObject sr = executeFullWebSearchWithSynthesis(ctx, msg, query);
+                        toolSummaries.add(sr.optString("summary", ""));
+                        appendLinks(links, sr.optJSONArray("links"));
+                        JSONArray ep = sanitizePlansArray(sr.optJSONArray("plansToAdd"));
+                        for (int k = 0; k < ep.length(); k++) plansToAdd.put(ep.optJSONObject(k));
+                        replaceReplyWithTool = true;
+                    }
+                } else if ("REMOVE_MISSION".equals(type) && !query.isEmpty()) {
+                    boolean rm = M11TrackerStore.removeTracker(ctx, query);
+                    toolSummaries.add(rm ? ("🗑️ \"" + query + "\" görevi kaldırıldı.") : ("⚠️ \"" + query + "\" adında aktif görev bulunamadı."));
+                    replaceReplyWithTool = true;
+                } else if ("LIST_MISSIONS".equals(type)) {
+                    JSONArray trks = M11TrackerStore.getTrackers(ctx);
+                    if (trks.length() == 0) {
+                        toolSummaries.add("🎯 Şu an aktif M11 görevin yok. Üstten Görevler sekmesinden veya sohbetten YouTube kanalı, takım maçı, gündem veya özel konu takibi ekleyebilirsin!");
+                    } else {
+                        StringBuilder sb = new StringBuilder("🎯 Aktif M11 Görevlerin (").append(trks.length()).append("):\n");
+                        for (int k = 0; k < trks.length(); k++) {
+                            JSONObject t = trks.optJSONObject(k);
+                            if (t == null) continue;
+                            String st = t.optBoolean("enabled", true) ? "🟢" : "⏸";
+                            sb.append("• ").append(st).append(" ").append(iconForType(t.optString("type"))).append(" ").append(t.optString("name")).append("\n");
+                        }
+                        toolSummaries.add(sb.toString().trim());
+                    }
+                    replaceReplyWithTool = true;
                 }
             }
 
-            if (reply.isEmpty()) {
+            String baseReply = decision.optString("reply", "").trim();
+            String finalReply;
+            if (!toolSummaries.isEmpty()) {
+                StringBuilder joined = new StringBuilder();
+                if (!replaceReplyWithTool && !baseReply.isEmpty()) {
+                    joined.append(baseReply).append("\n\n");
+                }
+                for (int i = 0; i < toolSummaries.size(); i++) {
+                    String s = toolSummaries.get(i).trim();
+                    if (s.isEmpty()) continue;
+                    if (joined.length() > 0) joined.append("\n\n");
+                    joined.append(s);
+                }
+                finalReply = joined.toString().trim();
+            } else {
+                finalReply = baseReply;
+            }
+
+            if (finalReply.isEmpty()) {
                 if (plansToAdd.length() > 0) {
-                    reply = "✅ " + plansToAdd.length() + " hatırlatma planlarına eklendi ve alarmları kuruldu!";
+                    finalReply = "✅ " + plansToAdd.length() + " plan otomatik oluşturuldu ve alarmları kuruldu!";
+                } else if (appActions.length() > 0) {
+                    finalReply = "✅ İstediğin işlem uygulandı!";
                 } else {
-                    reply = "Anladım! Benden bir plan eklememi, takım maçlarını takip etmemi, YouTube kanalı izlememi veya web'den tarih bulmamı isteyebilirsin.";
+                    finalReply = "Anladım! Benden her türlü plan, program, araştırma, gündem özeti, maç takibi veya YouTube kanal görevi isteyebilirsin.";
                 }
             }
 
             out.put("ok", true);
-            out.put("reply", reply);
+            out.put("reply", finalReply);
             out.put("aiSource", aiSource);
             out.put("plansToAdd", plansToAdd);
+            out.put("appActions", appActions);
             out.put("links", links);
             out.put("trackers", M11TrackerStore.getTrackers(ctx));
+            out.put("missionLogs", new JSONArray(M11TrackerStore.getMissionLogsJson(ctx)));
         } catch (Exception e) {
             try {
                 out.put("ok", false);
                 out.put("reply", "⚠️ M11 geçici bir sorunla karşılaştı: " + e.getMessage());
                 out.put("plansToAdd", new JSONArray());
+                out.put("appActions", new JSONArray());
                 out.put("trackers", M11TrackerStore.getTrackers(ctx));
             } catch (Exception ignored) {}
         }
         return out.toString();
     }
 
-    // ==================== SYSTEM PROMPT (TURKISH AGENTIC TOOL-CALLER) ====================
+    // Direct 1-tap Mission Creator from the Missions Sub-Tab!
+    public static String createMissionDirectly(Context ctx, String type, String query, int minutesBefore) {
+        JSONObject out = new JSONObject();
+        try {
+            if (!OtaUpdateManager.isOnline(ctx)) {
+                out.put("ok", false);
+                out.put("summary", "📵 Yeni canlı görev başlatmak için internet bağlantısı gerekir.");
+                return out.toString();
+            }
+            String t = type != null ? type.toLowerCase(Locale.ROOT).trim() : "topic";
+            String q = query != null ? query.trim() : "";
+            if (q.isEmpty() && !"agenda".equals(t)) {
+                out.put("ok", false);
+                out.put("summary", "Takip edilecek adı veya konuyu yaz.");
+                return out.toString();
+            }
+
+            JSONObject res;
+            if ("youtube".equals(t)) {
+                res = executeTrackYouTube(ctx, q);
+            } else if ("team".equals(t)) {
+                res = executeTrackTeam(ctx, q, minutesBefore > 0 ? minutesBefore : 15);
+            } else if ("agenda".equals(t)) {
+                res = executeAgendaBriefing(ctx, "Gündemi takip et", q.isEmpty() ? "genel" : q, true);
+            } else {
+                res = executeTrackTopic(ctx, q, true);
+            }
+
+            out.put("ok", res.optBoolean("ok", true));
+            out.put("summary", res.optString("summary", res.optString("error", "Görev eklendi!")));
+            out.put("plansToAdd", res.optJSONArray("plans") != null ? res.optJSONArray("plans") : new JSONArray());
+            out.put("links", res.optJSONArray("links") != null ? res.optJSONArray("links") : new JSONArray());
+            out.put("trackers", M11TrackerStore.getTrackers(ctx));
+            out.put("missionLogs", new JSONArray(M11TrackerStore.getMissionLogsJson(ctx)));
+        } catch (Exception e) {
+            try {
+                out.put("ok", false);
+                out.put("summary", "⚠️ Görev eklenemedi: " + e.getMessage());
+            } catch (Exception ignored) {}
+        }
+        return out.toString();
+    }
+
+    // ==================== UPGRADED AGENTIC SYSTEM PROMPT ====================
     private static String buildSystemPrompt(Context ctx, JSONObject appCtx) {
         Calendar now = Calendar.getInstance();
         String[] trDays = {"Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"};
@@ -271,62 +374,71 @@ public class M11AssistantEngine {
         String tomIso = fmtDate(tom);
 
         String plansSummary = appCtx.optString("plansSummary", "Yok");
+        String mailsSummary = appCtx.optString("mailsSummary", "Yok");
         String trackersSummary = buildTrackersCompactText(ctx);
-        int unreadMails = appCtx.optInt("unreadMails", 0);
 
-        return "Sen Meleven Plan uygulamasının son derece zeki, samimi ve pratik Türkçe yapay zeka asistanı M11'sin.\n"
+        return "Sen Meleven Plan uygulamasının son derece zeki, güçlü ve her isteği yerine getiren Türkçe yapay zeka asistanı M11'sin (Gemini Pro kalitesinde).\n"
                 + "Şu anki yerel tarih/saat: " + todayIso + " (" + dayName + ") saat " + nowHm + ". Yarın: " + tomIso + ".\n"
-                + "Kullanıcının mevcut plan özeti: " + plansSummary + "\n"
-                + "Kullanıcının aktif canlı takipleri: " + trackersSummary + "\n"
-                + "Okunmamış e-posta sayısı: " + unreadMails + "\n\n"
-                + "SADECE geçerli bir JSON objesi döndür (markdown/kod bloğu ekleme). Şema:\n"
+                + "Kullanıcının mevcut planları: " + plansSummary + "\n"
+                + "Kullanıcının aktif M11 görevleri: " + trackersSummary + "\n"
+                + "Kullanıcının son e-postaları: " + mailsSummary + "\n\n"
+                + "HER ZAMAN SADECE geçerli bir JSON objesi döndür (kod bloğu dışı açıklama yazma). Şema:\n"
                 + "{\n"
-                + "  \"reply\": \"Kullanıcıya net, doğal, kısa Türkçe yanıt\",\n"
-                + "  \"tool\": \"NONE | GET_AGENDA | TRACK_AGENDA | TRACK_TEAM | TRACK_YOUTUBE | TRACK_TOPIC | WEB_SEARCH | REMOVE_TRACKER | LIST_TRACKERS\",\n"
-                + "  \"toolQuery\": \"Aranacak takım adı, YouTube kanal adı, gündem kategorisi (genel/ekonomi/spor/teknoloji/dunya/eglence/bilim), konu veya silinecek takip adı\",\n"
-                + "  \"minutesBefore\": 15,\n"
-                + "  \"plansToAdd\": [\n"
-                + "    {\"title\": \"Plan başlığı\", \"note\": \"Kısa detay\", \"date\": \"YYYY-MM-DD\", \"times\": [\"HH:MM\"], \"repeat\": \"once|daily|weekdays|custom\", \"weekdays\": [1,3,5], \"cat\": \"personal|urgent|work|shop|habit|note\"}\n"
+                + "  \"reply\": \"Kullanıcıya zeki, kapsamlı, doğal ve anlaşılır Türkçe yanıt\",\n"
+                + "  \"actions\": [\n"
+                + "    {\"type\": \"ADD_PLAN\", \"title\": \"...\", \"note\": \"...\", \"date\": \"YYYY-MM-DD\", \"times\": [\"HH:MM\"], \"repeat\": \"once|daily|weekdays|custom\", \"weekdays\": [1,3,5], \"cat\": \"personal|urgent|work|shop|habit|note\"},\n"
+                + "    {\"type\": \"COMPLETE_PLAN\", \"target\": \"plan başlığı veya id\"},\n"
+                + "    {\"type\": \"DELETE_PLAN\", \"target\": \"plan başlığı veya id\"},\n"
+                + "    {\"type\": \"RESCHEDULE_PLAN\", \"target\": \"plan başlığı\", \"date\": \"YYYY-MM-DD\", \"times\": [\"HH:MM\"]},\n"
+                + "    {\"type\": \"TRACK_TEAM\", \"query\": \"Beşiktaş\", \"minutesBefore\": 15},\n"
+                + "    {\"type\": \"TRACK_YOUTUBE\", \"query\": \"Kanal Adı\"},\n"
+                + "    {\"type\": \"TRACK_AGENDA\", \"query\": \"genel|ekonomi|spor|teknoloji|dunya|bilim|eglence\"},\n"
+                + "    {\"type\": \"GET_AGENDA\", \"query\": \"genel|ekonomi|spor|teknoloji|dunya|bilim|eglence\"},\n"
+                + "    {\"type\": \"TRACK_TOPIC\", \"query\": \"Dizi/Oyun/Sınav/Konu\"},\n"
+                + "    {\"type\": \"WEB_SEARCH\", \"query\": \"Web arama sorgusu\"},\n"
+                + "    {\"type\": \"REMOVE_MISSION\", \"query\": \"Görev adı\"},\n"
+                + "    {\"type\": \"LIST_MISSIONS\"},\n"
+                + "    {\"type\": \"CHANGE_THEME\", \"color\": \"orange|amber|emerald|aqua|blue|purple|crimson|silver|oled\"},\n"
+                + "    {\"type\": \"SYNC_EMAILS\"},\n"
+                + "    {\"type\": \"SEND_WATCH_TEST\"}\n"
                 + "  ]\n"
                 + "}\n\n"
-                + "KURALLAR:\n"
-                + "1. Kullanıcı bir spor takımının maçlarını hatırlatmanı/takip etmeni isterse (örn. 'Beşiktaşın maçlarını hatırlat', 'Fener maçları', 'Real Madrid fikstür'): tool='TRACK_TEAM', toolQuery='Takım Adı' (örn 'Beşiktaş'). minutesBefore=15 (kullanıcı farklı dakika söylerse onu yaz). plansToAdd=[] bırak, gerçek maç saatlerini canlı araç ekleyecek.\n"
-                + "2. Kullanıcı bir YouTube kanalını / yayıncıyı takip etmeni veya yeni videolarını hatırlatmanı isterse (örn. 'Daha 17 youtube kanalındaki gelişmeleri hatırlat', 'Barış Özcan video atınca haber ver'): tool='TRACK_YOUTUBE', toolQuery='Sadece Kanal Adı' (örn 'Daha 17' veya 'Barış Özcan').\n"
-                + "3. Kullanıcı bir dizi, oyun, kripto, sınav veya konudaki yeni gelişmeleri sürekli takip etmeni isterse: tool='TRACK_TOPIC', toolQuery='Konu'.\n"
-                + "4. Kullanıcı Türkiye/dünya gündemini sorarsa ('gündemde ne var', 'bugün ne oldu', 'son dakika', 'ekonomi/spor/teknoloji gündemi'): tool='GET_AGENDA', toolQuery='genel' (veya ilgili kategori). Eğer 'gündemi takip et / son dakikaları bildir' derse tool='TRACK_AGENDA' yap!\n"
-                + "5. Kullanıcı güncel özel bir web bilgisi veya internetten tarih bulup hatırlatma eklemeni isterse (örn. 'YKS ne zaman bul hatırlat', 'şampiyonlar ligi finali ne zaman'): tool='WEB_SEARCH', toolQuery='Arama sorgusu'.\n"
-                + "6. Kullanıcı doğrudan hatırlatma / plan söylerse (örn. 'yarın saat 9da ilaç iç', 'her gün 08:00 ve 20:00 su iç', '15 dk sonra fırını kapat', 'cuma 14:30 toplantı'): tool='NONE' yap ve plansToAdd dizisini KESİN tarih/saatle doldur! (weekdays: 0=Pazar, 1=Pzt..6=Cmt).\n"
-                + "7. Kullanıcı bir takibi silmek isterse tool='REMOVE_TRACKER', aktif takipleri sorarsa tool='LIST_TRACKERS'.\n"
-                + "8. Türkçe yazım hatalarını (örn. 'beşiktas', 'hatırlar', 'gundem', 'yarin', 'aksam') akıllıca anla ve her zaman net Türkçe cevap ver.";
+                + "ÖNEMLİ KURALLAR:\n"
+                + "1. Kullanıcı aynı mesajda BİRDEN FAZLA şey isterse (örn. hem maç takibi hem YouTube hem hatırlatma hem tema), actions dizisine HEPSİNİ ekle!\n"
+                + "2. Kullanıcı program/rutin isterse (örn. 'bana 1 haftalık spor/ders programı yap ve planlarıma ekle'): her gün/saat için gerçek ADD_PLAN objeleri üret ve reply'da özetle!\n"
+                + "3. Kullanıcı bir planı sil, tamamla, ertele derse: mevcut planlar listesinden eşleşen başlığı/id'yi alıp DELETE_PLAN / COMPLETE_PLAN / RESCHEDULE_PLAN ekle!\n"
+                + "4. Spor takımı maçları -> TRACK_TEAM. YouTube kanalı/yeni video -> TRACK_YOUTUBE. Gündem sorusu -> GET_AGENDA, gündemi sürekli takip -> TRACK_AGENDA. Dizi/oyun/sınav/haber sürekli takip -> TRACK_TOPIC.\n"
+                + "5. Güncel web bilgisi, tarih, fiyat, hava durumu, sınav tarihi, çıkış tarihi gerekiyorsa WEB_SEARCH ekle (gerçek internetten araştırılıp cevaplanacak).\n"
+                + "6. Genel sohbet, bilgi, çeviri, yazı, tavsiye, kodlama, özetleme sorularında actions=[] bırak ve reply kısmında gerçekten güçlü, detaylı, faydalı Türkçe cevap ver!\n"
+                + "7. Türkçe yazım hatalarını ve konuşma dilini (örn. 'beşiktas', 'hatırlar', 'gundem', 'bide', 'yarin') mükemmel anla.";
     }
 
     private static String buildTrackersCompactText(Context ctx) {
         JSONArray arr = M11TrackerStore.getTrackers(ctx);
         if (arr.length() == 0) return "Yok";
         StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < Math.min(8, arr.length()); i++) {
+        for (int i = 0; i < Math.min(12, arr.length()); i++) {
             JSONObject o = arr.optJSONObject(i);
             if (o == null) continue;
             if (sb.length() > 0) sb.append(", ");
-            sb.append(o.optString("type")).append(":").append(o.optString("name"));
+            sb.append(o.optString("type")).append(":").append(o.optString("name"))
+                    .append(o.optBoolean("enabled", true) ? "" : "(duraklatıldı)");
         }
         return sb.toString();
     }
 
-    // ==================== LLM CALLERS (GEMINI 2.5 FLASH + FREE POLLINATIONS) ====================
-    private static String callGeminiJson(String apiKey, String systemPrompt, JSONArray history, String userMsg) {
+    // ==================== LLM CALLERS (DIRECT GEMINI 2.5 PRO/FLASH + POLLINATIONS) ====================
+    private static String callGemini(String apiKey, String modelId, String systemPrompt, JSONArray history, String userMsg, boolean enableGoogleSearch) {
         HttpURLConnection c = null;
         try {
             JSONObject body = new JSONObject();
             JSONObject sysInstr = new JSONObject();
-            JSONArray sysParts = new JSONArray();
-            sysParts.put(new JSONObject().put("text", systemPrompt));
-            sysInstr.put("parts", sysParts);
+            sysInstr.put("parts", new JSONArray().put(new JSONObject().put("text", systemPrompt)));
             body.put("systemInstruction", sysInstr);
 
             JSONArray contents = new JSONArray();
             if (history != null) {
-                int start = Math.max(0, history.length() - 6);
+                int start = Math.max(0, history.length() - 12);
                 for (int i = start; i < history.length(); i++) {
                     JSONObject h = history.optJSONObject(i);
                     if (h == null) continue;
@@ -335,7 +447,7 @@ public class M11AssistantEngine {
                     if (txt.isEmpty()) continue;
                     JSONObject turn = new JSONObject();
                     turn.put("role", role);
-                    turn.put("parts", new JSONArray().put(new JSONObject().put("text", txt.length() > 350 ? txt.substring(0, 350) : txt)));
+                    turn.put("parts", new JSONArray().put(new JSONObject().put("text", txt.length() > 450 ? txt.substring(0, 450) : txt)));
                     contents.put(turn);
                 }
             }
@@ -344,15 +456,24 @@ public class M11AssistantEngine {
                     .put("parts", new JSONArray().put(new JSONObject().put("text", userMsg))));
             body.put("contents", contents);
 
+            if (enableGoogleSearch) {
+                // Native Google Search Grounding on Gemini 2.5 Pro & Flash!
+                body.put("tools", new JSONArray().put(new JSONObject().put("google_search", new JSONObject())));
+            }
+
             JSONObject genCfg = new JSONObject();
-            genCfg.put("temperature", 0.25);
-            genCfg.put("responseMimeType", "application/json");
+            genCfg.put("temperature", 0.35);
+            if (!enableGoogleSearch) {
+                genCfg.put("responseMimeType", "application/json");
+            }
             body.put("generationConfig", genCfg);
 
-            c = (HttpURLConnection) new URL(GEMINI_URL_PREFIX + URLEncoder.encode(apiKey, "UTF-8")).openConnection();
+            String endpoint = "https://generativelanguage.googleapis.com/v1beta/models/"
+                    + modelId + ":generateContent?key=" + URLEncoder.encode(apiKey, "UTF-8");
+            c = (HttpURLConnection) new URL(endpoint).openConnection();
             c.setRequestMethod("POST");
-            c.setConnectTimeout(10000);
-            c.setReadTimeout(18000);
+            c.setConnectTimeout(12000);
+            c.setReadTimeout(30000);
             c.setDoOutput(true);
             c.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
             try (OutputStream os = c.getOutputStream()) {
@@ -361,9 +482,14 @@ public class M11AssistantEngine {
             if (c.getResponseCode() != 200) return null;
             String resp = readStream(c.getInputStream());
             JSONObject j = new JSONObject(resp);
-            return j.getJSONArray("candidates").getJSONObject(0)
-                    .getJSONObject("content").getJSONArray("parts").getJSONObject(0)
-                    .optString("text", null);
+            JSONArray parts = j.getJSONArray("candidates").getJSONObject(0)
+                    .getJSONObject("content").getJSONArray("parts");
+            StringBuilder full = new StringBuilder();
+            for (int i = 0; i < parts.length(); i++) {
+                String pt = parts.getJSONObject(i).optString("text", "");
+                if (!pt.isEmpty()) full.append(pt);
+            }
+            return full.length() > 0 ? full.toString() : null;
         } catch (Exception ignored) {
             return null;
         } finally {
@@ -371,24 +497,24 @@ public class M11AssistantEngine {
         }
     }
 
-    private static String callPollinationsJson(String systemPrompt, JSONArray history, String userMsg) {
+    private static String callPollinations(String systemPrompt, JSONArray history, String userMsg) {
         HttpURLConnection c = null;
         try {
             JSONObject body = new JSONObject();
-            body.put("model", "openai");
-            body.put("temperature", 0.2);
+            body.put("model", "openai-fast");
+            body.put("temperature", 0.3);
 
             JSONArray msgs = new JSONArray();
             msgs.put(new JSONObject().put("role", "system").put("content", systemPrompt));
             if (history != null) {
-                int start = Math.max(0, history.length() - 6);
+                int start = Math.max(0, history.length() - 10);
                 for (int i = start; i < history.length(); i++) {
                     JSONObject h = history.optJSONObject(i);
                     if (h == null) continue;
                     String role = "user".equals(h.optString("role")) ? "user" : "assistant";
                     String txt = h.optString("text", "").trim();
                     if (txt.isEmpty()) continue;
-                    msgs.put(new JSONObject().put("role", role).put("content", txt.length() > 350 ? txt.substring(0, 350) : txt));
+                    msgs.put(new JSONObject().put("role", role).put("content", txt.length() > 420 ? txt.substring(0, 420) : txt));
                 }
             }
             msgs.put(new JSONObject().put("role", "user").put("content", userMsg));
@@ -396,11 +522,11 @@ public class M11AssistantEngine {
 
             c = (HttpURLConnection) new URL(POLLINATIONS_URL).openConnection();
             c.setRequestMethod("POST");
-            c.setConnectTimeout(9000);
-            c.setReadTimeout(16000);
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(22000);
             c.setDoOutput(true);
             c.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
-            c.setRequestProperty("User-Agent", "MelevenPlan/25.0");
+            c.setRequestProperty("User-Agent", "MelevenPlan/26.0");
             try (OutputStream os = c.getOutputStream()) {
                 os.write(body.toString().getBytes(StandardCharsets.UTF_8));
             }
@@ -429,16 +555,97 @@ public class M11AssistantEngine {
                 return new JSONObject(clean.substring(start, end + 1));
             } catch (Exception ignored) {}
         }
-        // If LLM replied in plain prose instead of JSON, wrap cleanly
         try {
             JSONObject fallback = new JSONObject();
             fallback.put("reply", clean);
-            fallback.put("tool", "NONE");
-            fallback.put("plansToAdd", new JSONArray());
+            fallback.put("actions", new JSONArray());
             return fallback;
         } catch (Exception ignored) {
             return null;
         }
+    }
+
+    private static JSONArray normalizeActions(JSONObject decision) {
+        JSONArray out = new JSONArray();
+        if (decision == null) return out;
+        try {
+            JSONArray acts = decision.optJSONArray("actions");
+            if (acts != null) {
+                for (int i = 0; i < acts.length(); i++) {
+                    JSONObject o = acts.optJSONObject(i);
+                    if (o != null && !o.optString("type", "").isEmpty()) out.put(o);
+                }
+            }
+            // Also support legacy tool / plansToAdd fields cleanly
+            String legacyTool = decision.optString("tool", "NONE").toUpperCase(Locale.ROOT).trim();
+            if (!"NONE".equals(legacyTool) && !legacyTool.isEmpty()) {
+                JSONObject a = new JSONObject();
+                a.put("type", "REMOVE_TRACKER".equals(legacyTool) ? "REMOVE_MISSION"
+                        : ("LIST_TRACKERS".equals(legacyTool) ? "LIST_MISSIONS" : legacyTool));
+                a.put("query", decision.optString("toolQuery", ""));
+                a.put("minutesBefore", decision.optInt("minutesBefore", 15));
+                out.put(a);
+            }
+            JSONArray legacyPlans = decision.optJSONArray("plansToAdd");
+            if (legacyPlans != null) {
+                for (int i = 0; i < legacyPlans.length(); i++) {
+                    JSONObject p = legacyPlans.optJSONObject(i);
+                    if (p != null) {
+                        p.put("type", "ADD_PLAN");
+                        out.put(p);
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        return out;
+    }
+
+    private static boolean hasActionType(JSONArray actions, String... types) {
+        if (actions == null) return false;
+        for (int i = 0; i < actions.length(); i++) {
+            JSONObject a = actions.optJSONObject(i);
+            if (a == null) continue;
+            String t = a.optString("type", "").toUpperCase(Locale.ROOT);
+            for (String want : types) {
+                if (want.equals(t)) return true;
+            }
+        }
+        return false;
+    }
+
+    private static JSONArray enforceMissedIntentActions(String msg, JSONArray actions, boolean usedNativeGoogleSearch, boolean online) {
+        String low = foldTr(msg);
+        try {
+            if ((low.contains("gundem") || low.contains("son dakika") || low.contains("bugun ne oldu") || low.contains("haberlerde ne var"))
+                    && !hasActionType(actions, "GET_AGENDA", "TRACK_AGENDA")) {
+                boolean wantsTrack = low.contains("takip") || low.contains("bildir") || low.contains("haber ver");
+                actions.put(new JSONObject()
+                        .put("type", wantsTrack ? "TRACK_AGENDA" : "GET_AGENDA")
+                        .put("query", detectAgendaCategory(msg)));
+            }
+            if ((low.contains("youtube") || low.contains("kanal")) && (low.contains("takip") || low.contains("bildir") || low.contains("hatirlat") || low.contains("hatirlar") || low.contains("haber") || low.contains("video"))
+                    && !hasActionType(actions, "TRACK_YOUTUBE", "REMOVE_MISSION")) {
+                String ch = cleanYouTubeQuery(msg);
+                if (!ch.isEmpty()) {
+                    actions.put(new JSONObject().put("type", "TRACK_YOUTUBE").put("query", ch));
+                }
+            }
+            if ((low.contains("mac") || low.contains("fikstur")) && !low.contains("gundem")
+                    && !hasActionType(actions, "TRACK_TEAM", "REMOVE_MISSION")) {
+                String tm = extractTeamFromTurkish(msg);
+                if (!tm.isEmpty()) {
+                    actions.put(new JSONObject().put("type", "TRACK_TEAM").put("query", tm).put("minutesBefore", 15));
+                }
+            }
+            // If running without native Google Search and user asks a current factual/date/price question -> auto web search!
+            if (online && !usedNativeGoogleSearch && actions.length() == 0) {
+                if (low.contains("ne zaman") || low.contains("kac tl") || low.contains("hava durumu")
+                        || low.contains("sinav tarihi") || low.contains("cikis tarihi") || low.contains("yeni bolum")) {
+                    actions.put(new JSONObject().put("type", "WEB_SEARCH").put("query", msg));
+                }
+            }
+        } catch (Exception ignored) {}
+        return actions;
     }
 
     // ==================== TOOL 1: LIVE SPORTS TEAM FIXTURES (ESPN GLOBAL API) ====================
@@ -453,7 +660,7 @@ public class M11AssistantEngine {
             JSONObject chosen = null;
 
             if (items != null && items.length() > 0) {
-                // Prefer top-flight men's pro soccer/basketball league over reserve/women/college
+                // Prefer top-flight professional soccer or basketball league over reserve or college teams
                 for (int i = 0; i < items.length(); i++) {
                     JSONObject it = items.optJSONObject(i);
                     if (it == null) continue;
@@ -483,7 +690,7 @@ public class M11AssistantEngine {
             long nowMs = System.currentTimeMillis();
 
             StringBuilder lines = new StringBuilder();
-            int limit = Math.min(6, fixtures.length());
+            int limit = Math.min(8, fixtures.length());
             for (int i = 0; i < limit; i++) {
                 JSONObject fx = fixtures.optJSONObject(i);
                 if (fx == null) continue;
@@ -508,7 +715,7 @@ public class M11AssistantEngine {
                 JSONObject plan = new JSONObject();
                 plan.put("sourceKey", srcKey);
                 plan.put("title", "⚽ " + matchTitle);
-                plan.put("note", "Maç saati: " + kickHm + (minutesBefore > 0 ? (" (" + minutesBefore + " dk önce alarm)") : "") + " · M11 Canlı Takip");
+                plan.put("note", "Maç saati: " + kickHm + (minutesBefore > 0 ? (" (" + minutesBefore + " dk önce alarm)") : "") + " · M11 Görevi");
                 plan.put("date", dateIso);
                 plan.put("times", new JSONArray().put(remHm));
                 plan.put("repeat", "once");
@@ -529,20 +736,22 @@ public class M11AssistantEngine {
             tracker.put("sport", sport);
             tracker.put("league", league);
             tracker.put("minutesBefore", minutesBefore);
+            tracker.put("enabled", true);
+            tracker.put("note", "Maçtan " + minutesBefore + " dk önce otomatik plan + saat alarmı");
             tracker.put("addedKeys", addedKeys);
             tracker.put("lastCheckedMs", System.currentTimeMillis());
-            tracker.put("lastTitle", plans.length() > 0 ? plans.getJSONObject(0).optString("title") : "Yaklaşan maç bekleniyor");
+            tracker.put("lastTitle", plans.length() > 0 ? plans.getJSONObject(0).optString("title") : "Yeni fikstür bekleniyor");
             M11TrackerStore.upsertTracker(ctx, tracker);
+            M11TrackerStore.appendMissionLog(ctx, "⚽", teamName + " maç görevi eklendi", plans.length() + " yaklaşan maç planlandı");
 
             String summary;
             if (plans.length() > 0) {
-                summary = "⚽ " + teamName + " canlı fikstürü bulundu ve " + plans.length()
-                        + " yaklaşan maç planlarına otomatik eklendi"
-                        + (minutesBefore > 0 ? (" (maçtan " + minutesBefore + " dk önce telefon + saat alarmlı)") : "")
-                        + ":\n\n" + lines.toString().trim()
-                        + "\n\n📡 Sürekli takip açıldı — yeni maçlar açıklandıkça M11 otomatik ekleyecek!";
+                summary = "⚽ " + teamName + " canlı fikstürü çekildi ve " + plans.length()
+                        + " yaklaşan maç planlarına eklendi (maçtan " + minutesBefore + " dk önce telefon + saat alarmlı):\n\n"
+                        + lines.toString().trim()
+                        + "\n\n🎯 Görevler sekmesine eklendi — yeni maçlar açıklandıkça M11 otomatik planlayacak!";
             } else {
-                summary = "📡 " + teamName + " takibe alındı! Şu an takvimde yeni maç görünmüyor; fikstür açıklanınca M11 otomatik planlayıp haber verecek.";
+                summary = "🎯 " + teamName + " Görevler sekmesine eklendi! Yeni fikstür açıklandığında M11 otomatik planlayıp bildirecek.";
             }
 
             res.put("ok", true);
@@ -562,12 +771,7 @@ public class M11AssistantEngine {
         JSONArray out = new JSONArray();
         try {
             String base = "https://site.api.espn.com/apis/site/v2/sports/" + sport + "/" + league + "/teams/" + teamId + "/schedule";
-            String raw;
-            if ("soccer".equalsIgnoreCase(sport)) {
-                raw = httpGet(base + "?fixture=true", 10000);
-            } else {
-                raw = httpGet(base, 10000);
-            }
+            String raw = "soccer".equalsIgnoreCase(sport) ? httpGet(base + "?fixture=true", 10000) : httpGet(base, 10000);
             JSONObject j = new JSONObject(raw);
             JSONArray evs = j.optJSONArray("events");
             if ((evs == null || evs.length() == 0) && "soccer".equalsIgnoreCase(sport)) {
@@ -592,7 +796,7 @@ public class M11AssistantEngine {
         return out;
     }
 
-    // ==================== TOOL 2: LIVE YOUTUBE CHANNEL TRACKER (OFFICIAL ATOM FEED) ====================
+    // ==================== TOOL 2: LIVE YOUTUBE CHANNEL MISSION ====================
     public static JSONObject executeTrackYouTube(Context ctx, String rawChannelQuery) {
         JSONObject res = new JSONObject();
         try {
@@ -600,7 +804,6 @@ public class M11AssistantEngine {
             String channelId = "";
             String channelTitle = cleanQ;
 
-            // Direct channel UC ID or @handle URL support
             Matcher ucM = Pattern.compile("(UC[a-zA-Z0-9_-]{22})").matcher(cleanQ);
             if (ucM.find()) {
                 channelId = ucM.group(1);
@@ -628,14 +831,13 @@ public class M11AssistantEngine {
 
             if (channelId.isEmpty()) {
                 res.put("ok", false);
-                res.put("summary", "⚠️ \"" + cleanQ + "\" YouTube kanalı bulunamadı. Kanalın tam adını veya @kullanıcıadını yazabilir misin?");
+                res.put("summary", "⚠️ \"" + cleanQ + "\" YouTube kanalı bulunamadı. Tam kanal adını veya @kullanıcıadını yazabilir misin?");
                 return res;
             }
 
             JSONArray videos = fetchYouTubeAtomVideos(channelId);
-            String feedAuthor = "";
             if (videos.length() > 0) {
-                feedAuthor = videos.getJSONObject(0).optString("author", "");
+                String feedAuthor = videos.getJSONObject(0).optString("author", "");
                 if (!feedAuthor.isEmpty()) channelTitle = feedAuthor;
             }
 
@@ -647,20 +849,22 @@ public class M11AssistantEngine {
             tracker.put("name", channelTitle);
             tracker.put("query", cleanQ);
             tracker.put("externalId", channelId);
+            tracker.put("enabled", true);
+            tracker.put("note", "Yeni video atınca telefon + akıllı saate anında bildirim");
             tracker.put("lastSeenId", latestVidId);
             tracker.put("lastTitle", latestTitle);
             tracker.put("lastCheckedMs", System.currentTimeMillis());
             M11TrackerStore.upsertTracker(ctx, tracker);
+            M11TrackerStore.appendMissionLog(ctx, "📺", channelTitle + " YouTube görevi eklendi", latestTitle);
 
             JSONArray links = new JSONArray();
             StringBuilder sb = new StringBuilder();
-            sb.append("📺 ").append(channelTitle).append(" YouTube kanalı canlı takibe alındı!\n");
-            sb.append("Yeni video veya canlı yayın düştüğü anda telefonuna ve akıllı saatine otomatik bildirim göndereceğim.\n");
+            sb.append("📺 ").append(channelTitle).append(" YouTube görevi eklendi!\n");
+            sb.append("🎯 Görevler sekmesinden takip edebilirsin — yeni video atar atmaz telefonuna ve saatine bildirim gelecek.\n");
 
             if (videos.length() > 0) {
                 sb.append("\nSon videoları:\n");
-                int lim = Math.min(3, videos.length());
-                for (int i = 0; i < lim; i++) {
+                for (int i = 0; i < Math.min(3, videos.length()); i++) {
                     JSONObject v = videos.getJSONObject(i);
                     String vt = v.optString("title");
                     String vl = v.optString("url");
@@ -710,115 +914,7 @@ public class M11AssistantEngine {
         return out;
     }
 
-    // ==================== TOOL 3: LIVE WEB / NEWS TOPIC TRACKER & SEARCH ====================
-    public static JSONObject executeTrackTopic(Context ctx, String query, boolean saveTracker) {
-        JSONObject res = new JSONObject();
-        try {
-            JSONArray news = fetchGoogleNewsTr(query, 5);
-            String latestKey = news.length() > 0 ? news.getJSONObject(0).optString("title", "") : "";
-
-            if (saveTracker) {
-                JSONObject tracker = new JSONObject();
-                tracker.put("type", "topic");
-                tracker.put("name", query);
-                tracker.put("query", query);
-                tracker.put("externalId", "topic_" + Math.abs(query.toLowerCase(Locale.ROOT).hashCode()));
-                tracker.put("lastSeenId", latestKey);
-                tracker.put("lastTitle", latestKey);
-                tracker.put("lastCheckedMs", System.currentTimeMillis());
-                M11TrackerStore.upsertTracker(ctx, tracker);
-            }
-
-            JSONArray links = new JSONArray();
-            StringBuilder sb = new StringBuilder();
-            if (saveTracker) {
-                sb.append("📡 \"").append(query).append("\" canlı takibe alındı! Yeni gelişme oldukça bildirim göndereceğim.\n");
-            }
-            if (news.length() > 0) {
-                sb.append("\nSon gelişmeler:\n");
-                for (int i = 0; i < Math.min(4, news.length()); i++) {
-                    JSONObject n = news.getJSONObject(i);
-                    String t = n.optString("title");
-                    String u = n.optString("url");
-                    sb.append("• ").append(t).append("\n");
-                    if (!u.isEmpty()) links.put(new JSONObject().put("label", "📰 " + t).put("url", u));
-                }
-            } else {
-                sb.append("Şu an yeni haber görünmüyor — gelişme düştüğünde bildireceğim.");
-            }
-            res.put("ok", true);
-            res.put("links", links);
-            res.put("summary", sb.toString().trim());
-        } catch (Exception e) {
-            try {
-                res.put("ok", false);
-                res.put("summary", "⚠️ Web araması yapılamadı: " + e.getMessage());
-            } catch (Exception ignored) {}
-        }
-        return res;
-    }
-
-    private static JSONObject executeWebSearchWithSynthesis(Context ctx, String originalUserMsg, String query) {
-        JSONObject out = new JSONObject();
-        try {
-            JSONArray news = fetchGoogleNewsTr(query, 6);
-            JSONArray links = new JSONArray();
-            StringBuilder ctxNews = new StringBuilder();
-            for (int i = 0; i < news.length(); i++) {
-                JSONObject n = news.getJSONObject(i);
-                String t = n.optString("title");
-                String d = n.optString("pubDate");
-                String u = n.optString("url");
-                ctxNews.append("- [").append(d).append("] ").append(t).append("\n");
-                if (i < 4 && !u.isEmpty()) {
-                    links.put(new JSONObject().put("label", "🌐 " + t).put("url", u));
-                }
-            }
-
-            if (news.length() == 0) {
-                out.put("summary", "🌐 \"" + query + "\" için güncel bir web sonucu bulunamadı.");
-                out.put("links", links);
-                out.put("plansToAdd", new JSONArray());
-                return out;
-            }
-
-            // Synthesize grounded answer + extract any requested reminder date via LLM!
-            Calendar now = Calendar.getInstance();
-            String synthSys = "Sen M11 asistanısın. Bugünün tarihi: " + fmtDate(now) + " saat " + fmtHm(now) + ".\n"
-                    + "Aşağıdaki CANLI WEB SONUÇLARINA göre kullanıcının sorusunu net, kısa Türkçe cevapla.\n"
-                    + "Eğer kullanıcı hatırlatma/plan eklemeni istediyse ve sonuçlarda net bir tarih/saat geçiyorsa plansToAdd dizisine ekle, yoksa plansToAdd=[] bırak.\n"
-                    + "SADECE JSON döndür: {\"reply\":\"...\",\"plansToAdd\":[{\"title\":\"...\",\"note\":\"...\",\"date\":\"YYYY-MM-DD\",\"times\":[\"HH:MM\"],\"repeat\":\"once\",\"cat\":\"personal\"}]}\n\n"
-                    + "WEB SONUÇLARI:\n" + ctxNews;
-
-            String geminiKey = M11TrackerStore.getGeminiApiKey(ctx);
-            String raw = !geminiKey.isEmpty()
-                    ? callGeminiJson(geminiKey, synthSys, null, originalUserMsg)
-                    : callPollinationsJson(synthSys, null, originalUserMsg);
-
-            JSONObject parsed = parseLlmJson(raw);
-            if (parsed != null && !parsed.optString("reply", "").trim().isEmpty()) {
-                out.put("summary", parsed.optString("reply").trim());
-                out.put("plansToAdd", sanitizePlansArray(parsed.optJSONArray("plansToAdd")));
-            } else {
-                StringBuilder fb = new StringBuilder("🌐 \"" + query + "\" için güncel sonuçlar:\n\n");
-                for (int i = 0; i < Math.min(4, news.length()); i++) {
-                    fb.append("• ").append(news.getJSONObject(i).optString("title")).append("\n");
-                }
-                out.put("summary", fb.toString().trim());
-                out.put("plansToAdd", new JSONArray());
-            }
-            out.put("links", links);
-        } catch (Exception e) {
-            try {
-                out.put("summary", "⚠️ Web bilgisi okunamadı: " + e.getMessage());
-                out.put("links", new JSONArray());
-                out.put("plansToAdd", new JSONArray());
-            } catch (Exception ignored) {}
-        }
-        return out;
-    }
-
-    // ==================== TOOL 4: LIVE TURKEY AGENDA BRIEFING & BREAKING NEWS TRACKER ====================
+    // ==================== TOOL 3: LIVE TURKEY AGENDA & BREAKING NEWS ====================
     private static String detectAgendaCategory(String raw) {
         String low = foldTr(raw);
         if (low.contains("ekonomi") || low.contains("borsa") || low.contains("dolar") || low.contains("altin") || low.contains("finans")) return "ekonomi";
@@ -882,10 +978,13 @@ public class M11AssistantEngine {
                 tracker.put("name", label);
                 tracker.put("query", cat);
                 tracker.put("externalId", "agenda_" + cat);
+                tracker.put("enabled", true);
+                tracker.put("note", "Son dakika başlıklarını arka planda izler ve bildirir");
                 tracker.put("lastSeenId", topTitle);
                 tracker.put("lastTitle", topTitle);
                 tracker.put("lastCheckedMs", System.currentTimeMillis());
                 M11TrackerStore.upsertTracker(ctx, tracker);
+                M11TrackerStore.appendMissionLog(ctx, "🗞️", label + " görevi eklendi", topTitle);
             }
 
             StringBuilder rawLines = new StringBuilder();
@@ -899,16 +998,11 @@ public class M11AssistantEngine {
                 }
             }
 
-            // Use LLM to synthesize a clean, crisp Turkish gündem summary from the REAL live headlines!
             String synthSys = "Sen M11 haber ve gündem asistanısın. Aşağıdaki CANLI " + label.toUpperCase(Locale.ROOT)
-                    + " başlıklarını okuyup kullanıcıya bugün gündemde öne çıkan 5-6 gelişmeyi madde madde, net, objektif, kısa ve anlaşılır Türkçe ile özetle (sadece verilen haberlere dayan, uydurma yapma).\n"
+                    + " başlıklarından bugün gündemde öne çıkan 5-6 gelişmeyi madde madde, net, objektif, akıcı Türkçe ile özetle.\n"
                     + "SADECE JSON döndür: {\"reply\":\"🗞️ ...\"}\n\nCANLI BAŞLIKLAR:\n" + rawLines;
 
-            String geminiKey = M11TrackerStore.getGeminiApiKey(ctx);
-            String rawLlm = !geminiKey.isEmpty()
-                    ? callGeminiJson(geminiKey, synthSys, null, originalMsg)
-                    : callPollinationsJson(synthSys, null, originalMsg);
-
+            String rawLlm = callBestAvailableLlm(ctx, synthSys, originalMsg);
             JSONObject parsed = parseLlmJson(rawLlm);
             String summary;
             if (parsed != null && !parsed.optString("reply", "").trim().isEmpty()) {
@@ -922,7 +1016,7 @@ public class M11AssistantEngine {
             }
 
             if (saveTracker) {
-                summary = "📡 " + label + " canlı takibe alındı! Yeni son dakika gelişmeleri telefonuna ve saatine bildirim olarak gelecek.\n\n" + summary;
+                summary = "🎯 " + label + " Görevler sekmesine eklendi — yeni son dakika haberleri bildirim olarak gelecek!\n\n" + summary;
             }
 
             out.put("ok", true);
@@ -936,6 +1030,175 @@ public class M11AssistantEngine {
             } catch (Exception ignored) {}
         }
         return out;
+    }
+
+    // ==================== TOOL 4: FULL LIVE WEB SEARCH (DUCKDUCKGO + GOOGLE NEWS TR) ====================
+    public static JSONObject executeTrackTopic(Context ctx, String query, boolean saveTracker) {
+        JSONObject res = new JSONObject();
+        try {
+            JSONArray news = fetchGoogleNewsTr(query, 5);
+            JSONArray web = fetchDuckDuckGoWeb(query, 4);
+            String latestKey = news.length() > 0
+                    ? news.getJSONObject(0).optString("title", "")
+                    : (web.length() > 0 ? web.getJSONObject(0).optString("title", "") : "");
+
+            if (saveTracker) {
+                JSONObject tracker = new JSONObject();
+                tracker.put("type", "topic");
+                tracker.put("name", query);
+                tracker.put("query", query);
+                tracker.put("externalId", "topic_" + Math.abs(query.toLowerCase(Locale.ROOT).hashCode()));
+                tracker.put("enabled", true);
+                tracker.put("note", "Web ve haberlerde yeni gelişme oldukça bildirir");
+                tracker.put("lastSeenId", latestKey);
+                tracker.put("lastTitle", latestKey);
+                tracker.put("lastCheckedMs", System.currentTimeMillis());
+                M11TrackerStore.upsertTracker(ctx, tracker);
+                M11TrackerStore.appendMissionLog(ctx, "🌐", "\"" + query + "\" web görevi eklendi", latestKey);
+            }
+
+            JSONArray links = new JSONArray();
+            StringBuilder sb = new StringBuilder();
+            if (saveTracker) {
+                sb.append("🎯 \"").append(query).append("\" Görevler sekmesine eklendi! Yeni gelişme oldukça bildirim göndereceğim.\n");
+            }
+            if (news.length() > 0) {
+                sb.append("\nSon haberler:\n");
+                for (int i = 0; i < Math.min(4, news.length()); i++) {
+                    JSONObject n = news.getJSONObject(i);
+                    sb.append("• ").append(n.optString("title")).append("\n");
+                    if (!n.optString("url").isEmpty()) {
+                        links.put(new JSONObject().put("label", "📰 " + n.optString("title")).put("url", n.optString("url")));
+                    }
+                }
+            } else if (web.length() > 0) {
+                sb.append("\nWeb sonuçları:\n");
+                for (int i = 0; i < Math.min(3, web.length()); i++) {
+                    JSONObject w = web.getJSONObject(i);
+                    sb.append("• ").append(w.optString("title")).append("\n");
+                    if (!w.optString("url").isEmpty()) {
+                        links.put(new JSONObject().put("label", "🌐 " + w.optString("title")).put("url", w.optString("url")));
+                    }
+                }
+            } else {
+                sb.append("Şu an yeni sonuç görünmüyor — gelişme düştüğünde anında bildireceğim.");
+            }
+            res.put("ok", true);
+            res.put("links", links);
+            res.put("summary", sb.toString().trim());
+        } catch (Exception e) {
+            try {
+                res.put("ok", false);
+                res.put("summary", "⚠️ Web takibi başlatılamadı: " + e.getMessage());
+            } catch (Exception ignored) {}
+        }
+        return res;
+    }
+
+    private static JSONObject executeFullWebSearchWithSynthesis(Context ctx, String originalUserMsg, String query) {
+        JSONObject out = new JSONObject();
+        try {
+            JSONArray ddg = fetchDuckDuckGoWeb(query, 6);
+            JSONArray news = fetchGoogleNewsTr(query, 4);
+            JSONArray links = new JSONArray();
+            StringBuilder evidence = new StringBuilder();
+
+            for (int i = 0; i < ddg.length(); i++) {
+                JSONObject w = ddg.getJSONObject(i);
+                evidence.append("- [WEB] ").append(w.optString("title")).append(": ").append(w.optString("snippet")).append("\n");
+                if (links.length() < 4 && !w.optString("url").isEmpty()) {
+                    links.put(new JSONObject().put("label", "🌐 " + w.optString("title")).put("url", w.optString("url")));
+                }
+            }
+            for (int i = 0; i < news.length(); i++) {
+                JSONObject n = news.getJSONObject(i);
+                evidence.append("- [HABER ").append(n.optString("pubDate")).append("] ").append(n.optString("title")).append("\n");
+                if (links.length() < 5 && !n.optString("url").isEmpty()) {
+                    links.put(new JSONObject().put("label", "📰 " + n.optString("title")).put("url", n.optString("url")));
+                }
+            }
+
+            if (evidence.length() == 0) {
+                out.put("summary", "🌐 \"" + query + "\" için canlı web sonucu bulunamadı.");
+                out.put("links", links);
+                out.put("plansToAdd", new JSONArray());
+                return out;
+            }
+
+            Calendar now = Calendar.getInstance();
+            String synthSys = "Sen M11 (Gemini Pro seviyesi) asistanısın. Bugün: " + fmtDate(now) + " saat " + fmtHm(now) + ".\n"
+                    + "Aşağıdaki GERÇEK CANLI WEB SONUÇLARINA dayanarak kullanıcının sorusunu net, kesin ve anlaşılır Türkçe cevapla.\n"
+                    + "Kullanıcı hatırlatma/plan eklemeni istediyse ve web sonuçlarında net tarih/saat varsa plansToAdd içine ekle, yoksa plansToAdd=[] bırak.\n"
+                    + "SADECE JSON döndür: {\"reply\":\"...\",\"plansToAdd\":[{\"title\":\"...\",\"note\":\"...\",\"date\":\"YYYY-MM-DD\",\"times\":[\"HH:MM\"],\"repeat\":\"once\",\"cat\":\"personal\"}]}\n\n"
+                    + "CANLI WEB SONUÇLARI:\n" + evidence;
+
+            String raw = callBestAvailableLlm(ctx, synthSys, originalUserMsg);
+            JSONObject parsed = parseLlmJson(raw);
+            if (parsed != null && !parsed.optString("reply", "").trim().isEmpty()) {
+                out.put("summary", parsed.optString("reply").trim());
+                out.put("plansToAdd", sanitizePlansArray(parsed.optJSONArray("plansToAdd")));
+            } else {
+                StringBuilder fb = new StringBuilder("🌐 \"" + query + "\" canlı web sonuçları:\n\n");
+                for (int i = 0; i < Math.min(4, ddg.length()); i++) {
+                    JSONObject w = ddg.getJSONObject(i);
+                    fb.append("• ").append(w.optString("title")).append("\n  ").append(w.optString("snippet")).append("\n");
+                }
+                out.put("summary", fb.toString().trim());
+                out.put("plansToAdd", new JSONArray());
+            }
+            out.put("links", links);
+        } catch (Exception e) {
+            try {
+                out.put("summary", "⚠️ Web araması başarısız: " + e.getMessage());
+                out.put("links", new JSONArray());
+                out.put("plansToAdd", new JSONArray());
+            } catch (Exception ignored) {}
+        }
+        return out;
+    }
+
+    public static JSONArray fetchDuckDuckGoWeb(String query, int limit) {
+        JSONArray out = new JSONArray();
+        try {
+            String url = "https://html.duckduckgo.com/html/?q=" + URLEncoder.encode(query, "UTF-8");
+            String html = httpGet(url, 10000);
+            Matcher mTitle = Pattern.compile("class=\"result__a\"[^>]*href=\"([^\"]+)\"[^>]*>(.*?)</a>", Pattern.DOTALL).matcher(html);
+            Matcher mSnip = Pattern.compile("class=\"result__snippet\"[^>]*>(.*?)</a>", Pattern.DOTALL).matcher(html);
+
+            List<String[]> titles = new ArrayList<>();
+            while (mTitle.find() && titles.size() < limit) {
+                String href = decodeDdgHref(unescapeXml(mTitle.group(1).trim()));
+                String t = stripHtml(mTitle.group(2));
+                if (!t.isEmpty()) titles.add(new String[]{t, href});
+            }
+            List<String> snips = new ArrayList<>();
+            while (mSnip.find() && snips.size() < limit) {
+                snips.add(stripHtml(mSnip.group(1)));
+            }
+            for (int i = 0; i < titles.size(); i++) {
+                JSONObject item = new JSONObject();
+                item.put("title", titles.get(i)[0]);
+                item.put("url", titles.get(i)[1]);
+                item.put("snippet", i < snips.size() ? snips.get(i) : "");
+                out.put(item);
+            }
+        } catch (Exception ignored) {}
+        return out;
+    }
+
+    private static String decodeDdgHref(String href) {
+        try {
+            if (href.contains("uddg=")) {
+                int idx = href.indexOf("uddg=") + 5;
+                int amp = href.indexOf('&', idx);
+                String enc = amp > idx ? href.substring(idx, amp) : href.substring(idx);
+                return java.net.URLDecoder.decode(enc, "UTF-8");
+            }
+            if (href.startsWith("//")) return "https:" + href;
+            return href;
+        } catch (Exception ignored) {
+            return href;
+        }
     }
 
     public static JSONArray fetchGoogleNewsTr(String query, int limit) {
@@ -968,8 +1231,30 @@ public class M11AssistantEngine {
         return out;
     }
 
-    // ==================== BACKGROUND CONTINUOUS TRACKER SYNC ====================
+    private static String callBestAvailableLlm(Context ctx, String systemPrompt, String userMsg) {
+        String geminiKey = M11TrackerStore.getGeminiApiKey(ctx);
+        if (!geminiKey.isEmpty()) {
+            String model = M11TrackerStore.getGeminiModel(ctx);
+            String r = callGemini(geminiKey, model, systemPrompt, null, userMsg, false);
+            if (r != null) return r;
+            if (!M11TrackerStore.MODEL_GEMINI_FLASH.equals(model)) {
+                r = callGemini(geminiKey, M11TrackerStore.MODEL_GEMINI_FLASH, systemPrompt, null, userMsg, false);
+                if (r != null) return r;
+            }
+        }
+        return callPollinations(systemPrompt, null, userMsg);
+    }
+
+    // ==================== BACKGROUND CONTINUOUS MISSION SYNC ====================
     public static String syncAllTrackersInBackground(Context ctx, boolean postAlerts) {
+        return syncTrackersFiltered(ctx, null, postAlerts);
+    }
+
+    public static String syncSingleTrackerNow(Context ctx, String trackerId) {
+        return syncTrackersFiltered(ctx, trackerId, true);
+    }
+
+    private static String syncTrackersFiltered(Context ctx, String onlyTrackerId, boolean postAlerts) {
         JSONObject summary = new JSONObject();
         int newAlerts = 0;
         int newMatchesAdded = 0;
@@ -986,8 +1271,16 @@ public class M11AssistantEngine {
             for (int i = 0; i < trackers.length(); i++) {
                 JSONObject t = trackers.optJSONObject(i);
                 if (t == null) continue;
+                String id = t.optString("id", "");
+                if (onlyTrackerId != null && !onlyTrackerId.isEmpty()) {
+                    if (!onlyTrackerId.equals(id)) continue;
+                } else if (!t.optBoolean("enabled", true)) {
+                    continue; // Respect paused missions in background!
+                }
+
                 String type = t.optString("type", "");
                 t.put("lastCheckedMs", System.currentTimeMillis());
+                modified = true;
 
                 if ("youtube".equals(type)) {
                     String cid = t.optString("externalId", "");
@@ -1000,19 +1293,14 @@ public class M11AssistantEngine {
                         if (!vid.isEmpty() && !vid.equals(prev)) {
                             t.put("lastSeenId", vid);
                             t.put("lastTitle", latest.optString("title", ""));
-                            modified = true;
+                            M11TrackerStore.appendMissionLog(ctx, "📺", t.optString("name") + " yeni video attı!", latest.optString("title", ""));
                             if (!prev.isEmpty() && postAlerts) {
                                 newAlerts++;
                                 PlanAlarmReceiver.postOsNotification(
                                         ctx,
                                         "📺 " + t.optString("name", "YouTube"),
                                         "Yeni video: " + latest.optString("title", ""),
-                                        0,
-                                        "sound_vibrate",
-                                        "chime",
-                                        "m11_yt_" + vid,
-                                        false,
-                                        true
+                                        0, "sound_vibrate", "chime", "m11_yt_" + vid, false, true
                                 );
                             }
                         }
@@ -1034,7 +1322,7 @@ public class M11AssistantEngine {
 
                     JSONArray fixtures = fetchUpcomingFixtures(sport, league, tid);
                     long now = System.currentTimeMillis();
-                    for (int f = 0; f < Math.min(6, fixtures.length()); f++) {
+                    for (int f = 0; f < Math.min(8, fixtures.length()); f++) {
                         JSONObject fx = fixtures.optJSONObject(f);
                         if (fx == null) continue;
                         long kickoffMs = fx.optLong("kickoffMs", 0L);
@@ -1058,7 +1346,7 @@ public class M11AssistantEngine {
                         JSONObject plan = new JSONObject();
                         plan.put("sourceKey", srcKey);
                         plan.put("title", "⚽ " + matchTitle);
-                        plan.put("note", "Maç saati: " + kickHm + " · M11 Otomatik Takip");
+                        plan.put("note", "Maç saati: " + kickHm + " · M11 Otomatik Görev");
                         plan.put("date", dateIso);
                         plan.put("times", new JSONArray().put(remHm));
                         plan.put("repeat", "once");
@@ -1070,9 +1358,7 @@ public class M11AssistantEngine {
                         known.add(srcKey);
                         t.put("lastTitle", "⚽ " + matchTitle);
                         newMatchesAdded++;
-                        modified = true;
-
-                        // Also schedule the exact native Android alarm immediately in background!
+                        M11TrackerStore.appendMissionLog(ctx, "⚽", "Yeni maç planlandı: " + matchTitle, dateIso + " " + kickHm);
                         scheduleBackgroundMatchAlarm(ctx, srcKey, "⚽ " + matchTitle, "Maç saati: " + kickHm, calRem, remHm);
                     }
                     t.put("addedKeys", ak);
@@ -1085,19 +1371,14 @@ public class M11AssistantEngine {
                         if (!topTitle.isEmpty() && !topTitle.equals(prev)) {
                             t.put("lastSeenId", topTitle);
                             t.put("lastTitle", topTitle);
-                            modified = true;
+                            M11TrackerStore.appendMissionLog(ctx, "🗞️", t.optString("name", "Gündem"), topTitle);
                             if (!prev.isEmpty() && postAlerts) {
                                 newAlerts++;
                                 PlanAlarmReceiver.postOsNotification(
                                         ctx,
                                         "🗞️ " + t.optString("name", "Son Dakika Gündem"),
                                         topTitle,
-                                        0,
-                                        "sound_vibrate",
-                                        "chime",
-                                        "m11_ag_" + Math.abs(topTitle.hashCode()),
-                                        false,
-                                        true
+                                        0, "sound_vibrate", "chime", "m11_ag_" + Math.abs(topTitle.hashCode()), false, true
                                 );
                             }
                         }
@@ -1112,19 +1393,14 @@ public class M11AssistantEngine {
                         if (!topTitle.isEmpty() && !topTitle.equals(prev)) {
                             t.put("lastSeenId", topTitle);
                             t.put("lastTitle", topTitle);
-                            modified = true;
+                            M11TrackerStore.appendMissionLog(ctx, "🌐", t.optString("name"), topTitle);
                             if (!prev.isEmpty() && postAlerts) {
                                 newAlerts++;
                                 PlanAlarmReceiver.postOsNotification(
                                         ctx,
-                                        "📰 M11 Takip · " + t.optString("name"),
+                                        "🌐 M11 Görev · " + t.optString("name"),
                                         topTitle,
-                                        0,
-                                        "sound_vibrate",
-                                        "chime",
-                                        "m11_topic_" + Math.abs(topTitle.hashCode()),
-                                        false,
-                                        true
+                                        0, "sound_vibrate", "chime", "m11_topic_" + Math.abs(topTitle.hashCode()), false, true
                                 );
                             }
                         }
@@ -1140,6 +1416,7 @@ public class M11AssistantEngine {
             summary.put("newAlerts", newAlerts);
             summary.put("newMatchesAdded", newMatchesAdded);
             summary.put("trackers", trackers);
+            summary.put("missionLogs", new JSONArray(M11TrackerStore.getMissionLogsJson(ctx)));
         } catch (Exception e) {
             try {
                 summary.put("ok", false);
@@ -1180,109 +1457,69 @@ public class M11AssistantEngine {
         } catch (Exception ignored) {}
     }
 
-    // ==================== DETERMINISTIC TURKISH NLU SAFETY NET ====================
-    private static JSONObject enforceObviousLiveToolIfMissed(String msg, JSONObject decision) {
-        if (decision == null) return null;
-        String tool = decision.optString("tool", "NONE").toUpperCase(Locale.ROOT);
-        if (!"NONE".equals(tool)) return decision;
-
-        String low = foldTr(msg);
-        boolean hasPlans = decision.optJSONArray("plansToAdd") != null && decision.optJSONArray("plansToAdd").length() > 0;
-        if (hasPlans) return decision;
-
-        try {
-            if (low.contains("gundem") || low.contains("son dakika") || low.contains("bugun ne oldu") || low.contains("haberlerde ne var")) {
-                boolean wantsTrack = low.contains("takip") || low.contains("bildir") || low.contains("haber ver");
-                decision.put("tool", wantsTrack ? "TRACK_AGENDA" : "GET_AGENDA");
-                decision.put("toolQuery", detectAgendaCategory(msg));
-                return decision;
-            }
-            if (low.contains("youtube") || low.contains("kanal")) {
-                String ch = cleanYouTubeQuery(msg);
-                if (!ch.isEmpty()) {
-                    decision.put("tool", "TRACK_YOUTUBE");
-                    decision.put("toolQuery", ch);
-                    return decision;
-                }
-            }
-            if (low.contains("mac") || low.contains("fikstur")) {
-                String tm = extractTeamFromTurkish(msg);
-                if (!tm.isEmpty()) {
-                    decision.put("tool", "TRACK_TEAM");
-                    decision.put("toolQuery", tm);
-                    decision.put("minutesBefore", 15);
-                    return decision;
-                }
-            }
-        } catch (Exception ignored) {}
-        return decision;
-    }
-
+    // ==================== DETERMINISTIC TURKISH NLU FALLBACK ====================
     private static JSONObject runDeterministicTurkishNlu(Context ctx, String msg) {
         JSONObject d = new JSONObject();
+        JSONArray acts = new JSONArray();
         try {
             String low = foldTr(msg);
-            d.put("tool", "NONE");
-            d.put("toolQuery", "");
-            d.put("minutesBefore", 15);
-            d.put("plansToAdd", new JSONArray());
+            d.put("actions", acts);
 
-            if (low.contains("takiplerim") || low.contains("neleri takip")) {
-                d.put("tool", "LIST_TRACKERS");
+            if (low.contains("gorevlerim") || low.contains("takiplerim") || low.contains("neleri takip")) {
+                acts.put(new JSONObject().put("type", "LIST_MISSIONS"));
                 return d;
             }
-            if ((low.contains("sil") || low.contains("kaldir") || low.contains("iptal")) && low.contains("takip")) {
-                String target = msg.replaceAll("(?i)(takibini|takibi|takipten|sil|kaldır|kaldir|iptal|et|çıkar|cikar)", "").trim();
-                d.put("tool", "REMOVE_TRACKER");
-                d.put("toolQuery", target);
+            if ((low.contains("sil") || low.contains("kaldir") || low.contains("iptal")) && (low.contains("takip") || low.contains("gorev"))) {
+                String target = msg.replaceAll("(?i)(takibini|takibi|takipten|görevini|gorevini|görevi|gorevi|sil|kaldır|kaldir|iptal|et|çıkar|cikar)", "").trim();
+                acts.put(new JSONObject().put("type", "REMOVE_MISSION").put("query", target));
                 return d;
             }
             if (low.contains("gundem") || low.contains("son dakika") || low.contains("bugun ne oldu") || low.contains("haberlerde ne var")) {
                 boolean wantsTrack = low.contains("takip") || low.contains("bildir") || low.contains("haber ver");
-                d.put("tool", wantsTrack ? "TRACK_AGENDA" : "GET_AGENDA");
-                d.put("toolQuery", detectAgendaCategory(msg));
+                acts.put(new JSONObject().put("type", wantsTrack ? "TRACK_AGENDA" : "GET_AGENDA").put("query", detectAgendaCategory(msg)));
                 return d;
             }
             if (low.contains("youtube") || low.contains("kanal")) {
-                d.put("tool", "TRACK_YOUTUBE");
-                d.put("toolQuery", cleanYouTubeQuery(msg));
+                acts.put(new JSONObject().put("type", "TRACK_YOUTUBE").put("query", cleanYouTubeQuery(msg)));
                 return d;
             }
             if (low.contains("mac") || low.contains("fikstur")) {
                 String tm = extractTeamFromTurkish(msg);
                 if (!tm.isEmpty()) {
-                    d.put("tool", "TRACK_TEAM");
-                    d.put("toolQuery", tm);
+                    acts.put(new JSONObject().put("type", "TRACK_TEAM").put("query", tm).put("minutesBefore", 15));
                     return d;
                 }
+            }
+            if (low.contains("tema")) {
+                String col = low.contains("mavi") ? "blue" : (low.contains("mor") ? "purple" : (low.contains("yesil") || low.contains("zumrut") ? "emerald" : (low.contains("kirmizi") || low.contains("kizil") ? "crimson" : (low.contains("oled") ? "oled" : "orange"))));
+                acts.put(new JSONObject().put("type", "CHANGE_THEME").put("color", col));
+                d.put("reply", "🎨 Tema rengini güncelledim!");
+                return d;
             }
             if (low.contains("takip et") || low.contains("gelismeleri") || low.contains("haber ver")) {
                 String topic = msg.replaceAll("(?i)(gelişmelerini|gelismelerini|gelişmeleri|gelismeleri|takip et|haber ver|hatırlat|hatirlat|hatırlar|bana|lütfen)", "").trim();
                 if (!topic.isEmpty()) {
-                    d.put("tool", "TRACK_TOPIC");
-                    d.put("toolQuery", topic);
+                    acts.put(new JSONObject().put("type", "TRACK_TOPIC").put("query", topic));
                     return d;
                 }
             }
 
-            // Parse direct Turkish reminder (works 100% OFFLINE!)
             JSONObject parsedPlan = parseTurkishDirectReminder(msg);
             if (parsedPlan != null) {
-                d.put("plansToAdd", new JSONArray().put(parsedPlan));
+                parsedPlan.put("type", "ADD_PLAN");
+                acts.put(parsedPlan);
                 String tm = parsedPlan.optJSONArray("times") != null && parsedPlan.optJSONArray("times").length() > 0
                         ? parsedPlan.optJSONArray("times").optString(0) : "";
                 d.put("reply", "✅ \"" + parsedPlan.optString("title") + "\" için " + parsedPlan.optString("date") + " " + tm + " hatırlatmasını ekledim!");
                 return d;
             }
 
-            // Otherwise search live web
-            if (OtaUpdateManager.isOnline(ctx) && (low.contains("ne zaman") || low.contains("kac") || low.contains("kim") || low.contains("haber") || low.contains("bul"))) {
-                d.put("tool", "WEB_SEARCH");
-                d.put("toolQuery", msg);
+            if (OtaUpdateManager.isOnline(ctx)) {
+                acts.put(new JSONObject().put("type", "WEB_SEARCH").put("query", msg));
                 return d;
             }
 
-            d.put("reply", "M11 hazır! Mesela şunları söyleyebilirsin:\n• \"Beşiktaş'ın maçlarını hatırlat\"\n• \"Daha 17 YouTube kanalındaki gelişmeleri hatırlat\"\n• \"Yarın saat 09:00 ilaç içmeyi hatırlat\"\n• \"30 dakika sonra fırını kapat\"");
+            d.put("reply", "📵 Çevrimdışıyken doğrudan plan ve hatırlatma ekleyebilirim (örn: \"Yarın saat 09:00 ilaç hatırlat\"). İnternet bağlanınca web araması, gündem, maçlar ve YouTube görevleri de tam aktif olur!");
         } catch (Exception ignored) {}
         return d;
     }
@@ -1295,7 +1532,6 @@ public class M11AssistantEngine {
             List<String> times = new ArrayList<>();
             boolean hasTimeSignal = false;
 
-            // Relative: "15 dakika sonra", "2 saat sonra"
             Matcher mRelMin = Pattern.compile("(\\d{1,3})\\s*(dk|dakika)\\s*sonra").matcher(low);
             Matcher mRelHr = Pattern.compile("(\\d{1,2})\\s*(sa|saat)\\s*sonra").matcher(low);
             if (mRelMin.find()) {
@@ -1313,17 +1549,13 @@ public class M11AssistantEngine {
             else if (low.contains("yarin")) cal.add(Calendar.DAY_OF_YEAR, 1);
             else if (low.contains("obur gun")) cal.add(Calendar.DAY_OF_YEAR, 2);
 
-            // Explicit HH:MM or HH.MM
             if (times.isEmpty()) {
                 Matcher mHm = Pattern.compile("\\b([01]?\\d|2[0-3])[:.]([0-5]\\d)\\b").matcher(low);
                 while (mHm.find()) {
-                    int h = Integer.parseInt(mHm.group(1));
-                    int m = Integer.parseInt(mHm.group(2));
-                    times.add(String.format(Locale.ROOT, "%02d:%02d", h, m));
+                    times.add(String.format(Locale.ROOT, "%02d:%02d", Integer.parseInt(mHm.group(1)), Integer.parseInt(mHm.group(2))));
                     hasTimeSignal = true;
                 }
             }
-            // "saat 9da", "akşam 8", "sabah 7 buçuk"
             if (times.isEmpty()) {
                 Matcher mSaat = Pattern.compile("(saat|sabah|oglen|aksam|gece)\\s*(\\d{1,2})(\\s*bucuk)?").matcher(low);
                 if (mSaat.find()) {
@@ -1369,6 +1601,21 @@ public class M11AssistantEngine {
     }
 
     // ==================== HELPERS ====================
+    private static void appendLinks(JSONArray dst, JSONArray src) {
+        if (dst == null || src == null) return;
+        for (int i = 0; i < src.length() && dst.length() < 6; i++) {
+            JSONObject o = src.optJSONObject(i);
+            if (o != null) dst.put(o);
+        }
+    }
+
+    private static String iconForType(String type) {
+        if ("team".equals(type)) return "⚽";
+        if ("youtube".equals(type)) return "📺";
+        if ("agenda".equals(type)) return "🗞️";
+        return "🌐";
+    }
+
     private static JSONArray sanitizePlansArray(JSONArray raw) {
         JSONArray out = new JSONArray();
         if (raw == null) return out;
@@ -1425,16 +1672,15 @@ public class M11AssistantEngine {
         for (Map.Entry<String, String> e : TURKISH_TEAM_ALIASES.entrySet()) {
             if (folded.contains(e.getKey())) return e.getValue();
         }
-        String cleaned = msg.replaceAll("(?i)(maçlarını|maclarini|maçları|maclari|maçı|maci|maç|mac|fikstürünü|fiksturu|fikstür|hatırlat|hatirlat|hatırlar|takip et|ekle|bana|sadece|takımının|takiminin)", "")
+        return msg.replaceAll("(?i)(maçlarını|maclarini|maçları|maclari|maçı|maci|maç|mac|fikstürünü|fiksturu|fikstür|hatırlat|hatirlat|hatırlar|takip et|ekle|bana|sadece|takımının|takiminin)", "")
                 .replaceAll("['’](ın|in|un|ün|nın|nin|nun|nün)", "")
                 .replaceAll("\\s+", " ")
                 .trim();
-        return cleaned;
     }
 
     private static String cleanYouTubeQuery(String raw) {
         if (raw == null) return "";
-        String s = raw.replaceAll("(?i)(youtube\\s*kanalındaki|youtube\\s*kanalı|youtube\\s*kanali|youtube\\s*kanalını|youtube\\s*kanalini|youtube|kanalındaki|kanalı|kanali|kanalını|kanalini|kanal|videolarını|videolarini|yeni\\s*video|gelişmelerini|gelismelerini|gelişmeleri|gelismeleri|hatırlat|hatirlat|hatırlar|takip\\s*et|haber\\s*ver|bildir|ekle|bana|veya|lütfen|lutfen)", "")
+        String s = raw.replaceAll("(?i)(youtube\\s*kanalındaki|youtube\\s*kanalı|youtube\\s*kanali|youtube\\s*kanalını|youtube\\s*kanalini|youtube|kanalındaki|kanalı|kanali|kanalını|kanalini|kanal|videolarını|videolarini|yeni\\s*video\\s*atınca|yeni\\s*video|gelişmelerini|gelismelerini|gelişmeleri|gelismeleri|hatırlat|hatirlat|hatırlar|takip\\s*et|haber\\s*ver|bildir|ekle|bana|veya|lütfen|lutfen)", "")
                 .replaceAll("\\s+", " ")
                 .trim();
         return s.isEmpty() ? raw.trim() : s;
@@ -1449,11 +1695,7 @@ public class M11AssistantEngine {
 
     private static long parseIsoUtcMillis(String iso) {
         if (iso == null || iso.isEmpty()) return 0L;
-        String[] fmts = {
-                "yyyy-MM-dd'T'HH:mm:ss'Z'",
-                "yyyy-MM-dd'T'HH:mm'Z'",
-                "yyyy-MM-dd'T'HH:mm:ssXXX"
-        };
+        String[] fmts = {"yyyy-MM-dd'T'HH:mm:ss'Z'", "yyyy-MM-dd'T'HH:mm'Z'", "yyyy-MM-dd'T'HH:mm:ssXXX"};
         for (String f : fmts) {
             try {
                 SimpleDateFormat sdf = new SimpleDateFormat(f, Locale.ROOT);
@@ -1485,6 +1727,11 @@ public class M11AssistantEngine {
         return s.replace("<![CDATA[", "").replace("]]>", "");
     }
 
+    private static String stripHtml(String s) {
+        if (s == null) return "";
+        return unescapeXml(s.replaceAll("<[^>]+>", " ").replaceAll("\\s+", " ").trim());
+    }
+
     private static String unescapeXml(String s) {
         if (s == null) return "";
         return s.replace("&amp;", "&")
@@ -1492,6 +1739,7 @@ public class M11AssistantEngine {
                 .replace("&gt;", ">")
                 .replace("&quot;", "\"")
                 .replace("&#39;", "'")
+                .replace("&#x27;", "'")
                 .replace("&apos;", "'");
     }
 

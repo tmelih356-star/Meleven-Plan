@@ -1,8 +1,8 @@
 {
-  "uiVersion": "25.1.0",
-  "minApkCode": 251,
-  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v25.1/MelevenPlan-v25.1.apk",
-  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v25.1",
+  "uiVersion": "26.0.0",
+  "minApkCode": 260,
+  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v26.0/MelevenPlan-v26.apk",
+  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v26.0",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v25.1: M11 artık Türkiye canlı gündemini özetler (Genel, Ekonomi, Spor, Teknoloji, Dünya) ve son dakika gelişmelerini arka planda otomatik takip eder!"
+  "notes": "Meleven Plan v26.0: M11 Gemini 2.5 Pro (+ Google Search), çoklu eylem kontrolü, ayrı 🎯 Görevler merkezi ve sınırsız ileri haftalar + tam aylık takvim!"
 }
