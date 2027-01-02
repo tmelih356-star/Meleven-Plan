@@ -433,16 +433,16 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
         } catch (Exception ignored) {
-            return 420;
+            return 430;
         }
     }
 
     private String getApkVersionName() {
         try {
             String vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            return vn != null ? vn : "42.0";
+            return vn != null ? vn : "43.0";
         } catch (Exception ignored) {
-            return "42.0";
+            return "43.0";
         }
     }
 
@@ -1346,6 +1346,29 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String getM11TrackersJson() {
             return M11TrackerStore.getTrackersJson(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public String getM11MemoriesJson() {
+            return M11TrackerStore.getMemoriesJson(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public String saveM11Memory(String key, String label, String value, String category) {
+            M11TrackerStore.upsertMemory(MainActivity.this, key, label, value, category);
+            return M11TrackerStore.getMemoriesJson(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public String deleteM11Memory(String idOrQuery) {
+            M11TrackerStore.deleteMemoryByQuery(MainActivity.this, idOrQuery);
+            return M11TrackerStore.getMemoriesJson(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public String clearM11Memories() {
+            M11TrackerStore.clearAllMemories(MainActivity.this);
+            return "[]";
         }
 
         @JavascriptInterface

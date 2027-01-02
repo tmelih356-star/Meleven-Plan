@@ -964,7 +964,7 @@
   <!-- NATIVE APK AUTO-UPDATE BANNER -->
   <div id="apkUpgradeBanner" class="banner hidden">
     <div class="banner-txt">
-      <div id="apkBannerTitle">⚡ Yeni v42.0 Güncellemesi Hazır!</div>
+      <div id="apkBannerTitle">⚡ Yeni v43.0 Güncellemesi Hazır!</div>
       <span id="apkBannerSub">"Hatırlatmaları bana söyle / oku / say" artık yeni hatırlatma eklemez, doğrudan kayıtlı hatırlatmalarını söyler!</span>
       <div id="apkProgTrack" class="upd-prog-track hidden"><div id="apkProgFill" class="upd-prog-fill"></div></div>
     </div>
@@ -1070,11 +1070,12 @@
           <button id="segM11Missions" class="m11-studio-tab" type="button" onclick="switchM11Sub('missions')">🎯 Görevler (0)</button>
         </div>
         <div class="m11-studio-acts">
+          <button id="btnM11MemHead" class="m11-icon-pill" type="button" onclick="openM11MemoryModal()" title="M11 Hafıza & Öğrendikleri">🧠</button>
           <button id="btnM11HeadSpeak" class="m11-icon-pill voice-on" type="button" onclick="toggleM11AutoSpeak()" title="Sesli Yanıt Aç/Kapat">🔊</button>
           <button class="m11-icon-pill" type="button" onclick="openM11KeyModal()" title="M11 Ayarları & Model">⚙</button>
         </div>
       </div>
-      <div id="m11ModeSub" style="font-size:10px;color:var(--muted);text-align:center;margin-top:4px;font-weight:700;">⚡ M11 AI · Canlı Web · E-Posta · Görevler</div>
+      <div id="m11ModeSub" style="font-size:10px;color:var(--muted);text-align:center;margin-top:4px;font-weight:700;">⚡ M11 AI · X · Hafıza · E-Posta · Görevler</div>
     </div>
 
     <!-- M11 SUB-VIEW 1: AI CHAT -->
@@ -1102,6 +1103,7 @@
         </div>
         <div class="chip-bar" id="missionTypeChips" style="margin-bottom:8px;">
           <button class="chip active" type="button" data-mt="email" onclick="pickMissionType('email', this)">📧 E-Posta</button>
+          <button class="chip" type="button" data-mt="x" onclick="pickMissionType('x', this)">𝕏 X Hesabı</button>
           <button class="chip" type="button" data-mt="team" onclick="pickMissionType('team', this)">⚽ Maç / Spor</button>
           <button class="chip" type="button" data-mt="youtube" onclick="pickMissionType('youtube', this)">📺 YouTube</button>
           <button class="chip" type="button" data-mt="agenda" onclick="pickMissionType('agenda', this)">🗞️ Gündem</button>
@@ -1774,6 +1776,32 @@
       <div class="grid2">
         <button class="btn" type="button" onclick="closeM11KeyModal()">Kapat</button>
         <button class="btn primary" type="button" onclick="saveM11GeminiKey()">💾 Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- M11 PERSONAL MEMORY MODAL (LEARNED FACTS & SMART DEFAULTS) -->
+  <div id="m11MemoryModalBg" class="center-modal-bg hidden" onclick="if(event.target===this)closeM11MemoryModal()">
+    <div class="center-modal" style="max-height:82vh;display:flex;flex-direction:column;">
+      <div style="font-size:15px;font-weight:900;color:var(--text);margin-bottom:4px;text-align:center;">🧠 M11 Kişisel Hafıza</div>
+      <div style="font-size:11px;color:var(--sec);margin-bottom:9px;text-align:center;line-height:1.4;">
+        Öğrettiğin bilgiler varsayılan olarak kullanılır; başka hesap, şehir veya takım söylersen her zaman o an söylediğini kullanır.
+      </div>
+      <div class="chip-bar" style="margin-bottom:7px;">
+        <button class="chip" type="button" onclick="pickMemPreset('x_handle','X Hesabım','@kullaniciadin')">𝕏 X Hesabım</button>
+        <button class="chip" type="button" onclick="pickMemPreset('city','Şehrim','İstanbul')">🏙️ Şehrim</button>
+        <button class="chip" type="button" onclick="pickMemPreset('favorite_team','Tuttuğum Takım','Beşiktaş')">⚽ Takımım</button>
+        <button class="chip" type="button" onclick="pickMemPreset('','Araba Plakam','34 ABC 123')">📝 Özel</button>
+      </div>
+      <div class="grid2" style="margin-bottom:7px;">
+        <input id="inpMemLabel" class="inp" placeholder="Başlık (örn: X Hesabım)" />
+        <input id="inpMemValue" class="inp" placeholder="Değer (örn: @melih11)" onkeydown="if(event.key==='Enter')saveM11MemoryManual()" />
+      </div>
+      <button class="btn primary" type="button" style="width:100%;margin-bottom:10px;font-size:11.5px;" onclick="saveM11MemoryManual()">➕ Hafızaya Kaydet / Güncelle</button>
+      <div id="m11MemoriesList" style="overflow-y:auto;flex:1;max-height:36vh;margin-bottom:10px;"></div>
+      <div class="grid2">
+        <button class="btn danger" type="button" onclick="clearM11MemoriesAll()">🗑 Tümünü Sil</button>
+        <button class="btn" type="button" onclick="closeM11MemoryModal()">Kapat</button>
       </div>
     </div>
   </div>
@@ -4719,6 +4747,7 @@
       const inp = $("inpNewMission");
       if (!inp) return;
       if (mt === "email") inp.placeholder = "Gönderen/konu (örn: Trendyol, kargo, fatura veya boş = tümü)";
+      else if (mt === "x") inp.placeholder = "X kullanıcı adı (örn: @Besiktas, @elonmusk veya boş = kendi hesabın)";
       else if (mt === "youtube") inp.placeholder = "Kanal adı (örn: Barış Özcan, Daha 17, @handle)";
       else if (mt === "team") inp.placeholder = "Takım adı (örn: Beşiktaş, Real Madrid, Lakers)";
       else if (mt === "agenda") inp.placeholder = "Kategori (Genel, Ekonomi, Spor, Teknoloji, Dünya)";
@@ -4739,9 +4768,9 @@
       if (!isAppOnline()) { say("📵 Yeni görev başlatmak için internet gerekir."); return; }
       const inp = $("inpNewMission");
       const q = (inp?.value || "").trim();
-      if (!q && draftMissionType !== "agenda" && draftMissionType !== "email") { say("Takip edilecek adı veya konuyu yaz!"); return; }
+      if (!q && draftMissionType !== "agenda" && draftMissionType !== "email" && draftMissionType !== "x") { say("Takip edilecek adı veya konuyu yaz!"); return; }
       if (inp) inp.value = "";
-      const fallbackQ = draftMissionType === "email" ? "all" : "genel";
+      const fallbackQ = draftMissionType === "email" ? "all" : (draftMissionType === "x" ? "" : "genel");
       quickAddMission(draftMissionType, q || fallbackQ, draftMissionScope, draftMissionAutoDel);
     }
 
@@ -4763,6 +4792,7 @@
       const added = ingestM11Plans(res.plansToAdd || []);
       if (Array.isArray(res.trackers)) m11Trackers = res.trackers;
       if (Array.isArray(res.missionLogs)) m11MissionLogs = res.missionLogs;
+      if (Array.isArray(res.memories)) { m11Memories = res.memories; renderM11MemoriesList(); }
       renderM11Trackers();
       if (res.ok) {
         say(added.length ? `🎯 Görev eklendi + ${added.length} plan kuruldu!` : "✅ Yeni M11 görevi başlatıldı!");
@@ -4799,8 +4829,8 @@
       if (list) {
         list.innerHTML = m11Trackers.length
           ? m11Trackers.map(t => {
-              const ico = t.type === "team" ? "⚽" : (t.type === "youtube" ? "📺" : (t.type === "agenda" ? "🗞️" : (t.type === "email" ? "📧" : "🌐")));
-              const typeLbl = t.type === "team" ? "Maç / Spor" : (t.type === "youtube" ? "YouTube" : (t.type === "agenda" ? "Gündem" : (t.type === "email" ? "E-Posta Takibi" : "Etkinlik / Web")));
+              const ico = t.type === "team" ? "⚽" : (t.type === "youtube" ? "📺" : (t.type === "agenda" ? "🗞️" : (t.type === "email" ? "📧" : (t.type === "x" ? "𝕏" : "🌐"))));
+              const typeLbl = t.type === "team" ? "Maç / Spor" : (t.type === "youtube" ? "YouTube" : (t.type === "agenda" ? "Gündem" : (t.type === "email" ? "E-Posta Takibi" : (t.type === "x" ? "X Hesabı" : "Etkinlik / Web"))));
               const on = t.enabled !== false;
               const checkedTxt = t.lastCheckedMs ? fmtRelTime(t.lastCheckedMs) : "Yeni";
               return `
@@ -6145,6 +6175,7 @@
       const appBadges = appRes.badges || [];
       if (Array.isArray(res.trackers)) m11Trackers = res.trackers;
       if (Array.isArray(res.missionLogs)) m11MissionLogs = res.missionLogs;
+      if (Array.isArray(res.memories)) { m11Memories = res.memories; renderM11MemoriesList(); }
       renderM11Trackers();
       const allBadges = [
         ...added.map(a => (a.times && a.times.length) ? `${a.title} · ${a.date} ${a.times.join(",")}` : `${a.title} · ${a.date} (Saatsiz)`),
@@ -6276,6 +6307,76 @@
       selectedGeminiModel = modelId === "gemini-2.5-flash" ? "gemini-2.5-flash" : "gemini-2.5-pro";
       $("btnModelPro")?.classList.toggle("active", selectedGeminiModel === "gemini-2.5-pro");
       $("btnModelFlash")?.classList.toggle("active", selectedGeminiModel === "gemini-2.5-flash");
+    }
+
+    let m11Memories = [], draftMemKey = "";
+    function loadM11Memories() {
+      if (window.M11Android && window.M11Android.getM11MemoriesJson) {
+        try { m11Memories = JSON.parse(window.M11Android.getM11MemoriesJson() || "[]"); } catch { m11Memories = []; }
+      }
+      renderM11MemoriesList();
+    }
+    function openM11MemoryModal() {
+      loadM11Memories();
+      draftMemKey = "";
+      if ($("inpMemLabel")) $("inpMemLabel").value = "";
+      if ($("inpMemValue")) $("inpMemValue").value = "";
+      $("m11MemoryModalBg")?.classList.remove("hidden");
+    }
+    function closeM11MemoryModal() { $("m11MemoryModalBg")?.classList.add("hidden"); }
+    function pickMemPreset(key, lbl, ph) {
+      draftMemKey = key || "";
+      if ($("inpMemLabel")) $("inpMemLabel").value = lbl || "";
+      if ($("inpMemValue")) { $("inpMemValue").placeholder = ph || "Değer"; $("inpMemValue").focus(); }
+    }
+    function saveM11MemoryManual() {
+      const lbl = ($("inpMemLabel")?.value || "").trim() || "Kişisel Bilgi";
+      const val = ($("inpMemValue")?.value || "").trim();
+      if (!val) { say("Kaydedilecek değeri yaz!"); return; }
+      const cat = (draftMemKey === "x_handle" || lbl.toLowerCase().includes("hesap")) ? "account" : "fact";
+      if (window.M11Android && window.M11Android.saveM11Memory) {
+        try { m11Memories = JSON.parse(window.M11Android.saveM11Memory(draftMemKey || "", lbl, val, cat) || "[]"); } catch {}
+      } else {
+        m11Memories.push({ id: "mem_" + Date.now(), key: draftMemKey || lbl, label: lbl, value: val, category: cat });
+      }
+      draftMemKey = "";
+      if ($("inpMemLabel")) $("inpMemLabel").value = "";
+      if ($("inpMemValue")) $("inpMemValue").value = "";
+      renderM11MemoriesList();
+      say("🧠 M11 hafızasına kaydedildi!");
+    }
+    function deleteM11MemoryItem(id) {
+      if (window.M11Android && window.M11Android.deleteM11Memory) {
+        try { m11Memories = JSON.parse(window.M11Android.deleteM11Memory(id) || "[]"); } catch {}
+      } else {
+        m11Memories = m11Memories.filter(m => m.id !== id);
+      }
+      renderM11MemoriesList();
+      say("🗑️ Hafızadan silindi");
+    }
+    function clearM11MemoriesAll() {
+      if (!m11Memories.length) { say("Hafıza zaten boş."); return; }
+      if (window.M11Android && window.M11Android.clearM11Memories) {
+        try { m11Memories = JSON.parse(window.M11Android.clearM11Memories() || "[]"); } catch { m11Memories = []; }
+      } else {
+        m11Memories = [];
+      }
+      renderM11MemoriesList();
+      say("🗑️ Tüm hafıza temizlendi");
+    }
+    function renderM11MemoriesList() {
+      const el = $("m11MemoriesList");
+      if (!el) return;
+      el.innerHTML = m11Memories.length
+        ? m11Memories.map(m => `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,0.04);border:1px solid var(--border);margin-bottom:6px;">
+              <div style="min-width:0;flex:1;">
+                <div style="font-size:11px;font-weight:800;color:var(--amber);">${esc(m.label || m.key)}</div>
+                <div style="font-size:12.5px;font-weight:700;color:var(--text);word-break:break-word;">${esc(m.value)}</div>
+              </div>
+              <button class="mini-btn del" type="button" onclick="deleteM11MemoryItem('${esc(m.id)}')" title="Sil">✕</button>
+            </div>`).join("")
+        : `<div style="text-align:center;padding:14px 6px;color:var(--muted);font-size:11.5px;">Henüz kayıtlı bilgi yok.<br/>Sohbette "Benim X hesabım @kullanici" veya "Bunu öğren: ..." diyebilirsin!</div>`;
     }
 
     function openM11KeyModal() {

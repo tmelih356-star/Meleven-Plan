@@ -168,7 +168,7 @@ public class M11AssistantEngine {
 
             // 3) Normalize legacy single tool/plansToAdd + multi-action array into unified actions list
             JSONArray actions = normalizeActions(decision);
-            actions = enforceMissedIntentActions(msg, actions, usedNativeGoogleSearch, online, plansList, chatHistory);
+            actions = enforceMissedIntentActions(ctx, msg, actions, usedNativeGoogleSearch, online, plansList, chatHistory);
 
             // 4) Execute EVERY requested action (multi-action supported!)
             JSONArray plansToAdd = new JSONArray();
@@ -179,6 +179,7 @@ public class M11AssistantEngine {
             boolean replaceReplyWithTool = false;
             boolean emailsChanged = false;
             boolean notifsChanged = false;
+            boolean memoriesChanged = false;
 
             for (int i = 0; i < actions.length(); i++) {
                 JSONObject act = actions.optJSONObject(i);
@@ -262,6 +263,61 @@ public class M11AssistantEngine {
                     }
                 } else if ("SHOW_COMMANDS_HELP".equals(type)) {
                     toolSummaries.add(buildCommandsHelpText());
+                    replaceReplyWithTool = true;
+                } else if ("SAVE_MEMORY".equals(type)) {
+                    JSONObject mRes = executeSaveMemory(ctx,
+                            optCleanStr(act, "key"),
+                            optCleanStr(act, "label"),
+                            optCleanStr(act, "value"),
+                            optCleanStr(act, "category"));
+                    toolSummaries.add(mRes.optString("summary", ""));
+                    if (mRes.optBoolean("ok", false)) memoriesChanged = true;
+                    replaceReplyWithTool = true;
+                } else if ("QUERY_MEMORY".equals(type)) {
+                    String mq = optCleanStr(act, "query");
+                    String mk = optCleanStr(act, "key");
+                    toolSummaries.add(executeQueryMemory(ctx, mk, mq));
+                    replaceReplyWithTool = true;
+                } else if ("DELETE_MEMORY".equals(type)) {
+                    String mScope = optCleanStr(act, "scope").toLowerCase(Locale.ROOT);
+                    String mq = optCleanStr(act, "query");
+                    if (mq.isEmpty()) mq = optCleanStr(act, "key");
+                    JSONObject dRes = executeDeleteMemory(ctx, mScope, mq);
+                    toolSummaries.add(dRes.optString("summary", ""));
+                    if (dRes.optBoolean("changed", false)) memoriesChanged = true;
+                    replaceReplyWithTool = true;
+                } else if ("GET_X_TRENDS".equals(type)) {
+                    if (!online) {
+                        toolSummaries.add("📵 Canlı X (Twitter) gündemi için internet bağlantısı gerekir.");
+                    } else {
+                        String reg = optCleanStr(act, "region").toLowerCase(Locale.ROOT);
+                        if (reg.isEmpty()) reg = foldTr(msg).contains("dunya") ? "world" : "turkey";
+                        JSONObject xTr = executeGetXTrends(ctx, msg, reg);
+                        toolSummaries.add(xTr.optString("summary", ""));
+                        appendLinks(links, xTr.optJSONArray("links"));
+                    }
+                    replaceReplyWithTool = true;
+                } else if ("CHECK_X_ACCOUNT".equals(type)) {
+                    if (!online) {
+                        toolSummaries.add("📵 X (Twitter) hesap gelişmelerini kontrol etmek için internet bağlantısı gerekir.");
+                    } else {
+                        String xHandle = optCleanStr(act, "handle");
+                        if (xHandle.isEmpty()) xHandle = query;
+                        JSONObject xRes = executeCheckXAccount(ctx, msg, xHandle, act.optBoolean("useOwn", false));
+                        toolSummaries.add(xRes.optString("summary", ""));
+                        appendLinks(links, xRes.optJSONArray("links"));
+                    }
+                    replaceReplyWithTool = true;
+                } else if ("TRACK_X".equals(type)) {
+                    if (!online) {
+                        toolSummaries.add("📵 X (Twitter) hesap takibi başlatmak için internet bağlantısı gerekir.");
+                    } else {
+                        String xHandle = optCleanStr(act, "handle");
+                        if (xHandle.isEmpty()) xHandle = query;
+                        JSONObject xTrk = executeTrackX(ctx, msg, xHandle);
+                        toolSummaries.add(xTrk.optString("summary", ""));
+                        appendLinks(links, xTrk.optJSONArray("links"));
+                    }
                     replaceReplyWithTool = true;
                 } else if ("TOGGLE_MISSION".equals(type) && !query.isEmpty()) {
                     JSONObject tRes = executeToggleMission(ctx, query, act.has("enabled") ? act.optBoolean("enabled") : null);
@@ -530,6 +586,8 @@ public class M11AssistantEngine {
             out.put("mailItems", mailItems);
             out.put("emailsChanged", emailsChanged);
             out.put("notifsChanged", notifsChanged);
+            out.put("memoriesChanged", memoriesChanged);
+            out.put("memories", M11TrackerStore.getMemories(ctx));
             out.put("trackers", M11TrackerStore.getTrackers(ctx));
             out.put("missionLogs", new JSONArray(M11TrackerStore.getMissionLogsJson(ctx)));
         } catch (Exception e) {
@@ -559,7 +617,7 @@ public class M11AssistantEngine {
             }
             String t = type != null ? type.toLowerCase(Locale.ROOT).trim() : "topic";
             String q = query != null ? query.trim() : "";
-            if (q.isEmpty() && !"agenda".equals(t) && !"email".equals(t)) {
+            if (q.isEmpty() && !"agenda".equals(t) && !"email".equals(t) && !"x".equals(t) && !"twitter".equals(t)) {
                 out.put("ok", false);
                 out.put("summary", "Takip edilecek adı veya konuyu yaz.");
                 return out.toString();
@@ -571,6 +629,8 @@ public class M11AssistantEngine {
             JSONObject res;
             if ("email".equals(t)) {
                 res = executeTrackEmail(ctx, q.isEmpty() ? "all" : q, false, effAutoDel);
+            } else if ("x".equals(t) || "twitter".equals(t)) {
+                res = executeTrackX(ctx, q, q);
             } else if ("youtube".equals(t)) {
                 res = executeTrackYouTube(ctx, q);
             } else if ("team".equals(t)) {
@@ -622,9 +682,11 @@ public class M11AssistantEngine {
                 ? ("[id=" + lastTrk.optString("id") + "] " + lastTrk.optString("type") + ": " + lastTrk.optString("name"))
                 : "Yok";
         String watchSummary = buildWatchCompactText(ctx);
+        String memoriesSummary = M11TrackerStore.buildMemoriesCompactText(ctx);
 
         return "Sen Meleven Plan uygulamasının amiral gemisi zekasına sahip (Gemini Pro / derin akıl yürütmeli) üst düzey Türkçe yapay zeka işletim asistanı M11'sin.\n"
                 + "Şu anki yerel tarih/saat: " + todayIso + " (" + dayName + ") saat " + nowHm + ". Yarın: " + tomIso + ".\n"
+                + "KULLANICININ SANA ÖĞRETTİĞİ KİŞİSEL HAFIZA (SADECE kullanıcı 'benim hesabım / şehrim / takımım' dediğinde veya başka isim vermediğinde varsayılan kullan! Kullanıcı başka bir hesap, şehir, takım veya kişi belirtirse HER ZAMAN o an belirttiğini kullan, ASLA hafızadaki varsayılanı zorlama!):\n" + memoriesSummary + "\n"
                 + "SON EKLENEN PLAN(LAR) (Kullanıcı 'az önce eklediğimiz hatırlatmayı / planı / onu sil' derse): " + lastAddedSummary + "\n"
                 + "SON EKLENEN M11 GÖREVİ (Kullanıcı 'az önce eklediğin görevi / takibi sil' derse REMOVE_MISSION scope:'latest' kullan, ASLA DELETE_PLAN KULLANMA!): " + lastMissionSummary + "\n"
                 + "Kullanıcının mevcut planları (" + appCtx.optInt("plansCount", 0) + " adet): " + plansSummary + "\n"
@@ -683,6 +745,12 @@ public class M11AssistantEngine {
                 + "    {\"type\": \"LIVE_WEATHER\", \"city\": \"İstanbul\"},\n"
                 + "    {\"type\": \"LIVE_FINANCE\", \"query\": \"dolar|euro|altın|bitcoin\"},\n"
                 + "    {\"type\": \"QUICK_UTILITY\", \"kind\": \"coin|dice|random|decide|math|unit\"},\n"
+                + "    {\"type\": \"SAVE_MEMORY\", \"key\": \"x_handle|favorite_team|city|youtube_channel|instagram_handle|name|birthday|custom_key\", \"label\": \"X Hesabım\", \"value\": \"@kullanici\", \"category\": \"account|preference|fact|note\"},\n"
+                + "    {\"type\": \"QUERY_MEMORY\", \"key\": \"\", \"query\": \"aranacak bilgi veya boş = tüm hafıza\"},\n"
+                + "    {\"type\": \"DELETE_MEMORY\", \"scope\": \"match|all\", \"query\": \"silinecek bilgi veya anahtar\"},\n"
+                + "    {\"type\": \"GET_X_TRENDS\", \"region\": \"turkey|world\"},\n"
+                + "    {\"type\": \"CHECK_X_ACCOUNT\", \"handle\": \"kullanici_adi (kullanıcı başka hesap söylediyse o, kendi hesabı için boş bırak)\", \"useOwn\": true},\n"
+                + "    {\"type\": \"TRACK_X\", \"handle\": \"@kullanici_adi\"},\n"
                 + "    {\"type\": \"SHOW_COMMANDS_HELP\"},\n"
                 + "    {\"type\": \"WEB_SEARCH\", \"query\": \"Web arama sorgusu\"},\n"
                 + "    {\"type\": \"CHANGE_THEME\", \"color\": \"orange|amber|emerald|aqua|blue|purple|crimson|silver|oled|carbon\", \"hex\": \"\"},\n"
@@ -698,7 +766,8 @@ public class M11AssistantEngine {
                 + "3. TAM UYGULAMA KONTROLÜ: Kullanıcının uygulamada elle yapabildiği HER ŞEYİ tek mesajda yap (plan ekle/düzenle/ertele/tamamla/sil/temizle/geri al, e-posta oku/ara/okundu yap/sil/süre ayarla, akıllı saat durumu/bağla/test, tema/renk/ses/titreşim/sesli yanıt/çeviri ayarları, takvim tarihine git, sekmelere geç, görevleri duraklat/tara/sil, bildirim kasası, güncelleme, yedekleme). Aynı mesajda birden fazla şey istenirse HEPSİNİ actions dizisine koy!\n"
                 + "4. TEMİZ BAŞLIK, SESLİ DOLGU & SABAH/AKŞAM SAAT KURALI (ÇOK ÖNEMLİ!): ADD_PLAN/EDIT_PLAN oluştururken `title` alanına SADECE saf görev/başlık adını yaz! ASLA 'eee', 'aaa', 'ııı', 'hmm', 'şey', 'yani', 'işte', 'm11', 'adında', 'isminde', 'diye', 'başlıklı', 'tarihinde', 'o tarihte', 'sabah', 'akşam', 'gece', 'yarın', '15 Ocak', 'saat 18:00', 'hatırlatma' gibi sesli dolgu veya ekleri `title` içine koyma! Saatlerde sabah=01:00-11:59, öğlen=12:00-13:59, öğleden sonra/ikindi=13:00-18:59, akşam=17:00-23:59 (örn. 'akşam 8' -> '20:00', 'akşam 8:30' -> '20:30'), gece ('gece 11' -> '23:00', 'gece 12' -> '00:00', 'gece 2' -> '02:00') olarak kesin çevir! Örnek: 'eee yarın akşam saat 8 buçukta aaa Melih adında hatırlatma ekle' -> title:'Melih', date:'" + tomIso + "', times:['20:30']. Sil/temizle/kaldır/iptal isteğinde ASLA ADD_PLAN kullanma!\n"
                 + "5. DERİN ZEKA & SOHBET: Analiz, program oluşturma, özetleme, kodlama, matematik, tavsiye, yazı veya karmaşık sorularda yüzeysel kalma — net, derin, yapılandırılmış, gerçekten amiral gemisi kalitesinde Türkçe yanıt ver!\n"
-                + "6. CANLI VERİ, GÖREVLER & EVRENSEL OTOMATİK SİLME: Güncel olay/gündem -> GET_AGENDA/TRACK_AGENDA, e-posta takibi görevi ('Trendyol mail gelince bildir', 'önemli e-postaları takip et') -> TRACK_EMAIL, maç -> TRACK_TEAM (varsayılan competitionFilter:'all' ve minutesBefore:0 yani tam açıklanan saat; kullanıcı 'sadece lig'/'sadece avrupa'/'sadece kupa' derse ona göre filtrele), YouTube -> TRACK_YOUTUBE, e-posta kontrol -> CHECK_EMAILS/SEARCH_EMAILS/READ_EMAIL/MARK_EMAIL_READ/DELETE_EMAIL, diğer tüm etkinlikler/sınavlar/F1/diziler/konserler -> TRACK_TOPIC/WEB_SEARCH. Kullanıcı HERHANGİ bir hatırlatma, maç veya etkinlik için 'süresi geçtikten sonra sil' derse autoDelete:true, autoDeleteAfterMin:0; 'süresi geçtikten X saat/dk/gün sonra sil' derse autoDeleteAfterMin'i dakika cinsinden kesin doldur (örn. 2 saat=120, 1 gün=1440)!";
+                + "6. CANLI VERİ, GÖREVLER & EVRENSEL OTOMATİK SİLME: Güncel olay/gündem -> GET_AGENDA/TRACK_AGENDA, e-posta takibi görevi ('Trendyol mail gelince bildir', 'önemli e-postaları takip et') -> TRACK_EMAIL, maç -> TRACK_TEAM (varsayılan competitionFilter:'all' ve minutesBefore:0 yani tam açıklanan saat; kullanıcı 'sadece lig'/'sadece avrupa'/'sadece kupa' derse ona göre filtrele), YouTube -> TRACK_YOUTUBE, e-posta kontrol -> CHECK_EMAILS/SEARCH_EMAILS/READ_EMAIL/MARK_EMAIL_READ/DELETE_EMAIL, diğer tüm etkinlikler/sınavlar/F1/diziler/konserler -> TRACK_TOPIC/WEB_SEARCH. Kullanıcı HERHANGİ bir hatırlatma, maç veya etkinlik için 'süresi geçtikten sonra sil' derse autoDelete:true, autoDeleteAfterMin:0; 'süresi geçtikten X saat/dk/gün sonra sil' derse autoDeleteAfterMin'i dakika cinsinden kesin doldur (örn. 2 saat=120, 1 gün=1440)!\n"
+                + "7. KİŞİSEL HAFIZA & X (TWITTER) KURALI: Kullanıcı sana bir bilgi, hesap, tercih veya not öğrettiğinde ('benim X hesabım @melih', 'şehrim İzmir', 'tuttuğum takım Beşiktaş', 'araba plakam 34 ABC 123', 'bunu öğren/kaydet: ...') DERHAL `SAVE_MEMORY` üret (ASLA hatırlatma/plan ekleme!). Öğrendiklerini sorduğunda `QUERY_MEMORY`, unut/hafızadan sil dediğinde `DELETE_MEMORY` üret. X'te gündem sorulunca `GET_X_TRENDS`, X hesap gelişmeleri sorulunca `CHECK_X_ACCOUNT` üret. ÇOK ÖNEMLİ: Hafızadaki bilgiler SADECE kullanıcı kendi hesabını/şehrini/takımını sorduğunda varsayılandır — kullanıcı başka bir @hesap, başka bir şehir veya başka bir takım söylediğinde ASLA hafızadaki varsayılanı kullanma, HER ZAMAN o an söylediği hedefi kullan!";
     }
 
     private static String buildWatchCompactText(Context ctx) {
@@ -936,6 +1005,18 @@ public class M11AssistantEngine {
                         o.put("scope", "all");
                     } else if ("LIST_TRACKERS".equals(rawT)) {
                         o.put("type", "LIST_MISSIONS");
+                    } else if ("REMEMBER".equals(rawT) || "LEARN".equals(rawT) || "SAVE_FACT".equals(rawT) || "STORE_MEMORY".equals(rawT)) {
+                        o.put("type", "SAVE_MEMORY");
+                    } else if ("RECALL_MEMORY".equals(rawT) || "GET_MEMORY".equals(rawT) || "LIST_MEMORY".equals(rawT) || "LIST_MEMORIES".equals(rawT)) {
+                        o.put("type", "QUERY_MEMORY");
+                    } else if ("FORGET_MEMORY".equals(rawT) || "REMOVE_MEMORY".equals(rawT) || "CLEAR_MEMORY".equals(rawT)) {
+                        o.put("type", "DELETE_MEMORY");
+                    } else if ("X_TRENDS".equals(rawT) || "TWITTER_TRENDS".equals(rawT)) {
+                        o.put("type", "GET_X_TRENDS");
+                    } else if ("X_ACCOUNT".equals(rawT) || "CHECK_TWITTER".equals(rawT) || "GET_X_UPDATES".equals(rawT)) {
+                        o.put("type", "CHECK_X_ACCOUNT");
+                    } else if ("TRACK_TWITTER".equals(rawT) || "FOLLOW_X".equals(rawT)) {
+                        o.put("type", "TRACK_X");
                     }
                     out.put(o);
                 }
@@ -1145,6 +1226,8 @@ public class M11AssistantEngine {
         if (mentionsEmailIntent(low) || wantsExplicitComposerUi(low)) return false;
         if (low.contains("takip") || low.contains("youtube") || low.contains("kanal") || low.contains("gundem")
                 || low.contains("haber") || low.contains("son dakika")) return false;
+        if (mentionsXPlatform(low) && !Pattern.compile("(?:^|[^a-z])(hat[ilr]{1,5}at\\w*|alarm\\w*|plan\\w*)").matcher(low).find()) return false;
+        if (isMemoryDeleteIntent(low) || isMemorySaveOrQueryCue(low)) return false;
         if (low.contains("gorev") && !low.contains("hatirlat") && !low.contains("hatilr") && !low.contains("alarm")) return false;
         if (low.contains("nasil") || low.contains("nedir") || low.contains("ne zaman") || low.contains("kimdir")
                 || low.contains("neden") || low.contains("kac tane") || low.contains("neler var")
@@ -1597,6 +1680,9 @@ public class M11AssistantEngine {
                 || low.contains("komutlar")) return false;
         if (low.contains("guncelleme") && !low.contains("hatirlat") && !low.contains("plan")) return false;
         if (low.contains("takip") || low.contains("youtube") || low.contains("kanal") || low.contains("gundem") || low.contains("haber")) {
+            return false;
+        }
+        if (mentionsXPlatform(low) || isMemoryDeleteIntent(low) || isMemorySaveOrQueryCue(low)) {
             return false;
         }
         if (low.contains("gorev") && !low.contains("hatirlat") && !low.contains("plan") && !low.contains("alarm")) {
@@ -2142,9 +2228,39 @@ public class M11AssistantEngine {
         }
     }
 
-    private static JSONArray enforceMissedIntentActions(String msg, JSONArray actions, boolean usedNativeGoogleSearch, boolean online, JSONArray plansList, JSONArray history) {
+    private static JSONArray enforceMissedIntentActions(Context ctx, String msg, JSONArray actions, boolean usedNativeGoogleSearch, boolean online, JSONArray plansList, JSONArray history) {
         String low = foldTr(msg);
         try {
+            // CRITICAL GUARD 0: Personal Memory & Live X (Twitter) — NEVER confuse with reminders, generic news agenda, or plan deletion!
+            JSONObject memOrX = inferMemoryOrXCommand(ctx, msg, low);
+            if (memOrX != null) {
+                String mt = memOrX.optString("type", "");
+                JSONArray cleaned = new JSONArray();
+                for (int i = 0; i < actions.length(); i++) {
+                    JSONObject a = actions.optJSONObject(i);
+                    if (a == null) continue;
+                    String t = a.optString("type", "").toUpperCase(Locale.ROOT);
+                    if ("SAVE_MEMORY".equals(mt) || "QUERY_MEMORY".equals(mt) || "DELETE_MEMORY".equals(mt)) {
+                        if ("ADD_PLAN".equals(t) || "DELETE_PLAN".equals(t) || "CLEAR_PLANS".equals(t)
+                                || "EDIT_PLAN".equals(t) || "WEB_SEARCH".equals(t) || "OPEN_COMPOSER".equals(t)) continue;
+                    }
+                    if ("GET_X_TRENDS".equals(mt) || "CHECK_X_ACCOUNT".equals(mt) || "TRACK_X".equals(mt)) {
+                        if ("ADD_PLAN".equals(t) || "GET_AGENDA".equals(t) || "TRACK_AGENDA".equals(t)
+                                || "WEB_SEARCH".equals(t) || "TRACK_TOPIC".equals(t) || "OPEN_COMPOSER".equals(t)) continue;
+                    }
+                    cleaned.put(a);
+                }
+                actions = cleaned;
+                if (!hasActionType(actions, mt)) {
+                    actions.put(memOrX);
+                }
+                // For pure memory or X actions, return immediately so plan/agenda/delete guards never hijack them!
+                if ("SAVE_MEMORY".equals(mt) || "QUERY_MEMORY".equals(mt) || "DELETE_MEMORY".equals(mt)
+                        || "GET_X_TRENDS".equals(mt) || "CHECK_X_ACCOUNT".equals(mt) || "TRACK_X".equals(mt)) {
+                    return actions;
+                }
+            }
+
             if (mentionsEmailIntent(low)
                     && !hasActionType(actions, "CHECK_EMAILS", "SEARCH_EMAILS", "READ_EMAIL", "MARK_EMAIL_READ", "DELETE_EMAIL", "TRACK_EMAIL", "REMOVE_MISSION")) {
                 JSONObject emAct = inferEmailActionFromTurkish(msg);
@@ -2295,8 +2411,8 @@ public class M11AssistantEngine {
                 if (ctxAct != null) actions.put(ctxAct);
             }
 
-            if ((low.contains("gundem") || low.contains("son dakika") || low.contains("bugun ne oldu") || low.contains("haberlerde ne var"))
-                    && !hasActionType(actions, "GET_AGENDA", "TRACK_AGENDA")) {
+            if (!mentionsXPlatform(low) && (low.contains("gundem") || low.contains("son dakika") || low.contains("bugun ne oldu") || low.contains("haberlerde ne var"))
+                    && !hasActionType(actions, "GET_AGENDA", "TRACK_AGENDA", "GET_X_TRENDS")) {
                 boolean wantsTrack = low.contains("takip") || low.contains("bildir") || low.contains("haber ver");
                 actions.put(new JSONObject()
                         .put("type", wantsTrack ? "TRACK_AGENDA" : "GET_AGENDA")
@@ -2306,6 +2422,11 @@ public class M11AssistantEngine {
                     && (low.contains("takip") || low.contains("bildir") || low.contains("hatirlat") || low.contains("hatirlar") || low.contains("haber") || low.contains("video"))
                     && !hasActionType(actions, "TRACK_YOUTUBE", "REMOVE_MISSION")) {
                 String ch = cleanYouTubeQuery(msg);
+                String chLow = foldTr(ch);
+                if (chLow.isEmpty() || chLow.equals("benim") || chLow.equals("kanalim") || chLow.equals("kanalimi")) {
+                    String savedYt = M11TrackerStore.getMemoryValue(ctx, "youtube_channel");
+                    if (!savedYt.isEmpty()) ch = savedYt;
+                }
                 if (!ch.isEmpty()) {
                     actions.put(new JSONObject().put("type", "TRACK_YOUTUBE").put("query", ch));
                 }
@@ -2313,6 +2434,11 @@ public class M11AssistantEngine {
             if (!isDeleteIntent && (low.contains("mac") || low.contains("fikstur")) && !low.contains("gundem")
                     && !hasActionType(actions, "TRACK_TEAM", "EDIT_PLAN", "RESCHEDULE_PLAN", "REMOVE_MISSION", "DELETE_PLAN", "CLEAR_PLANS")) {
                 String tm = extractTeamFromTurkish(msg);
+                String tmLow = foldTr(tm);
+                if (tmLow.isEmpty() || tmLow.equals("benim") || tmLow.equals("takimim") || tmLow.equals("tuttugum") || tmLow.equals("tuttugum takim")) {
+                    String savedTeam = M11TrackerStore.getMemoryValue(ctx, "favorite_team");
+                    if (!savedTeam.isEmpty()) tm = savedTeam;
+                }
                 if (!tm.isEmpty()) {
                     actions.put(new JSONObject()
                             .put("type", "TRACK_TEAM")
@@ -4061,6 +4187,31 @@ public class M11AssistantEngine {
                             }
                         }
                     }
+                } else if ("x".equals(type)) {
+                    String handle = t.optString("externalId", t.optString("query", "")).replace("@", "").trim();
+                    if (handle.isEmpty()) continue;
+                    JSONObject xData = fetchXAccountSyndication(handle, false);
+                    JSONArray posts = xData != null ? xData.optJSONArray("posts") : null;
+                    if (posts != null && posts.length() > 0) {
+                        JSONObject latest = posts.getJSONObject(0);
+                        String pid = latest.optString("id", "");
+                        String ptxt = latest.optString("text", "");
+                        String prev = t.optString("lastSeenId", "");
+                        if (!pid.isEmpty() && !pid.equals(prev)) {
+                            t.put("lastSeenId", pid);
+                            t.put("lastTitle", ptxt.length() > 110 ? ptxt.substring(0, 110) + "..." : ptxt);
+                            M11TrackerStore.appendMissionLog(ctx, "𝕏", "@" + handle + " yeni paylaşım!", t.optString("lastTitle", ""));
+                            if (!prev.isEmpty() && postAlerts) {
+                                newAlerts++;
+                                PlanAlarmReceiver.postOsNotification(
+                                        ctx,
+                                        "𝕏 @" + handle,
+                                        t.optString("lastTitle", "Yeni paylaşım"),
+                                        0, "sound_vibrate", "chime", "m11_x_" + pid, false, true
+                                );
+                            }
+                        }
+                    }
                 } else if ("topic".equals(type)) {
                     String q = t.optString("query", t.optString("name", ""));
                     if (q.isEmpty()) continue;
@@ -4149,6 +4300,12 @@ public class M11AssistantEngine {
                     acts.put(emAct);
                     return d;
                 }
+            }
+            JSONObject memOrXOffline = inferMemoryOrXCommand(ctx, msg, low);
+            if (memOrXOffline != null) {
+                acts.put(memOrXOffline);
+                d.put("reply", "");
+                return d;
             }
             if (low.contains("gorevlerim") || low.contains("takiplerim") || low.contains("neleri takip")) {
                 acts.put(new JSONObject().put("type", "LIST_MISSIONS"));
@@ -4925,11 +5082,11 @@ public class M11AssistantEngine {
             }
 
             // 10) Live Weather ("İstanbul hava durumu", "Ankara hava nasıl", "yağmur var mı")
+            // Leave city empty if user didn't name one so executeLiveWeather can apply learned city default (while explicit cities ALWAYS win)!
             if (low.contains("hava durumu") || low.contains("hava nasil") || low.contains("kac derece") || low.contains("yagmur var mi")) {
-                String city = msg.replaceAll("(?i)(hava\\s*durumu|hava\\s*nas[ıi]l|ka[çc]\\s*derece|ya[ğg]mur\\s*var\\s*m[ıi]|bug[üu]n|yar[ıi]n|hafta\\s*sonu|nas[ıi]l|olacak|m[ıi]|mi|var|s[öo]yle|g[öo]ster|bak|l[üu]tfen)", " ")
+                String city = msg.replaceAll("(?i)(hava\\s*durumu|hava\\s*nas[ıi]l|ka[çc]\\s*derece|ya[ğg]mur\\s*var\\s*m[ıi]|bug[üu]n|yar[ıi]n|hafta\\s*sonu|nas[ıi]l|olacak|m[ıi]|mi|var|s[öo]yle|g[öo]ster|bak|l[üu]tfen|burada|sehrimde|[şs]ehrimde|ya[şs]ad[ıi][ğg][ıi]m\\s*yerde)", " ")
                         .replaceAll("(?i)['’]?(da|de|ta|te)\\b", "")
                         .replaceAll("[?!.,]+", " ").replaceAll("\\s+", " ").trim();
-                if (city.isEmpty()) city = "Istanbul";
                 return new JSONObject().put("type", "LIVE_WEATHER").put("city", city);
             }
 
@@ -5086,7 +5243,11 @@ public class M11AssistantEngine {
 
     private static String executeLiveWeather(Context ctx, String rawCity) {
         try {
-            String city = (rawCity == null || rawCity.trim().isEmpty()) ? "Istanbul" : rawCity.trim();
+            String city = (rawCity != null) ? rawCity.trim() : "";
+            if (city.isEmpty()) {
+                String savedCity = M11TrackerStore.getMemoryValue(ctx, "city");
+                city = !savedCity.isEmpty() ? savedCity : "Istanbul";
+            }
             String url = "https://wttr.in/" + URLEncoder.encode(city, "UTF-8") + "?format=j1";
             JSONObject j = new JSONObject(httpGet(url, 10000));
             JSONArray curArr = j.optJSONArray("current_condition");
@@ -5279,13 +5440,911 @@ public class M11AssistantEngine {
                 + "• \"Güne başla\" / \"Haftalık özet\" / \"İstatistiklerimi göster\"\n"
                 + "• \"Planlarımda doktor ara\" / \"Geciken planlarım neler?\"\n"
                 + "• \"5 dk sayaç kur\" / \"Pomodoro başlat\"\n\n"
-                + "🎯 Otonom Görevler & E-Posta:\n"
+                + "🎯 Otonom Görevler, X (Twitter) & E-Posta:\n"
+                + "• \"Bugün X'de gündem ne?\" / \"Benim X hesabımdaki gelişmeler neler?\"\n"
+                + "• \"@elonmusk X hesabında ne var?\" / \"@Besiktas X hesabını takip et\"\n"
                 + "• \"Önemli e-postaları takip et\" / \"Trendyol'dan mail gelince bildir\"\n"
                 + "• \"Beşiktaş maçlarını takip et\" (veya \"sadece lig / sadece Avrupa\")\n"
                 + "• \"Daha 17 YouTube kanalı yeni video atınca bildir\" / \"Gündemde ne var?\"\n\n"
+                + "🧠 Kişisel Hafıza & Öğrenme:\n"
+                + "• \"Benim X hesabım @kullanici\" / \"Şehrim İzmir\" / \"Tuttuğum takım Beşiktaş\"\n"
+                + "• \"Bunu öğren: araba plakam 34 ABC 123\" / \"Doğum günüm 15 Mayıs\"\n"
+                + "• \"Hafızanda neler var?\" / \"Araba plakam neydi?\" / \"X hesabımı unut\"\n\n"
                 + "🌐 Canlı Bilgi & Hızlı Araçlar:\n"
-                + "• \"İstanbul hava durumu\" / \"Dolar, Euro, Bitcoin kaç TL?\"\n"
+                + "• \"Hava durumu\" (veya \"Ankara hava durumu\") / \"Dolar, Euro, Bitcoin kaç TL?\"\n"
                 + "• \"1250'nin %18'i kaç?\" / \"5 km kaç mil?\" / \"Yazı tura\" / \"Zar at\" / \"Pizza mı burger mi karar ver\"";
+    }
+
+    // ==================== V43: PERSONAL MEMORY (LEARN & RECALL) & LIVE X (TWITTER) ENGINE ====================
+    private static final Map<String, JSONObject> X_PROFILE_CACHE = new HashMap<>();
+    private static final Map<String, Long> X_PROFILE_CACHE_TS = new HashMap<>();
+    private static final Map<String, String> KNOWN_TR_X_HANDLES = new HashMap<>();
+    static {
+        KNOWN_TR_X_HANDLES.put("besiktas", "Besiktas");
+        KNOWN_TR_X_HANDLES.put("bjk", "Besiktas");
+        KNOWN_TR_X_HANDLES.put("galatasaray", "GalatasaraySK");
+        KNOWN_TR_X_HANDLES.put("gs", "GalatasaraySK");
+        KNOWN_TR_X_HANDLES.put("fenerbahce", "Fenerbahce");
+        KNOWN_TR_X_HANDLES.put("fb", "Fenerbahce");
+        KNOWN_TR_X_HANDLES.put("trabzonspor", "Trabzonspor");
+        KNOWN_TR_X_HANDLES.put("elon musk", "elonmusk");
+        KNOWN_TR_X_HANDLES.put("elonmusk", "elonmusk");
+        KNOWN_TR_X_HANDLES.put("baris ozcan", "BarisOzcan");
+        KNOWN_TR_X_HANDLES.put("barisozcan", "BarisOzcan");
+        KNOWN_TR_X_HANDLES.put("tff", "TFF_Org");
+        KNOWN_TR_X_HANDLES.put("trt spor", "trtspor");
+        KNOWN_TR_X_HANDLES.put("ntv spor", "ntvspor");
+        KNOWN_TR_X_HANDLES.put("aa", "anadoluajansi");
+        KNOWN_TR_X_HANDLES.put("anadolu ajansi", "anadoluajansi");
+    }
+
+    private static boolean mentionsXPlatform(String low) {
+        if (low == null || low.isEmpty()) return false;
+        if (low.contains("twitter") || low.contains("tweet") || low.contains("twit") || low.contains("x.com")) {
+            return true;
+        }
+        boolean hasStandaloneX = Pattern.compile("(?:^|\\s)x(?:['’]?(?:de|da|te|ta|deki|daki|teki|taki|den|dan|in|im|e|a))?(?=$|\\s|[?!.,:;])").matcher(low).find();
+        if (!hasStandaloneX) return false;
+        return low.contains("hesap") || low.contains("hesab") || low.contains("gundem") || low.contains("trend")
+                || low.contains("profil") || low.contains("paylas") || low.contains("gonderi") || low.contains("gelisme")
+                || low.contains("takip") || low.contains("kullanici") || low.contains("bildirim") || low.contains("konusul")
+                || low.contains("ne var") || low.contains("neler") || low.contains("akis") || low.contains("sayfa")
+                || low.contains("@") || low.contains("ogren") || low.contains("kaydet") || low.contains("degistir")
+                || low.contains("unut") || low.contains("sil") || low.contains("kontrol") || low.contains("bak");
+    }
+
+    private static boolean isMemoryDeleteIntent(String low) {
+        if (low == null || low.isEmpty()) return false;
+        boolean hasMemWord = low.contains("hafiza") || low.contains("ogrendik") || low.contains("ogrettik") || low.contains("kaydettik");
+        if (hasMemWord && (isDeleteOrClearVerb(low) || (low.contains("unut") && !low.contains("unutma")))) {
+            return true;
+        }
+        if (low.contains("unut") && !low.contains("unutma") && !low.contains("hatirlat") && !low.contains("plan")) {
+            return mentionsXPlatform(low) || low.contains("sehrim") || low.contains("takimim") || low.contains("plakam")
+                    || low.contains("dogum gunum") || low.contains("adim") || low.contains("kanal") || low.contains("instagram")
+                    || low.contains("bilgi") || low.contains("hepsi") || low.contains("her sey");
+        }
+        return false;
+    }
+
+    private static boolean isMemorySaveOrQueryCue(String low) {
+        if (low == null || low.isEmpty()) return false;
+        if (low.contains("hatirlat") || low.contains("hatilr") || low.contains("alarm") || low.contains("plan")) {
+            return false;
+        }
+        if (low.contains("hafiza") || low.contains("bunu ogren") || low.contains("sunu ogren") || low.contains("ogren:")
+                || low.contains("aklinda tut") || low.contains("aklina yaz") || low.contains("benim hakkimda")
+                || low.contains("ogrendiklerini") || low.contains("ogrettiklerimi") || low.contains("kaydettiklerimi")
+                || low.contains("kaydettigim seyler") || low.contains("neleri kaydettin") || low.contains("neler ogrendin")
+                || low.contains("bunu kaydet") || low.contains("sunu kaydet")) {
+            return true;
+        }
+        return Pattern.compile("\\b(?:(?:benim\\s+)?(?:x|twitter)\\s+(?:hesabim|kullanici\\s*adim|profilim)|tuttugum\\s+takim|takimim\\b|yasadigim\\s+sehir|sehrim\\b|youtube\\s+kanalim|instagram\\s+hesabim|araba\\s+plakam|plakam\\b|dogum\\s+gunum|annemin\\s+adi|babamin\\s+adi|ev\\s+adresim|wifi\\s+sifrem|en\\s+sevdigim\\s+\\w+|favori\\s+\\w+)").matcher(low).find();
+    }
+
+    private static String cleanMemoryValue(String raw) {
+        if (raw == null) return "";
+        String s = raw.trim();
+        s = s.replaceAll("(?i)^\\s*(?:budur|[şs]udur|sudur|[şs]unudur|sunudur|[şs]u|su|olarak|[:=\\-–—]+)\\s*", "");
+        s = s.replaceAll("(?i)\\s+(?:bunu\\s+[öo][ğg]ren\\w*|[şs]unu\\s+[öo][ğg]ren\\w*|[öo][ğg]ren\\w*|bunu\\s+kaydet\\w*|[şs]unu\\s+kaydet\\w*|kaydet\\w*|akl[ıi]nda\\s+tut\\w*|haf[ıi]zana\\s+(?:kaydet\\w*|al\\w*|yaz\\w*)|unutma\\w*|olarak\\s+de[ğg]i[şs]tir\\w*|olarak\\s+g[üu]ncelle\\w*|olarak\\s+kaydet\\w*|olsun|yap\\w*|tamam\\s*m[ıi]|tmm\\s*m[ıi])\\s*$", "");
+        s = s.replaceAll("(?i)(?:['’](?:d[ıiuü]r|t[ıiuü]r))\\s*$", "");
+        s = s.replaceAll("(?i)\\s+(?:d[ıiuü]r|t[ıiuü]r)\\s*$", "");
+        s = s.replaceAll("^[\"'“”‘’]+|[\"'“”‘’?!.,]+$", "").trim();
+        return s;
+    }
+
+    private static String cleanXHandleToken(String raw) {
+        if (raw == null) return "";
+        String s = raw.trim();
+        s = s.replaceAll("(?i)^https?://(?:www\\.)?(?:x\\.com|twitter\\.com)/", "");
+        s = s.replaceAll("[/?#].*$", "");
+        s = s.replaceAll("^@+", "");
+        s = s.replaceAll("(?i)['’](?:[ıiuü]n|n[ıiuü]n|d[ae]|t[ae]|y[ae]|[ae]|[ıiuü]|d[ıiuü]r|t[ıiuü]r)$", "");
+        s = s.replaceAll("[^A-Za-z0-9_]", "");
+        if (s.isEmpty() || s.length() > 20) return "";
+        String f = foldTr(s);
+        if (f.equals("x") || f.equals("twitter") || f.equals("ne") || f.equals("nedir") || f.equals("neydi")
+                || f.equals("neler") || f.equals("nasil") || f.equals("var") || f.equals("yok")
+                || f.equals("hesap") || f.equals("hesabi") || f.equals("hesabim") || f.equals("gundem")
+                || f.equals("gelisme") || f.equals("gelismeler") || f.equals("benim") || f.equals("sunudur")
+                || f.equals("sudur") || f.equals("budur") || f.equals("takip") || f.equals("kontrol")) {
+            return "";
+        }
+        return s;
+    }
+
+    private static String extractExplicitXHandleFromMsg(String msg) {
+        if (msg == null || msg.trim().isEmpty()) return "";
+        // 1) Explicit @handle ALWAYS wins!
+        Matcher mAt = Pattern.compile("@([A-Za-z0-9_]{1,20})").matcher(msg);
+        if (mAt.find()) {
+            String h = cleanXHandleToken(mAt.group(1));
+            if (!h.isEmpty()) return h;
+        }
+        // 2) Explicit x.com/handle or twitter.com/handle URL
+        Matcher mUrl = Pattern.compile("(?i)(?:x\\.com|twitter\\.com)/([A-Za-z0-9_]{1,20})").matcher(msg);
+        if (mUrl.find()) {
+            String h = cleanXHandleToken(mUrl.group(1));
+            if (!h.isEmpty() && !h.equalsIgnoreCase("search") && !h.equalsIgnoreCase("home") && !h.equalsIgnoreCase("explore")) {
+                return h;
+            }
+        }
+        // 3) Check known Turkish names/teams explicitly mentioned with X/Twitter ("Beşiktaş X hesabında ne var", "Elon Musk Twitter son paylaşımları")
+        String low = foldTr(msg);
+        for (Map.Entry<String, String> e : KNOWN_TR_X_HANDLES.entrySet()) {
+            if (Pattern.compile("(?:^|\\s)" + Pattern.quote(e.getKey()) + "(?:['’a-z]*)(?=$|\\s|[?!.,])").matcher(low).find()) {
+                return e.getValue();
+            }
+        }
+        // 4) Strip all X/Twitter & Turkish query boilerplate; if a distinct target account remains, return it!
+        String rem = msg
+                .replaceAll("(?i)\\b(?:benim|bana|bizim|kendi|bug[üu]n|d[üu]n|[şs]u\\s*an|simdi|[şs]imdi|yeni|son|en\\s+son|t[üu]m|b[üu]t[üu]n|l[üu]tfen|acaba|bir|bide|bi)\\b", " ")
+                .replaceAll("(?i)\\b(?:x|twitter)(?:['’]?(?:de|da|te|ta|deki|daki|teki|taki|den|dan|in|im|e|a))?\\b", " ")
+                .replaceAll("(?i)\\b(?:hesab[ıi]mdaki|hesab[ıi]mda|hesab[ıi]m[ıi]|hesab[ıi]m|hesab[ıi]ndaki|hesab[ıi]nda|hesab[ıi]n[ıi]|hesab[ıi]na|hesab[ıi]|hesap\\w*|profil\\w*|sayfa\\w*|geli[şs]me\\w*|payla[şs][ıi]m\\w*|g[öo]nderi\\w*|tweet\\w*|twit\\w*|haber\\w*|g[üu]ndem\\w*|bildirim\\w*|kullan[ıi]c[ıi]\\s*ad[ıi]\\w*)\\b", " ")
+                .replaceAll("(?i)\\b(?:neler\\w*|ne\\s+var|ne\\s+payla[şs]\\w*|ne\\s+yaz\\w*|ne\\s+oldu|nedir|neydi|ne|nas[ıi]l|var\\s*m[ıi]|kontrol\\s*et\\w*|kontrol|bak\\w*|g[öo]ster\\w*|s[öo]yle\\w*|oku\\w*|listele\\w*|anlat\\w*|[öo]zetle\\w*|takip\\s*et\\w*|takip|bildir\\w*|haber\\s*ver\\w*|ekle\\w*|getir\\w*|bul\\w*|ara\\w*|at[ıi]nca|att[ıi][ğg][ıi])\\b", " ")
+                .replaceAll("(?i)['’](?:n[ıiuü]n|[ıiuü]n|d[ae]|t[ae]|y[ae]|daki|deki|taki|teki)\\b", "")
+                .replaceAll("[?!.,;:\"'“”‘’]+", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+        String remLow = foldTr(rem);
+        if (remLow.length() >= 2
+                && !remLow.equals("de") && !remLow.equals("da") && !remLow.equals("te") && !remLow.equals("ta")
+                && !remLow.equals("ki") && !remLow.equals("mi") && !remLow.equals("mu")
+                && !remLow.equals("oldu") && !remLow.equals("olmus") && !remLow.equals("yapmis")
+                && !remLow.equals("icin") && !remLow.equals("gorev") && !remLow.equals("gorevi")) {
+            return rem;
+        }
+        return "";
+    }
+
+    private static JSONObject inferMemoryOrXCommand(Context ctx, String msg, String low) {
+        try {
+            if (low == null || low.isEmpty()) return null;
+            boolean hasRemNoun = Pattern.compile("(?:^|[^a-z])(hat[ilr]{1,5}at\\w*|alarm\\w*|plan\\w*)").matcher(low).find();
+
+            // 1) DELETE MEMORY ("hafızayı temizle", "X hesabımı unut", "araba plakamı hafızadan sil")
+            if (isMemoryDeleteIntent(low)) {
+                boolean isAll = low.contains("tum") || low.contains("butun") || low.contains("hepsi")
+                        || low.contains("her sey") || low.contains("hafizayi temizle") || low.contains("hafizami temizle")
+                        || low.contains("hafizayi sil") || low.contains("ogrendiklerini unut") || low.contains("ogrendiklerini sil");
+                if (isAll) {
+                    return new JSONObject().put("type", "DELETE_MEMORY").put("scope", "all").put("query", "");
+                }
+                if (mentionsXPlatform(low)) {
+                    return new JSONObject().put("type", "DELETE_MEMORY").put("scope", "match").put("query", "x_handle");
+                }
+                String q = msg.replaceAll("(?i)(haf[ıi]za\\w*|akl[ıi]ndan|[öo][ğg]rendi[ğg]in\\w*|kaydetti[ğg]in\\w*|benim|sil\\w*|temizle\\w*|kald[ıi]r\\w*|unut\\w*|l[üu]tfen)", " ")
+                        .replaceAll("[?!.,\"'’]+", " ").replaceAll("\\s+", " ").trim();
+                return new JSONObject().put("type", "DELETE_MEMORY").put("scope", "match").put("query", q);
+            }
+
+            // 2) SAVE / LEARN MEMORY (only when NOT a reminder/alarm/plan command)
+            boolean hasQuestionCue = low.contains("?") || low.contains("nedir") || low.contains("neydi")
+                    || low.contains("neler") || low.contains("ne var") || low.contains("var mi")
+                    || low.contains("ne zaman") || low.contains("gelisme") || low.contains("gundem")
+                    || low.contains("kontrol") || low.contains("listele") || low.contains("goster")
+                    || Pattern.compile("(?:^|\\s)(?:ne|kac|kim|nerede|neresi|hangi)(?=$|\\s|[?!.,])").matcher(low).find();
+            boolean hasExplicitLearnVerb = low.contains("ogren") || low.contains("hafiza")
+                    || low.contains("aklinda tut") || low.contains("aklina yaz")
+                    || low.contains("bunu kaydet") || low.contains("sunu kaydet") || low.contains("kaydet:");
+
+            if (!hasRemNoun && !mentionsEmailIntent(low)) {
+                // 2a) Teach / update X (Twitter) handle
+                if (mentionsXPlatform(low) && (!hasQuestionCue || hasExplicitLearnVerb)
+                        && !low.contains("takip") && !low.contains("gundem") && !low.contains("gelisme")) {
+                    Matcher mX = Pattern.compile("(?i)(?:benim\\s+)?(?:x|twitter)\\s+(?:hesab[ıi]m[ıi]?|kullan[ıi]c[ıi]\\s*ad[ıi]m[ıi]?|profilim[ıi]?|hesab[ıi])\\s*(?:(?:budur|[şs]udur|sudur|[şs]unudur|sunudur|[şs]u|su|olarak)\\s*)?(?:[:=\\-–—]\\s*)?@?([A-Za-z0-9_\\.]{1,30})").matcher(msg);
+                    if (mX.find()) {
+                        String handle = cleanXHandleToken(mX.group(1));
+                        if (!handle.isEmpty()) {
+                            return new JSONObject()
+                                    .put("type", "SAVE_MEMORY")
+                                    .put("key", "x_handle")
+                                    .put("label", "X Hesabım")
+                                    .put("value", "@" + handle)
+                                    .put("category", "account");
+                        }
+                    }
+                    // Also support reversed order: "@melih11 benim x hesabım"
+                    Matcher mXRev = Pattern.compile("(?i)@([A-Za-z0-9_]{1,20})\\s+(?:benim\\s+)?(?:x|twitter)\\s+(?:hesab[ıi]m|kullan[ıi]c[ıi]\\s*ad[ıi]m)").matcher(msg);
+                    if (mXRev.find()) {
+                        String handle = cleanXHandleToken(mXRev.group(1));
+                        if (!handle.isEmpty()) {
+                            return new JSONObject()
+                                    .put("type", "SAVE_MEMORY")
+                                    .put("key", "x_handle")
+                                    .put("label", "X Hesabım")
+                                    .put("value", "@" + handle)
+                                    .put("category", "account");
+                        }
+                    }
+                }
+
+                // 2b) Teach favorite team ("tuttuğum takım Beşiktaş", "takımım Galatasaray", "Beşiktaşlıyım")
+                if ((!hasQuestionCue || hasExplicitLearnVerb) && !low.contains("mac") && !low.contains("fikstur") && !low.contains("takip")) {
+                    Matcher mTm = Pattern.compile("(?i)(?:benim\\s+)?(?:tuttu[ğg]um\\s+tak[ıi]m|favori\\s+tak[ıi]m[ıi]m|tak[ıi]m[ıi]m)\\s*[:=]?\\s*(.+)").matcher(msg);
+                    if (mTm.find()) {
+                        String v = cleanMemoryValue(mTm.group(1));
+                        if (!v.isEmpty() && v.length() <= 45) {
+                            return new JSONObject().put("type", "SAVE_MEMORY").put("key", "favorite_team").put("label", "Tuttuğum Takım").put("value", capitalizeTr(v)).put("category", "preference");
+                        }
+                    }
+                    if (low.matches("^(?:ben\\s+)?(?:besiktasliyim|galatasarayliyim|fenerbahceliyim|trabzonsporluyum)(?:\\s+bunu\\s+ogren)?[!.,\\s]*$")) {
+                        String teamVal = low.contains("besiktas") ? "Beşiktaş" : (low.contains("galatasaray") ? "Galatasaray" : (low.contains("fenerbahce") ? "Fenerbahçe" : "Trabzonspor"));
+                        return new JSONObject().put("type", "SAVE_MEMORY").put("key", "favorite_team").put("label", "Tuttuğum Takım").put("value", teamVal).put("category", "preference");
+                    }
+                }
+
+                // 2c) Teach city ("yaşadığım şehir İzmir", "şehrim Ankara", "İstanbul'da yaşıyorum")
+                if ((!hasQuestionCue || hasExplicitLearnVerb) && !low.contains("hava")) {
+                    Matcher mCity = Pattern.compile("(?i)(?:benim\\s+)?(?:ya[şs]ad[ıi][ğg][ıi]m\\s+[şs]ehir|[şs]ehrim|memleketim)\\s*[:=]?\\s*(.+)").matcher(msg);
+                    if (mCity.find()) {
+                        String v = cleanMemoryValue(mCity.group(1));
+                        if (!v.isEmpty() && v.length() <= 35) {
+                            return new JSONObject().put("type", "SAVE_MEMORY").put("key", "city").put("label", "Şehrim").put("value", capitalizeTr(v)).put("category", "preference");
+                        }
+                    }
+                    Matcher mLive = Pattern.compile("(?i)^(?:ben\\s+)?([A-Za-zÇĞİÖŞÜçğıöşü]{3,22})['’]?(?:da|de|ta|te)\\s+ya[şs][ıi]yorum\\b").matcher(msg.trim());
+                    if (mLive.find()) {
+                        String v = cleanMemoryValue(mLive.group(1));
+                        if (!v.isEmpty()) {
+                            return new JSONObject().put("type", "SAVE_MEMORY").put("key", "city").put("label", "Şehrim").put("value", capitalizeTr(v)).put("category", "preference");
+                        }
+                    }
+                }
+
+                // 2d) Teach YouTube / Instagram / Name / Birthday
+                if (!hasQuestionCue || hasExplicitLearnVerb) {
+                    Matcher mYt = Pattern.compile("(?i)(?:benim\\s+)?youtube\\s+kanal[ıi]m\\s*[:=]?\\s*(.+)").matcher(msg);
+                    if (mYt.find() && !low.contains("takip") && !low.contains("bildir")) {
+                        String v = cleanMemoryValue(mYt.group(1));
+                        if (!v.isEmpty()) return new JSONObject().put("type", "SAVE_MEMORY").put("key", "youtube_channel").put("label", "YouTube Kanalım").put("value", v).put("category", "account");
+                    }
+                    Matcher mIg = Pattern.compile("(?i)(?:benim\\s+)?instagram\\s*(?:hesab[ıi]m|kullan[ıi]c[ıi]\\s*ad[ıi]m)?\\s*[:=]?\\s*@?([A-Za-z0-9_.]{2,30})").matcher(msg);
+                    if (mIg.find() && (low.contains("hesabim") || low.contains("benim instagram") || hasExplicitLearnVerb)) {
+                        String v = cleanMemoryValue(mIg.group(1)).replaceAll("^@+", "");
+                        if (!v.isEmpty()) return new JSONObject().put("type", "SAVE_MEMORY").put("key", "instagram_handle").put("label", "Instagram Hesabım").put("value", "@" + v).put("category", "account");
+                    }
+                    Matcher mName = Pattern.compile("(?i)^(?:benim\\s+)?ad[ıi]m\\s*[:=]?\\s*([A-Za-zÇĞİÖŞÜçğıöşü\\s]{2,35})$").matcher(cleanMemoryValue(msg));
+                    if (mName.find()) {
+                        String v = cleanMemoryValue(mName.group(1));
+                        if (!v.isEmpty()) return new JSONObject().put("type", "SAVE_MEMORY").put("key", "name").put("label", "Adım").put("value", capitalizeTr(v)).put("category", "fact");
+                    }
+                    Matcher mBday = Pattern.compile("(?i)(?:benim\\s+)?do[ğg]um\\s+g[üu]n[üu]m\\s*[:=]?\\s*(.+)").matcher(msg);
+                    if (mBday.find()) {
+                        String v = cleanMemoryValue(mBday.group(1));
+                        if (!v.isEmpty()) return new JSONObject().put("type", "SAVE_MEMORY").put("key", "birthday").put("label", "Doğum Günüm").put("value", v).put("category", "fact");
+                    }
+                }
+
+                // 2e) Explicit general teaching ("bunu öğren: ...", "şunu kaydet: ...", "hafızana kaydet ...", "bunu aklında tut ...")
+                if (hasExplicitLearnVerb && !low.contains("neler") && !low.contains("goster") && !low.contains("soyle") && !low.contains("listele") && !low.contains("nedir")) {
+                    String payload = msg
+                            .replaceAll("(?i)^\\s*(?:l[üu]tfen\\s+)?(?:m11\\s+)?(?:bunu|[şs]unu|sunu)?\\s*(?:haf[ıi]zana\\s+(?:kaydet\\w*|al\\w*|yaz\\w*)|akl[ıi]nda\\s+tut\\w*|akl[ıi]na\\s+yaz\\w*|[öo][ğg]ren\\w*|kaydet\\w*)\\s*[:\\-–—]?\\s*", "")
+                            .replaceAll("(?i)\\s+(?:bunu\\s+[öo][ğg]ren\\w*|[şs]unu\\s+[öo][ğg]ren\\w*|haf[ıi]zana\\s+(?:kaydet\\w*|al\\w*)|akl[ıi]nda\\s+tut\\w*|bunu\\s+kaydet\\w*|[şs]unu\\s+kaydet\\w*|[öo][ğg]ren\\w*|kaydet\\w*|unutma\\w*)\\s*$", "")
+                            .trim();
+                    if (payload.length() >= 3) {
+                        return buildGeneralSaveMemoryAction(payload);
+                    }
+                }
+
+                // 2f) Implicit common personal facts ("araba plakam 34 ABC 123", "annemin adı Ayşe", "en sevdiğim yemek mantı", "wifi şifrem 12345")
+                if (!hasQuestionCue) {
+                    Matcher mFact = Pattern.compile("(?i)^(?:benim\\s+)?(araba\\s+plakam|plakam|annemin\\s+ad[ıi]|babam[ıi]n\\s+ad[ıi]|karde[şs]imin\\s+ad[ıi]|ev\\s+adresim|i[şs]\\s+yerim|okulum|b[öo]l[üu]m[üu]m|mesle[ğg]im|telefon\\s+numaram|wifi\\s+[şs]ifrem|kap[ıi]\\s+[şs]ifrem|kap[ıi]\\s+[şs]ifresi|en\\s+sevdi[ğg]im\\s+[a-zçğıöşü]+|favori\\s+[a-zçğıöşü]+)\\s*[:=]?\\s+(.+)$").matcher(msg.trim());
+                    if (mFact.find()) {
+                        String lbl = capitalizeTr(mFact.group(1).trim());
+                        String val = cleanMemoryValue(mFact.group(2));
+                        if (!val.isEmpty()) {
+                            return new JSONObject()
+                                    .put("type", "SAVE_MEMORY")
+                                    .put("key", foldTr(lbl).replaceAll("[^a-z0-9]+", "_"))
+                                    .put("label", lbl)
+                                    .put("value", val)
+                                    .put("category", "fact");
+                        }
+                    }
+                }
+            }
+
+            // 3) QUERY MEMORY ("hafızanda neler var", "öğrendiklerini söyle", "benim X hesabım ne", "araba plakam neydi")
+            if (!hasRemNoun && !mentionsEmailIntent(low)) {
+                boolean wantsAllMem = low.contains("hafizanda neler") || low.contains("hafizanda ne var")
+                        || low.contains("hafizami goster") || low.contains("hafizayi goster")
+                        || low.contains("ogrendiklerini") || low.contains("neler ogrendin")
+                        || low.contains("ogrettiklerimi") || low.contains("kaydettiklerimi")
+                        || low.contains("kaydettigim seyler") || low.contains("neleri kaydettin")
+                        || low.contains("benim hakkimda ne biliyorsun") || low.contains("hakkimda neler biliyorsun");
+                if (wantsAllMem) {
+                    return new JSONObject().put("type", "QUERY_MEMORY").put("key", "").put("query", "");
+                }
+
+                // Asking specifically what their saved account/city/team/name/birthday IS (NOT asking for X updates/trends!)
+                if (hasQuestionCue && !low.contains("gelisme") && !low.contains("gundem") && !low.contains("trend")
+                        && !low.contains("tweet") && !low.contains("paylas") && !low.contains("mac") && !low.contains("hava")) {
+                    if (mentionsXPlatform(low)
+                            && (low.contains("hesabim") || low.contains("kullanici adim") || low.contains("benim x") || low.contains("benim twitter"))
+                            && !low.contains("hesabimda") && !low.contains("ne var") && !low.contains("neler var")
+                            && !low.contains("neler oluyor") && !low.contains("ne oldu")) {
+                        return new JSONObject().put("type", "QUERY_MEMORY").put("key", "x_handle").put("query", "X Hesabım");
+                    }
+                    if (low.contains("tuttugum takim") || low.contains("benim takimim") || low.contains("takimim ne")) {
+                        return new JSONObject().put("type", "QUERY_MEMORY").put("key", "favorite_team").put("query", "Tuttuğum Takım");
+                    }
+                    if (low.contains("yasadigim sehir") || low.contains("benim sehrim") || low.contains("sehrim ne")) {
+                        return new JSONObject().put("type", "QUERY_MEMORY").put("key", "city").put("query", "Şehrim");
+                    }
+                    if (low.contains("dogum gunum")) {
+                        return new JSONObject().put("type", "QUERY_MEMORY").put("key", "birthday").put("query", "Doğum Günüm");
+                    }
+                    if (low.contains("benim adim") || low.contains("adim ne")) {
+                        return new JSONObject().put("type", "QUERY_MEMORY").put("key", "name").put("query", "Adım");
+                    }
+                    if (low.contains("youtube kanalim")) {
+                        return new JSONObject().put("type", "QUERY_MEMORY").put("key", "youtube_channel").put("query", "YouTube Kanalım");
+                    }
+                    if (low.contains("instagram hesabim") || low.contains("benim instagram")) {
+                        return new JSONObject().put("type", "QUERY_MEMORY").put("key", "instagram_handle").put("query", "Instagram Hesabım");
+                    }
+                    // Dynamic recall: if user asks about ANY custom learned memory ("araba plakam neydi?", "kapı şifresi ne?")
+                    if (!mentionsXPlatform(low) && !low.contains("dolar") && !low.contains("euro") && !low.contains("altin") && !low.contains("bitcoin")) {
+                        List<JSONObject> memHits = M11TrackerStore.searchMemories(ctx, msg);
+                        if (!memHits.isEmpty()) {
+                            return new JSONObject().put("type", "QUERY_MEMORY").put("key", "").put("query", msg);
+                        }
+                    }
+                }
+            }
+
+            // 4) LIVE X (TWITTER) TRENDS ("bugün X'de gündem ne", "X gündemi", "Twitter'da ne konuşuluyor", "X'te bugün ne var", "dünya X gündemi")
+            boolean mentionsAccountOrHandle = low.contains("hesap") || low.contains("hesab") || low.contains("profil")
+                    || low.contains("tweet") || low.contains("twit") || low.contains("paylas") || low.contains("@")
+                    || !extractExplicitXHandleFromMsg(msg).isEmpty();
+            if (mentionsXPlatform(low) && (low.contains("gundem") || low.contains("trend")
+                    || low.contains("ne konus") || low.contains("populer") || low.contains("hashtag") || low.contains("etiket")
+                    || (!mentionsAccountOrHandle && (low.contains("ne var") || low.contains("neler oluyor") || low.contains("neler var"))))) {
+                String reg = low.contains("dunya") || low.contains("global") ? "world" : "turkey";
+                return new JSONObject().put("type", "GET_X_TRENDS").put("region", reg);
+            }
+
+            // 5) TRACK X ACCOUNT AS AUTONOMOUS MISSION ("@Besiktas X hesabını takip et", "benim X hesabımı takip et")
+            if (mentionsXPlatform(low) && !isDeleteOrClearVerb(low)
+                    && (low.contains("takip") || low.contains("bildir") || low.contains("haber ver") || low.contains("gorev"))) {
+                String explicitHandle = extractExplicitXHandleFromMsg(msg);
+                return new JSONObject().put("type", "TRACK_X").put("handle", explicitHandle);
+            }
+
+            // 6) CHECK X ACCOUNT UPDATES ("benim X hesabımdaki gelişmeler neler", "@elonmusk X hesabında ne var", "Beşiktaş son tweetleri")
+            if (mentionsXPlatform(low) && !isDeleteOrClearVerb(low)) {
+                String explicitHandle = extractExplicitXHandleFromMsg(msg);
+                boolean useOwn = explicitHandle.isEmpty();
+                return new JSONObject()
+                        .put("type", "CHECK_X_ACCOUNT")
+                        .put("handle", explicitHandle)
+                        .put("useOwn", useOwn);
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    private static JSONObject buildGeneralSaveMemoryAction(String payload) throws Exception {
+        String label = "Kişisel Bilgi";
+        String val = cleanMemoryValue(payload);
+        int colon = payload.indexOf(':');
+        int eq = payload.indexOf('=');
+        int splitIdx = (colon > 1 && colon < 42) ? colon : ((eq > 1 && eq < 42) ? eq : -1);
+        if (splitIdx > 0) {
+            label = capitalizeTr(payload.substring(0, splitIdx).trim());
+            val = cleanMemoryValue(payload.substring(splitIdx + 1));
+        } else {
+            Matcher mKv = Pattern.compile("(?i)^(?:benim\\s+)?([A-Za-zÇĞİÖŞÜçğıöşü]+(?:\\s+[A-Za-zÇĞİÖŞÜçğıöşü]+){0,2}(?:[ıiuü]m|m|ad[ıi]|numaras[ıi]|[şs]ifresi|adresi|kodu))\\s+(.+)$").matcher(payload);
+            if (mKv.find()) {
+                label = capitalizeTr(mKv.group(1).trim());
+                val = cleanMemoryValue(mKv.group(2));
+            } else {
+                String[] ws = val.split("\\s+");
+                if (ws.length >= 4) {
+                    label = capitalizeTr(ws[0] + " " + ws[1]);
+                }
+            }
+        }
+        String key = foldTr(label).replaceAll("[^a-z0-9]+", "_");
+        if (key.isEmpty() || key.equals("kisisel_bilgi")) {
+            key = "note_" + Math.abs(foldTr(val).hashCode());
+        }
+        return new JSONObject()
+                .put("type", "SAVE_MEMORY")
+                .put("key", key)
+                .put("label", label)
+                .put("value", val)
+                .put("category", "fact");
+    }
+
+    private static JSONObject executeSaveMemory(Context ctx, String rawKey, String rawLabel, String rawValue, String rawCat) {
+        JSONObject out = new JSONObject();
+        try {
+            String val = cleanMemoryValue(rawValue);
+            if (val.isEmpty()) {
+                out.put("ok", false);
+                out.put("summary", "🧠 Ne kaydetmemi istersin? Örnek: \"Benim X hesabım @kullaniciadin\", \"Şehrim İzmir\" veya \"Bunu öğren: araba plakam 34 ABC 123\".");
+                return out;
+            }
+            String key = rawKey != null ? rawKey.trim() : "";
+            String lbl = rawLabel != null ? rawLabel.trim() : "";
+            String cat = rawCat != null ? rawCat.trim() : "fact";
+            if ("x_handle".equalsIgnoreCase(key) || foldTr(lbl).contains("x hesab") || foldTr(lbl).contains("twitter")) {
+                key = "x_handle";
+                lbl = "X Hesabım";
+                cat = "account";
+                String cleanH = cleanXHandleToken(val);
+                if (!cleanH.isEmpty()) val = "@" + cleanH;
+            }
+            JSONObject saved = M11TrackerStore.upsertMemory(ctx, key, lbl, val, cat);
+            if (saved == null) {
+                out.put("ok", false);
+                out.put("summary", "⚠️ Bilgi hafızaya kaydedilemedi.");
+                return out;
+            }
+            String sLbl = saved.optString("label", "Bilgi");
+            String sVal = saved.optString("value", val);
+            String extra = "";
+            if ("x_handle".equals(saved.optString("key"))) {
+                extra = "\n\nArtık \"benim X hesabımdaki gelişmeler neler\" dediğinde " + sVal + " hesabına bakacağım; başka bir @hesap söylersen onu kontrol ederim!";
+            } else if ("city".equals(saved.optString("key"))) {
+                extra = "\n\nArtık şehir söylemeden \"hava nasıl\" dediğinde " + sVal + " için bakacağım; başka şehir sorarsan onu getiririm!";
+            } else if ("favorite_team".equals(saved.optString("key"))) {
+                extra = "\n\nArtık \"takımımın maçları\" dediğinde " + sVal + " için bakacağım; başka takım söylersen onu kullanırım!";
+            } else {
+                extra = "\n\nİstediğin zaman sorabilir veya üstteki 🧠 Hafıza butonundan görüntüleyebilirsin.";
+            }
+            out.put("ok", true);
+            out.put("summary", "🧠 Öğrendim ve hafızama kaydettim!\n• **" + sLbl + ":** " + sVal + extra);
+        } catch (Exception e) {
+            try { out.put("ok", false); out.put("summary", "⚠️ Hafızaya kaydedilemedi: " + e.getMessage()); } catch (Exception ignored) {}
+        }
+        return out;
+    }
+
+    private static String executeQueryMemory(Context ctx, String key, String query) {
+        try {
+            if (key != null && !key.trim().isEmpty()) {
+                String v = M11TrackerStore.getMemoryValue(ctx, key.trim());
+                if (!v.isEmpty()) {
+                    String niceLbl = "x_handle".equals(key) ? "X Hesabın"
+                            : ("favorite_team".equals(key) ? "Tuttuğun Takım"
+                            : ("city".equals(key) ? "Şehrin"
+                            : ("birthday".equals(key) ? "Doğum Günün"
+                            : ("name".equals(key) ? "Adın"
+                            : ("youtube_channel".equals(key) ? "YouTube Kanalın"
+                            : ("instagram_handle".equals(key) ? "Instagram Hesabın" : (query.isEmpty() ? key : query)))))));
+                    return "🧠 Hafızamda kayıtlı **" + niceLbl + ":** " + v;
+                }
+                return "🧠 Hafızamda bununla ilgili henüz kayıtlı bir bilgi yok. Bana öğretirsen hemen kaydederim!";
+            }
+            List<JSONObject> hits = M11TrackerStore.searchMemories(ctx, query);
+            if (hits.isEmpty()) {
+                if (query == null || query.trim().isEmpty()) {
+                    return "🧠 Hafızamda henüz öğrettiğin bir bilgi yok.\n\nÖrnekler:\n• \"Benim X hesabım @kullaniciadin\"\n• \"Şehrim İzmir\"\n• \"Tuttuğum takım Beşiktaş\"\n• \"Bunu öğren: araba plakam 34 ABC 123\"";
+                }
+                return "🧠 Hafızamda \"" + query + "\" ile ilgili kayıtlı bir bilgi bulamadım. İstersen \"Bunu öğren: ...\" diyerek kaydedebilirsin!";
+            }
+            StringBuilder sb = new StringBuilder();
+            if (query == null || query.trim().isEmpty()) {
+                sb.append("🧠 Hafızamda Kayıtlı Bilgilerin (").append(hits.size()).append("):\n\n");
+            } else {
+                sb.append("🧠 Hafızamdan Bulduğum Bilgi:\n\n");
+            }
+            for (int i = 0; i < Math.min(25, hits.size()); i++) {
+                JSONObject m = hits.get(i);
+                sb.append("• **").append(m.optString("label", "Bilgi")).append(":** ")
+                        .append(m.optString("value", "")).append("\n");
+            }
+            return sb.toString().trim();
+        } catch (Exception e) {
+            return "⚠️ Hafıza okunurken hata oldu: " + e.getMessage();
+        }
+    }
+
+    private static JSONObject executeDeleteMemory(Context ctx, String scope, String query) {
+        JSONObject out = new JSONObject();
+        try {
+            if ("all".equals(scope) || query == null || query.trim().isEmpty()) {
+                int cnt = M11TrackerStore.clearAllMemories(ctx);
+                out.put("changed", cnt > 0);
+                out.put("summary", cnt > 0
+                        ? ("🗑️ Hafızamdaki tüm kişisel bilgiler (" + cnt + " kayıt) temizlendi.")
+                        : "🧠 Hafızam zaten boş.");
+                return out;
+            }
+            List<String> removed = M11TrackerStore.deleteMemoryByQuery(ctx, query);
+            out.put("changed", !removed.isEmpty());
+            out.put("summary", !removed.isEmpty()
+                    ? ("🗑️ Hafızamdan sildim:\n• " + String.join("\n• ", removed))
+                    : ("🧠 Hafızamda \"" + query + "\" ile eşleşen bir kayıt bulamadım."));
+        } catch (Exception e) {
+            try { out.put("changed", false); out.put("summary", "⚠️ Hafıza güncellenemedi."); } catch (Exception ignored) {}
+        }
+        return out;
+    }
+
+    // ==================== LIVE X (TWITTER) TRENDS & ACCOUNT UPDATES ====================
+    private static List<String> fetchXTrendsList(String region) {
+        List<String> trends = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        boolean isWorld = "world".equalsIgnoreCase(region);
+
+        // Source 1: getdaytrends.com (fast, clean, verified live!)
+        try {
+            String url = isWorld ? "https://getdaytrends.com/" : "https://getdaytrends.com/turkey/";
+            String html = httpGet(url, 9000);
+            String hrefPat = isWorld
+                    ? "<a[^>]*href=\"/trend/[^\"]*\"[^>]*>([^<]+)</a>"
+                    : "<a[^>]*href=\"/turkey/trend/[^\"]*\"[^>]*>([^<]+)</a>";
+            Matcher m = Pattern.compile(hrefPat, Pattern.CASE_INSENSITIVE).matcher(html);
+            while (m.find() && trends.size() < 20) {
+                String t = unescapeXml(m.group(1)).trim();
+                if (t.length() >= 2 && seen.add(foldTr(t))) trends.add(t);
+            }
+        } catch (Exception ignored) {}
+
+        // Source 2: trends24.in fallback
+        if (trends.size() < 5) {
+            try {
+                String url = isWorld ? "https://trends24.in/" : "https://trends24.in/turkey/";
+                String html = httpGet(url, 9000);
+                Matcher mCard = Pattern.compile("<ol[^>]*trend-card__list[^>]*>(.*?)</ol>", Pattern.DOTALL | Pattern.CASE_INSENSITIVE).matcher(html);
+                if (mCard.find()) {
+                    Matcher ma = Pattern.compile("<a[^>]*>([^<]+)</a>", Pattern.CASE_INSENSITIVE).matcher(mCard.group(1));
+                    while (ma.find() && trends.size() < 20) {
+                        String t = unescapeXml(ma.group(1)).trim();
+                        if (t.length() >= 2 && seen.add(foldTr(t))) trends.add(t);
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+        return trends;
+    }
+
+    private static JSONObject executeGetXTrends(Context ctx, String originalMsg, String region) {
+        JSONObject out = new JSONObject();
+        JSONArray links = new JSONArray();
+        try {
+            boolean isWorld = "world".equalsIgnoreCase(region);
+            List<String> trends = fetchXTrendsList(region);
+            if (trends.isEmpty()) {
+                // Tertiary fallback: Google News X/Twitter agenda
+                JSONArray gn = fetchGoogleNewsTr("X gündem OR Twitter gündem", 6);
+                if (gn.length() > 0) {
+                    StringBuilder sb = new StringBuilder("𝕏 Canlı X (Twitter) Gündem Haberleri:\n\n");
+                    for (int i = 0; i < gn.length(); i++) {
+                        JSONObject g = gn.getJSONObject(i);
+                        sb.append("• ").append(g.optString("title")).append("\n");
+                        if (!g.optString("url").isEmpty() && links.length() < 5) {
+                            links.put(new JSONObject().put("label", "𝕏 " + g.optString("title")).put("url", g.optString("url")));
+                        }
+                    }
+                    out.put("ok", true);
+                    out.put("summary", sb.toString().trim());
+                    out.put("links", links);
+                    return out;
+                }
+                out.put("ok", false);
+                out.put("summary", "𝕏 Şu an canlı X gündem listesi çekilemedi, biraz sonra tekrar dene.");
+                out.put("links", links);
+                return out;
+            }
+
+            StringBuilder sb = new StringBuilder(isWorld ? "𝕏 Dünya X (Twitter) Canlı Gündemi:\n\n" : "𝕏 Türkiye X (Twitter) Canlı Gündemi:\n\n");
+            int lim = Math.min(15, trends.size());
+            for (int i = 0; i < lim; i++) {
+                String t = trends.get(i);
+                sb.append(i + 1).append(". ").append(t).append("\n");
+                if (i < 5) {
+                    links.put(new JSONObject()
+                            .put("label", "𝕏 " + t)
+                            .put("url", "https://x.com/search?q=" + URLEncoder.encode(t, "UTF-8")));
+                }
+            }
+            sb.append("\nİstersen herhangi bir başlığı veya @hesabı sor, detayına bakayım!");
+            out.put("ok", true);
+            out.put("summary", sb.toString().trim());
+            out.put("links", links);
+        } catch (Exception e) {
+            try {
+                out.put("ok", false);
+                out.put("summary", "⚠️ X gündemi alınamadı: " + e.getMessage());
+                out.put("links", links);
+            } catch (Exception ignored) {}
+        }
+        return out;
+    }
+
+    private static long parseTwitterDateMs(String raw) {
+        if (raw == null || raw.trim().isEmpty()) return 0L;
+        try {
+            SimpleDateFormat sdf = new SimpleDateFormat("EEE MMM dd HH:mm:ss Z yyyy", Locale.US);
+            Date d = sdf.parse(raw.trim());
+            return d != null ? d.getTime() : 0L;
+        } catch (Exception ignored) {
+            return 0L;
+        }
+    }
+
+    private static JSONObject fetchXAccountSyndication(String rawHandle, boolean useCache) {
+        String handle = cleanXHandleToken(rawHandle);
+        if (handle.isEmpty()) return null;
+        String cacheKey = handle.toLowerCase(Locale.ROOT);
+        if (useCache) {
+            synchronized (X_PROFILE_CACHE) {
+                Long ts = X_PROFILE_CACHE_TS.get(cacheKey);
+                if (ts != null && (System.currentTimeMillis() - ts) < 120_000L && X_PROFILE_CACHE.containsKey(cacheKey)) {
+                    return X_PROFILE_CACHE.get(cacheKey);
+                }
+            }
+        }
+        try {
+            String url = "https://syndication.twitter.com/srv/timeline-profile/screen-name/" + URLEncoder.encode(handle, "UTF-8");
+            String html = httpGet(url, 11000);
+            Matcher m = Pattern.compile("id=\"__NEXT_DATA__\"[^>]*>(.*?)</script>", Pattern.DOTALL).matcher(html);
+            if (!m.find()) return null;
+            JSONObject root = new JSONObject(m.group(1));
+            JSONObject pp = root.getJSONObject("props").getJSONObject("pageProps");
+            JSONObject timeline = pp.optJSONObject("timeline");
+            JSONArray entries = timeline != null ? timeline.optJSONArray("entries") : null;
+
+            List<JSONObject> parsedPosts = new ArrayList<>();
+            JSONObject userInfo = null;
+            if (entries != null) {
+                for (int i = 0; i < entries.length(); i++) {
+                    JSONObject ent = entries.optJSONObject(i);
+                    JSONObject content = ent != null ? ent.optJSONObject("content") : null;
+                    JSONObject tw = content != null ? content.optJSONObject("tweet") : null;
+                    if (tw == null) continue;
+                    if (userInfo == null) userInfo = tw.optJSONObject("user");
+                    String idStr = tw.optString("id_str", "");
+                    String text = tw.optString("full_text", tw.optString("text", "")).trim();
+                    String createdAt = tw.optString("created_at", "");
+                    long ms = parseTwitterDateMs(createdAt);
+                    if (text.isEmpty()) continue;
+                    JSONObject po = new JSONObject();
+                    po.put("id", idStr);
+                    po.put("text", text);
+                    po.put("createdAt", createdAt);
+                    po.put("ts", ms);
+                    po.put("likes", tw.optInt("favorite_count", 0));
+                    po.put("retweets", tw.optInt("retweet_count", 0));
+                    po.put("url", !idStr.isEmpty() ? ("https://x.com/" + handle + "/status/" + idStr) : ("https://x.com/" + handle));
+                    parsedPosts.add(po);
+                }
+            }
+            // Sort newest-first by real tweet timestamp (syndication can mix old popular tweets first!)
+            parsedPosts.sort((a, b) -> Long.compare(b.optLong("ts", 0L), a.optLong("ts", 0L)));
+
+            JSONArray sortedArr = new JSONArray();
+            for (int i = 0; i < Math.min(10, parsedPosts.size()); i++) sortedArr.put(parsedPosts.get(i));
+
+            JSONObject res = new JSONObject();
+            res.put("handle", userInfo != null ? userInfo.optString("screen_name", handle) : handle);
+            res.put("name", userInfo != null ? userInfo.optString("name", handle) : handle);
+            res.put("bio", userInfo != null ? userInfo.optString("description", "") : "");
+            res.put("followers", userInfo != null ? userInfo.optInt("followers_count", -1) : -1);
+            res.put("posts", sortedArr);
+
+            synchronized (X_PROFILE_CACHE) {
+                X_PROFILE_CACHE.put(cacheKey, res);
+                X_PROFILE_CACHE_TS.put(cacheKey, System.currentTimeMillis());
+            }
+            return res;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static String resolveXHandle(String rawInput) {
+        if (rawInput == null || rawInput.trim().isEmpty()) return "";
+        String low = foldTr(rawInput).trim();
+        if (KNOWN_TR_X_HANDLES.containsKey(low)) return KNOWN_TR_X_HANDLES.get(low);
+        if (!rawInput.trim().contains(" ")) {
+            String direct = cleanXHandleToken(rawInput);
+            if (!direct.isEmpty()) return direct;
+        }
+        // Try DuckDuckGo to resolve display name ("Barış Özcan") -> x.com/BarisOzcan
+        try {
+            JSONArray ddg = fetchDuckDuckGoWeb("site:x.com " + rawInput.trim(), 4);
+            for (int i = 0; i < ddg.length(); i++) {
+                String u = ddg.getJSONObject(i).optString("url", "");
+                Matcher m = Pattern.compile("(?i)(?:x\\.com|twitter\\.com)/([A-Za-z0-9_]{2,20})").matcher(u);
+                if (m.find()) {
+                    String cand = cleanXHandleToken(m.group(1));
+                    if (!cand.isEmpty() && !cand.equalsIgnoreCase("search") && !cand.equalsIgnoreCase("status") && !cand.equalsIgnoreCase("i")) {
+                        return cand;
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        return cleanXHandleToken(rawInput.replaceAll("\\s+", ""));
+    }
+
+    private static List<String> collectOwnXInboxAlerts(Context ctx) {
+        List<String> alerts = new ArrayList<>();
+        try {
+            if (StandaloneImapClient.getAccountCount(ctx) > 0) {
+                JSONArray emails = new JSONArray(StandaloneImapClient.getCachedEmailsJson(ctx));
+                for (int i = 0; i < emails.length() && alerts.size() < 5; i++) {
+                    JSONObject m = emails.optJSONObject(i);
+                    if (m == null) continue;
+                    String from = foldTr(m.optString("from", "") + " " + m.optString("fromName", ""));
+                    if (from.contains("x.com") || from.contains("twitter.com") || from.contains("twitter")) {
+                        alerts.add("📧 " + m.optString("subject", "(X Bildirimi)") + " (" + m.optString("dateText", "") + ")");
+                    }
+                }
+            }
+            JSONArray vault = new JSONArray(NotificationVaultStore.getStoredJson(ctx));
+            for (int i = 0; i < vault.length() && alerts.size() < 7; i++) {
+                JSONObject v = vault.optJSONObject(i);
+                if (v == null) continue;
+                String app = foldTr(v.optString("appName", "") + " " + v.optString("packageName", ""));
+                if (app.contains("twitter") || app.equals("x")) {
+                    alerts.add("🔔 " + v.optString("title", "X") + ": " + v.optString("body", ""));
+                }
+            }
+        } catch (Exception ignored) {}
+        return alerts;
+    }
+
+    private static JSONObject executeCheckXAccount(Context ctx, String originalMsg, String rawHandle, boolean useOwnFlag) {
+        JSONObject out = new JSONObject();
+        JSONArray links = new JSONArray();
+        try {
+            String savedOwn = cleanXHandleToken(M11TrackerStore.getMemoryValue(ctx, "x_handle"));
+            // CRITICAL NON-STICKY RULE: If user specified ANOTHER handle in this message, NEVER replace it with savedOwn!
+            String explicitFromMsg = extractExplicitXHandleFromMsg(originalMsg);
+            String candidate = !explicitFromMsg.isEmpty() ? explicitFromMsg : (rawHandle != null ? rawHandle.trim() : "");
+            boolean isOwnAccount = false;
+
+            if (candidate.isEmpty() || useOwnFlag && explicitFromMsg.isEmpty()) {
+                if (savedOwn.isEmpty()) {
+                    out.put("ok", true);
+                    out.put("summary", "𝕏 Henüz kendi X (Twitter) kullanıcı adını bana öğretmedin.\n\n• \"Benim X hesabım @kullaniciadin\" dersen hemen hafızama kaydedip her sorduğunda kontrol ederim!\n• İstersen başka bir hesap da sorabilirsin: örn. \"@Besiktas X hesabında ne var?\"");
+                    out.put("links", links);
+                    return out;
+                }
+                candidate = savedOwn;
+                isOwnAccount = true;
+            } else {
+                String resolvedCand = resolveXHandle(candidate);
+                if (!resolvedCand.isEmpty()) candidate = resolvedCand;
+                isOwnAccount = !savedOwn.isEmpty() && savedOwn.equalsIgnoreCase(candidate);
+            }
+
+            String handle = cleanXHandleToken(candidate);
+            if (handle.isEmpty()) {
+                out.put("ok", false);
+                out.put("summary", "𝕏 Geçerli bir X kullanıcı adı çıkaramadım. Örnek: \"@elonmusk X hesabında ne var?\"");
+                out.put("links", links);
+                return out;
+            }
+
+            links.put(new JSONObject().put("label", "𝕏 @" + handle + " Profilini Aç").put("url", "https://x.com/" + handle));
+
+            JSONObject profile = fetchXAccountSyndication(handle, true);
+            JSONArray posts = profile != null ? profile.optJSONArray("posts") : null;
+            List<String> ownAlerts = isOwnAccount ? collectOwnXInboxAlerts(ctx) : new ArrayList<>();
+
+            StringBuilder sb = new StringBuilder();
+            String dispName = (profile != null && !profile.optString("name", "").isEmpty()) ? profile.optString("name") : ("@" + handle);
+            int followers = profile != null ? profile.optInt("followers", -1) : -1;
+
+            sb.append("𝕏 **").append(dispName).append("** (@").append(handle).append(")");
+            if (followers >= 0) sb.append(" · ").append(String.format(Locale.ROOT, "%,d", followers)).append(" takipçi");
+            sb.append("\n");
+
+            if (posts != null && posts.length() > 0) {
+                sb.append("\nSon Paylaşımlar:\n");
+                SimpleDateFormat trFmt = new SimpleDateFormat("dd MMM HH:mm", new Locale("tr", "TR"));
+                for (int i = 0; i < Math.min(5, posts.length()); i++) {
+                    JSONObject p = posts.getJSONObject(i);
+                    long ts = p.optLong("ts", 0L);
+                    String dt = ts > 0 ? ("[" + trFmt.format(new Date(ts)) + "] ") : "";
+                    String txt = p.optString("text", "").replaceAll("\\s+", " ").trim();
+                    if (txt.length() > 170) txt = txt.substring(0, 170) + "...";
+                    sb.append("• ").append(dt).append(txt).append("\n");
+                    if (i < 3 && !p.optString("url", "").isEmpty()) {
+                        links.put(new JSONObject().put("label", "🔗 Gönderi #" + (i + 1)).put("url", p.optString("url")));
+                    }
+                }
+            } else {
+                // Multi-fallback when syndication is rate-limited (429) or account is private/small
+                JSONArray ddg = fetchDuckDuckGoWeb("site:x.com/" + handle + " OR \"@" + handle + "\"", 4);
+                JSONArray news = fetchGoogleNewsTr("\"" + handle + "\" OR \"@" + handle + "\"", 3);
+                if (ddg.length() > 0 || news.length() > 0) {
+                    sb.append("\nWeb & Güncel Gelişmeler:\n");
+                    for (int i = 0; i < Math.min(3, ddg.length()); i++) {
+                        JSONObject w = ddg.getJSONObject(i);
+                        sb.append("• ").append(w.optString("title")).append("\n");
+                        if (!w.optString("url").isEmpty() && links.length() < 5) {
+                            links.put(new JSONObject().put("label", "🌐 " + w.optString("title")).put("url", w.optString("url")));
+                        }
+                    }
+                    for (int i = 0; i < Math.min(2, news.length()); i++) {
+                        JSONObject n = news.getJSONObject(i);
+                        sb.append("• 📰 ").append(n.optString("title")).append("\n");
+                    }
+                } else if (ownAlerts.isEmpty()) {
+                    sb.append("\nℹ️ Bu hesap gizli (kilitli) olabilir veya X şu an herkese açık akış döndürmedi. Profil linkinden doğrudan bakabilirsin; X e-posta bildirimlerin Gmail'ine geliyorsa onları da buradan otomatik özetlerim!");
+                }
+            }
+
+            if (!ownAlerts.isEmpty()) {
+                sb.append("\nHesabına Gelen Son X Bildirimleri:\n");
+                for (String a : ownAlerts) sb.append("• ").append(a).append("\n");
+            }
+
+            out.put("ok", true);
+            out.put("summary", sb.toString().trim());
+            out.put("links", links);
+        } catch (Exception e) {
+            try {
+                out.put("ok", false);
+                out.put("summary", "⚠️ X hesabı kontrol edilemedi: " + e.getMessage());
+                out.put("links", links);
+            } catch (Exception ignored) {}
+        }
+        return out;
+    }
+
+    public static JSONObject executeTrackX(Context ctx, String originalMsg, String rawHandle) {
+        JSONObject res = new JSONObject();
+        JSONArray links = new JSONArray();
+        try {
+            String explicit = extractExplicitXHandleFromMsg(originalMsg);
+            String cand = !explicit.isEmpty() ? explicit : (rawHandle != null ? rawHandle.trim() : "");
+            if (cand.isEmpty()) {
+                cand = M11TrackerStore.getMemoryValue(ctx, "x_handle");
+            }
+            if (cand.isEmpty()) {
+                res.put("ok", false);
+                res.put("summary", "𝕏 Takip edilecek X kullanıcı adını yaz (örn: \"@Besiktas X hesabını takip et\") veya önce \"Benim X hesabım @kullaniciadin\" diyerek kendi hesabını öğret!");
+                res.put("links", links);
+                return res;
+            }
+            String handle = resolveXHandle(cand);
+            if (handle.isEmpty()) {
+                res.put("ok", false);
+                res.put("summary", "𝕏 Geçerli bir X kullanıcı adı bulunamadı.");
+                res.put("links", links);
+                return res;
+            }
+            JSONObject prof = fetchXAccountSyndication(handle, true);
+            JSONArray posts = prof != null ? prof.optJSONArray("posts") : null;
+            String latestId = (posts != null && posts.length() > 0) ? posts.getJSONObject(0).optString("id", "") : "";
+            String latestTxt = (posts != null && posts.length() > 0) ? posts.getJSONObject(0).optString("text", "") : "Yeni paylaşım bekleniyor";
+            if (latestTxt.length() > 110) latestTxt = latestTxt.substring(0, 110) + "...";
+
+            JSONObject tracker = new JSONObject();
+            tracker.put("type", "x");
+            tracker.put("name", "@" + handle);
+            tracker.put("query", handle);
+            tracker.put("externalId", handle.toLowerCase(Locale.ROOT));
+            tracker.put("enabled", true);
+            tracker.put("note", "X'te yeni paylaşım atınca telefon + akıllı saate bildirir");
+            tracker.put("lastSeenId", latestId);
+            tracker.put("lastTitle", latestTxt);
+            tracker.put("lastCheckedMs", System.currentTimeMillis());
+            M11TrackerStore.upsertTracker(ctx, tracker);
+            M11TrackerStore.appendMissionLog(ctx, "𝕏", "@" + handle + " X görevi eklendi", latestTxt);
+
+            links.put(new JSONObject().put("label", "𝕏 @" + handle).put("url", "https://x.com/" + handle));
+            res.put("ok", true);
+            res.put("links", links);
+            res.put("summary", "𝕏 **@" + handle + "** X takip görevi eklendi!\n🎯 Yeni paylaşım yaptığında telefonuna ve saatine bildirim gelecek.\n"
+                    + (!latestId.isEmpty() ? ("\nSon paylaşım: " + latestTxt) : ""));
+        } catch (Exception e) {
+            try {
+                res.put("ok", false);
+                res.put("summary", "⚠️ X takip görevi eklenemedi: " + e.getMessage());
+                res.put("links", links);
+            } catch (Exception ignored) {}
+        }
+        return res;
     }
 
     // ==================== HELPERS ====================
@@ -5302,6 +6361,7 @@ public class M11AssistantEngine {
         if ("youtube".equals(type)) return "📺";
         if ("agenda".equals(type)) return "🗞️";
         if ("email".equals(type)) return "📧";
+        if ("x".equals(type)) return "𝕏";
         return "🌐";
     }
 

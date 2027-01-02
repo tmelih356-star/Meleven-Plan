@@ -56,28 +56,29 @@ jobs:
       - name: Prepare Release Files
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v42.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v43.apk
           cp android/app/build/outputs/apk/release/app-release.apk dist/Meleven-Plan.apk
-          (cd dist && zip -9 MelevenPlan-v42-APK.zip MelevenPlan-v42.apk)
+          (cd dist && zip -9 MelevenPlan-v43-APK.zip MelevenPlan-v43.apk)
           ls -lh dist/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Meleven-Plan-v42.0-APK
+          name: Meleven-Plan-v43.0-APK
           path: dist/
 
-      - name: Publish Clean v42.0 GitHub Release
+      - name: Publish Clean v43.0 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v42.0
-          name: Meleven Plan v42.0 — Android APK ("Hatırlatmaları Söyle" Düzeltmesi)
+          tag_name: v43.0
+          name: Meleven Plan v43.0 — Android APK (M11 Kişisel Hafıza + Canlı X/Twitter Gündem & Hesap Takibi)
           body: |
-            ## Meleven Plan v42.0 — Hatırlatmaları Söyleme / Okuma Düzeltmesi
-            - **Yanlış Ekleme Tamamen Önlemlendi:** *"Hatırlatmaları bana söyle"*, *"hatırlatmalarımı say"*, *"planlarımı oku"*, *"bugünkü hatırlatmaları söyle"*, *"6 Ocak'taki hatırlatmaları söyle"* veya sadece *"hatırlatmalarım"* dediğinizde M11 artık asla yeni bir hatırlatma eklemez; doğrudan mevcut hatırlatmalarınızı listeler ve sesli okur!
-            - **Ekleme Komutları Aynen Korundu:** *"Anneme söyle hatırlatma ekle"*, *"Melih hatırlatma ekle"*, *"hatırlatma ekle"* gibi gerçek ekleme komutları sorunsuz çalışmaya devam eder.
+            ## Meleven Plan v43.0 — Kişisel Hafıza & Canlı X (Twitter) Zekâsı
+            - **🧠 Kalıcı Öğrenme & Kişisel Hafıza:** *"Benim X hesabım @kullanici"*, *"Şehrim İzmir"*, *"Tuttuğum takım Beşiktaş"*, *"Bunu öğren: araba plakam 34 ABC 123"* dediğinizde M11 kalıcı olarak öğrenir. *"Hafızanda neler var?"*, *"Araba plakam neydi?"* diye sorunca anında söyler; üstteki **🧠 Hafıza** butonundan da yönetebilirsiniz.
+            - **🎯 Akıllı Varsayılan (Asla Kilitlemez!):** Öğrettiğiniz X hesabı, şehir veya takım yalnızca kendi hesabınızı/şehrinizi/takımınızı sorduğunuzda varsayılan kullanılır — farklı bir `@hesap`, farklı bir şehir veya farklı bir takım sorduğunuzda HER ZAMAN o an söylediğiniz hedefe bakar!
+            - **𝕏 Canlı X (Twitter) Gündemi & Hesap Gelişmeleri:** *"Bugün X'de gündem ne?"*, *"Dünya X gündemi"*, *"Benim X hesabımdaki gelişmeler neler?"*, *"@elonmusk X hesabında ne var?"* ve **𝕏 X Hesabı Takip Görevi** eklendi.
           files: |
-            dist/MelevenPlan-v42.apk
-            dist/MelevenPlan-v42-APK.zip
+            dist/MelevenPlan-v43.apk
+            dist/MelevenPlan-v43-APK.zip
             dist/Meleven-Plan.apk
           make_latest: true

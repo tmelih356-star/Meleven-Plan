@@ -21,6 +21,7 @@ public class M11TrackerStore {
     private static final String KEY_LAST_TRACKER_ID = "last_added_tracker_id";
     private static final String KEY_PENDING_PLANS = "pending_plans_json";
     private static final String KEY_MISSION_LOGS = "mission_logs_json";
+    private static final String KEY_MEMORIES = "m11_user_memories_json";
     private static final String KEY_GEMINI_KEY = "gemini_api_key";
     private static final String KEY_GEMINI_MODEL = "gemini_model_id";
 
@@ -132,9 +133,11 @@ public class M11TrackerStore {
 
     private static String foldTrSimple(String s) {
         if (s == null) return "";
-        return s.toLowerCase(java.util.Locale.ROOT)
+        return s.replace('İ', 'i').replace('I', 'i')
+                .toLowerCase(java.util.Locale.ROOT)
+                .replace("\u0307", "")
                 .replace('ç', 'c').replace('ğ', 'g').replace('ı', 'i')
-                .replace('İ', 'i').replace('ö', 'o').replace('ş', 's').replace('ü', 'u')
+                .replace('ö', 'o').replace('ş', 's').replace('ü', 'u')
                 .replaceAll("[^a-z0-9\\s]", " ")
                 .replaceAll("\\s+", " ")
                 .trim();
@@ -219,6 +222,7 @@ public class M11TrackerStore {
         else if ("gundem".equals(needle) || "haber".equals(needle)) wantType = "agenda";
         else if ("web".equals(needle) || "konu".equals(needle)) wantType = "topic";
         else if ("mail".equals(needle) || "eposta".equals(needle) || "e posta".equals(needle) || "gmail".equals(needle)) wantType = "email";
+        else if ("x".equals(needle) || "twitter".equals(needle) || "tweet".equals(needle)) wantType = "x";
 
         String[] tokens = needle.split("\\s+");
 
@@ -294,6 +298,206 @@ public class M11TrackerStore {
     public static synchronized void clearMissionLogs(Context ctx) {
         if (ctx == null) return;
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_MISSION_LOGS, "[]").apply();
+    }
+
+    // ==================== PERSISTENT PERSONAL MEMORY (LEARN & RECALL) ====================
+    public static synchronized JSONArray getMemories(Context ctx) {
+        if (ctx == null) return new JSONArray();
+        try {
+            String raw = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_MEMORIES, "[]");
+            return new JSONArray(raw != null ? raw : "[]");
+        } catch (Exception ignored) {
+            return new JSONArray();
+        }
+    }
+
+    public static synchronized String getMemoriesJson(Context ctx) {
+        return getMemories(ctx).toString();
+    }
+
+    public static synchronized void saveMemories(Context ctx, JSONArray arr) {
+        if (ctx == null || arr == null) return;
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_MEMORIES, arr.toString())
+                .apply();
+    }
+
+    public static synchronized JSONObject upsertMemory(Context ctx, String rawKey, String rawLabel, String rawValue, String rawCategory) {
+        if (ctx == null) return null;
+        String val = rawValue != null ? rawValue.trim() : "";
+        if (val.isEmpty()) return null;
+        String label = (rawLabel != null && !rawLabel.trim().isEmpty()) ? rawLabel.trim() : "Kişisel Bilgi";
+        String key = (rawKey != null && !rawKey.trim().isEmpty())
+                ? foldTrSimple(rawKey).replace(' ', '_')
+                : foldTrSimple(label).replace(' ', '_');
+        if (key.isEmpty()) key = "fact_" + Math.abs(val.toLowerCase(java.util.Locale.ROOT).hashCode());
+        String cat = (rawCategory != null && !rawCategory.trim().isEmpty()) ? rawCategory.trim().toLowerCase(java.util.Locale.ROOT) : "fact";
+
+        try {
+            JSONArray cur = getMemories(ctx);
+            JSONArray next = new JSONArray();
+            JSONObject saved = new JSONObject();
+            String fLabel = foldTrSimple(label);
+            boolean replaced = false;
+
+            for (int i = 0; i < cur.length(); i++) {
+                JSONObject o = cur.optJSONObject(i);
+                if (o == null) continue;
+                String oKey = o.optString("key", "");
+                String oLabelF = foldTrSimple(o.optString("label", ""));
+                boolean same = key.equalsIgnoreCase(oKey)
+                        || (!fLabel.isEmpty() && !fLabel.equals("kisisel bilgi") && !fLabel.equals("not") && fLabel.equals(oLabelF));
+                if (same) {
+                    if (!replaced) {
+                        saved.put("id", o.optString("id", "mem_" + System.currentTimeMillis()));
+                        saved.put("key", key);
+                        saved.put("label", label);
+                        saved.put("value", val);
+                        saved.put("category", cat);
+                        saved.put("updatedAt", System.currentTimeMillis());
+                        next.put(saved);
+                        replaced = true;
+                    }
+                } else {
+                    next.put(o);
+                }
+            }
+            if (!replaced) {
+                saved.put("id", "mem_" + System.currentTimeMillis() + "_" + (int) (Math.random() * 900 + 100));
+                saved.put("key", key);
+                saved.put("label", label);
+                saved.put("value", val);
+                saved.put("category", cat);
+                saved.put("updatedAt", System.currentTimeMillis());
+                next.put(saved);
+            }
+            // Keep up to 120 personal memories
+            if (next.length() > 120) {
+                JSONArray trimmed = new JSONArray();
+                for (int i = next.length() - 120; i < next.length(); i++) trimmed.put(next.optJSONObject(i));
+                next = trimmed;
+            }
+            saveMemories(ctx, next);
+            return saved;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    public static synchronized String getMemoryValue(Context ctx, String key) {
+        if (ctx == null || key == null || key.trim().isEmpty()) return "";
+        String want = foldTrSimple(key).replace(' ', '_');
+        JSONArray cur = getMemories(ctx);
+        for (int i = cur.length() - 1; i >= 0; i--) {
+            JSONObject o = cur.optJSONObject(i);
+            if (o == null) continue;
+            if (want.equalsIgnoreCase(o.optString("key", ""))) {
+                return o.optString("value", "").trim();
+            }
+        }
+        return "";
+    }
+
+    public static synchronized java.util.List<JSONObject> searchMemories(Context ctx, String query) {
+        java.util.List<JSONObject> hits = new java.util.ArrayList<>();
+        if (ctx == null) return hits;
+        JSONArray cur = getMemories(ctx);
+        String needle = foldTrSimple(query);
+        if (needle.isEmpty()) {
+            for (int i = 0; i < cur.length(); i++) {
+                JSONObject o = cur.optJSONObject(i);
+                if (o != null) hits.add(o);
+            }
+            return hits;
+        }
+        String[] tokens = needle.split("\\s+");
+        for (int i = 0; i < cur.length(); i++) {
+            JSONObject o = cur.optJSONObject(i);
+            if (o == null) continue;
+            String hay = foldTrSimple(o.optString("key", "").replace('_', ' ') + " "
+                    + o.optString("label", "") + " " + o.optString("value", ""));
+            if (hay.contains(needle) || needle.contains(foldTrSimple(o.optString("label", "")))) {
+                hits.add(o);
+                continue;
+            }
+            int sig = 0, matched = 0;
+            for (String tk : tokens) {
+                if (tk.length() < 2 || tk.equals("benim") || tk.equals("nedir") || tk.equals("neydi")
+                        || tk.equals("ne") || tk.equals("soyle") || tk.equals("hafiza") || tk.equals("bilgi")) continue;
+                sig++;
+                if (hay.contains(tk)) matched++;
+            }
+            if (sig > 0 && matched >= Math.max(1, (sig + 1) / 2)) {
+                hits.add(o);
+            }
+        }
+        return hits;
+    }
+
+    public static synchronized java.util.List<String> deleteMemoryByQuery(Context ctx, String idOrQuery) {
+        java.util.List<String> removed = new java.util.ArrayList<>();
+        if (ctx == null || idOrQuery == null || idOrQuery.trim().isEmpty()) return removed;
+        String raw = idOrQuery.trim();
+        String needle = foldTrSimple(raw);
+        String keyNeedle = needle.replace(' ', '_');
+        JSONArray cur = getMemories(ctx);
+        JSONArray next = new JSONArray();
+        String[] tokens = needle.split("\\s+");
+
+        for (int i = 0; i < cur.length(); i++) {
+            JSONObject o = cur.optJSONObject(i);
+            if (o == null) continue;
+            String id = o.optString("id", "");
+            String k = o.optString("key", "");
+            String lbl = o.optString("label", "");
+            String val = o.optString("value", "");
+            String hay = foldTrSimple(k.replace('_', ' ') + " " + lbl + " " + val);
+            boolean match = id.equalsIgnoreCase(raw) || k.equalsIgnoreCase(keyNeedle)
+                    || (!needle.isEmpty() && (hay.contains(needle) || (!foldTrSimple(lbl).isEmpty() && needle.contains(foldTrSimple(lbl)))));
+            if (!match && tokens.length > 0) {
+                int sig = 0, hits = 0;
+                for (String tk : tokens) {
+                    if (tk.length() < 2 || tk.equals("benim") || tk.equals("hafiza") || tk.equals("hafizadan")
+                            || tk.equals("sil") || tk.equals("unut") || tk.equals("kaldir")) continue;
+                    sig++;
+                    if (hay.contains(tk)) hits++;
+                }
+                if (sig > 0 && hits >= sig) match = true;
+            }
+            if (match) {
+                removed.add(lbl + ": " + val);
+            } else {
+                next.put(o);
+            }
+        }
+        if (!removed.isEmpty()) {
+            saveMemories(ctx, next);
+        }
+        return removed;
+    }
+
+    public static synchronized int clearAllMemories(Context ctx) {
+        if (ctx == null) return 0;
+        JSONArray cur = getMemories(ctx);
+        int cnt = cur.length();
+        if (cnt > 0) saveMemories(ctx, new JSONArray());
+        return cnt;
+    }
+
+    public static synchronized String buildMemoriesCompactText(Context ctx) {
+        JSONArray arr = getMemories(ctx);
+        if (arr.length() == 0) return "Henüz öğrenilmiş kişisel bilgi yok.";
+        StringBuilder sb = new StringBuilder();
+        int lim = Math.min(40, arr.length());
+        for (int i = 0; i < lim; i++) {
+            JSONObject o = arr.optJSONObject(i);
+            if (o == null) continue;
+            sb.append("• [").append(o.optString("key", "")).append("] ")
+                    .append(o.optString("label", "")).append(": ")
+                    .append(o.optString("value", "")).append("\n");
+        }
+        return sb.toString().trim();
     }
 
     // ==================== PENDING AUTO-CREATED PLANS QUEUE ====================
