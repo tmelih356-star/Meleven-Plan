@@ -1,8 +1,8 @@
 {
-  "uiVersion": "43.0.0",
-  "minApkCode": 430,
-  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v43.0/MelevenPlan-v43.apk",
-  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v43.0",
+  "uiVersion": "44.0.0",
+  "minApkCode": 440,
+  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v44.0/MelevenPlan-v44.apk",
+  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v44.0",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v43.0: M11 artık söylediğiniz her şeyi öğrenip kalıcı hafızasına kaydeder (X hesabınız, şehriniz, takımınız, özel notlarınız), istediğiniz zaman söyler, başka hesap/şehir/takım sorduğunuzda varsayılanı zorlamadan doğrudan o hedefe bakar ve X (Twitter) canlı gündemi + hesap gelişmelerini anında getirir!"
+  "notes": "Meleven Plan v44.0: 'X hesabımı kontrol et', 'kontorol et', 'hesabımı kontrol et', 'hesabıma bak' ve takip soruları artık her durumda kaydedilen X hesabını doğrudan kontrol eder; canlı akış + oEmbed doğrulama + taze Gmail X bildirimleri + web/Gemini Search yedekleriyle hatasız çalışır!"
 }

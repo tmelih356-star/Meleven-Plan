@@ -56,29 +56,28 @@ jobs:
       - name: Prepare Release Files
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v43.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v44.apk
           cp android/app/build/outputs/apk/release/app-release.apk dist/Meleven-Plan.apk
-          (cd dist && zip -9 MelevenPlan-v43-APK.zip MelevenPlan-v43.apk)
+          (cd dist && zip -9 MelevenPlan-v44-APK.zip MelevenPlan-v44.apk)
           ls -lh dist/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Meleven-Plan-v43.0-APK
+          name: Meleven-Plan-v44.0-APK
           path: dist/
 
-      - name: Publish Clean v43.0 GitHub Release
+      - name: Publish Clean v44.0 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v43.0
-          name: Meleven Plan v43.0 — Android APK (M11 Kişisel Hafıza + Canlı X/Twitter Gündem & Hesap Takibi)
+          tag_name: v44.0
+          name: Meleven Plan v44.0 — Android APK (X Hesap Kontrolü & Canlı Bildirim Motoru Düzeltmesi)
           body: |
-            ## Meleven Plan v43.0 — Kişisel Hafıza & Canlı X (Twitter) Zekâsı
-            - **🧠 Kalıcı Öğrenme & Kişisel Hafıza:** *"Benim X hesabım @kullanici"*, *"Şehrim İzmir"*, *"Tuttuğum takım Beşiktaş"*, *"Bunu öğren: araba plakam 34 ABC 123"* dediğinizde M11 kalıcı olarak öğrenir. *"Hafızanda neler var?"*, *"Araba plakam neydi?"* diye sorunca anında söyler; üstteki **🧠 Hafıza** butonundan da yönetebilirsiniz.
-            - **🎯 Akıllı Varsayılan (Asla Kilitlemez!):** Öğrettiğiniz X hesabı, şehir veya takım yalnızca kendi hesabınızı/şehrinizi/takımınızı sorduğunuzda varsayılan kullanılır — farklı bir `@hesap`, farklı bir şehir veya farklı bir takım sorduğunuzda HER ZAMAN o an söylediğiniz hedefe bakar!
-            - **𝕏 Canlı X (Twitter) Gündemi & Hesap Gelişmeleri:** *"Bugün X'de gündem ne?"*, *"Dünya X gündemi"*, *"Benim X hesabımdaki gelişmeler neler?"*, *"@elonmusk X hesabında ne var?"* ve **𝕏 X Hesabı Takip Görevi** eklendi.
+            ## Meleven Plan v44.0 — X Hesap Kontrolü Tam Düzeltmesi
+            - **Her Yazım & Takip Cümlesini Anlar:** *"X hesabımı kontrol et"*, *"x hesabımı kontorol et"*, *"x hesabıma bak"*, *"hesabımı kontrol et"*, veya X hesabını öğrettikten hemen sonra sadece *"kontrol et"* dediğinizde artık asla kullanıcı adınızı bozmaz ve doğrudan kayıtlı X hesabınızı kontrol eder!
+            - **Çok Kaynaklı Canlı Kontrol:** 12 dk akıllı önbellekli X canlı akışı + `oEmbed` profil doğrulaması + kendi hesabınız için bağlı Gmail'den taze X e-posta bildirim taraması + DuckDuckGo/Google News/Gemini Search yedekleriyle çok daha kararlı çalışır.
           files: |
-            dist/MelevenPlan-v43.apk
-            dist/MelevenPlan-v43-APK.zip
+            dist/MelevenPlan-v44.apk
+            dist/MelevenPlan-v44-APK.zip
             dist/Meleven-Plan.apk
           make_latest: true
