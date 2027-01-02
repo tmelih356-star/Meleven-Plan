@@ -964,8 +964,8 @@
   <!-- NATIVE APK AUTO-UPDATE BANNER -->
   <div id="apkUpgradeBanner" class="banner hidden">
     <div class="banner-txt">
-      <div id="apkBannerTitle">⚡ Yeni v38.0 Güncellemesi Hazır!</div>
-      <span id="apkBannerSub">E-Posta Takip Görevi · Modern M11 AI Stüdyo & Konuşma Butonu · Gerçek Maç Saatleri · Özel Oto Silme!</span>
+      <div id="apkBannerTitle">⚡ Yeni v39.0 Güncellemesi Hazır!</div>
+      <span id="apkBannerSub">Düzenlemede Saat Değiştirme Tamamen Düzeltildi (saati/saatini, .00, boşluklu saat &amp; 2 adımlı sohbet)!</span>
       <div id="apkProgTrack" class="upd-prog-track hidden"><div id="apkProgFill" class="upd-prog-fill"></div></div>
     </div>
     <button id="apkBannerBtn" class="btn primary" style="padding:7px 11px;font-size:11px;white-space:nowrap;" onclick="installNativeApk()">⬆ Yükle</button>
@@ -4131,7 +4131,12 @@
       const noteText = $("fNote").value.trim();
       const title = $("fTitle").value.trim() || (noteText ? noteText.split(/\r?\n/)[0].slice(0, 48).trim() : "Hatırlatma");
       const hasAlarm = $("fHasAlarm").checked;
-      if (hasAlarm && !draftTimes.length) addPickedTime();
+      if (hasAlarm) {
+        const curHm = `${String(tpHour).padStart(2,"0")}:${String(tpMin).padStart(2,"0")}`;
+        if (!draftTimes.length || (wheelLinkedToFirst && draftTimes.length === 1)) {
+          draftTimes = [curHm];
+        }
+      }
       const weekdays = Array.from(document.querySelectorAll("#customDaysWrap .wd-btn.on")).map(b => Number(b.dataset.d));
       const sendToWatch = $("fSendWatch") ? $("fSendWatch").checked : true;
       const item = {
@@ -4898,7 +4903,7 @@
     function applyM11AppActions(appActions) {
       const result = {
         badges: [], deletedCount: 0, deletedTitles: [], hadDeleteAction: false, failedDeletes: [],
-        hadEditAction: false, editedCount: 0, editedDetails: [], failedEdits: [],
+        hadEditAction: false, editedCount: 0, editedDetails: [], failedEdits: [], needMoreEditInfo: [],
         clearChatAfter: false
       };
       if (!Array.isArray(appActions) || !appActions.length) return result;
@@ -4992,11 +4997,23 @@
               p.hasAlarm = false;
               p.times = [];
               changes.push("Saatsiz (Alarm kapalı)");
-            } else if (Array.isArray(act.times) && act.times.length) {
-              p.times = act.times;
-              p.hasAlarm = true;
-              p.done = false;
-              changes.push(`Saat: ${p.times.join(", ")}`);
+            } else {
+              let nextTimes = Array.isArray(act.times) ? act.times.filter(Boolean) : [];
+              if (!nextTimes.length && typeof act.time === "string" && act.time.trim()) {
+                const rawT = act.time.trim().replace(".", ":");
+                if (/^([01]?\d|2[0-3]):[0-5]\d$/.test(rawT)) {
+                  const [hh, mm] = rawT.split(":");
+                  nextTimes = [`${hh.padStart(2, "0")}:${mm}`];
+                } else if (/^([01]?\d|2[0-3])$/.test(rawT)) {
+                  nextTimes = [`${rawT.padStart(2, "0")}:00`];
+                }
+              }
+              if (nextTimes.length) {
+                p.times = nextTimes;
+                p.hasAlarm = true;
+                p.done = false;
+                changes.push(`Saat: ${p.times.join(", ")}`);
+              }
             }
             if (act.repeat && ["once", "daily", "weekdays", "custom"].includes(act.repeat)) {
               p.repeat = act.repeat;
@@ -5034,17 +5051,24 @@
                 changes.push("Oto silme kapalı");
               }
             }
-            if (typeof act.done === "boolean") p.done = act.done;
-            syncNativeAlarm(p);
+            if (typeof act.done === "boolean") {
+              p.done = act.done;
+              changes.push(act.done ? "Tamamlandı" : "Yeniden açıldı");
+            }
             rememberLastAddedPlans([p.id]);
-            changed = true;
-            result.editedCount++;
-            const whenStr = p.hasAlarm && p.times && p.times.length ? `${p.date} · ${p.times.join(",")}` : `${p.date} · Saatsiz`;
-            const detailLine = prevTitle !== p.title
-              ? `✏️ "${prevTitle}" → "${p.title}" olarak güncellendi (${whenStr}${changes.length ? " · " + changes.join(", ") : ""}).`
-              : `✏️ "${p.title}" hatırlatması güncellendi (${whenStr}${changes.length ? " · " + changes.join(", ") : ""}).`;
-            result.editedDetails.push(detailLine);
-            result.badges.push(`✏️ ${p.title} · ${whenStr}`);
+            if (changes.length === 0) {
+              result.needMoreEditInfo.push(`⏰ "${p.title}" hatırlatmasının yeni saatini kaç yapayım? (Örn: "18:00" veya "akşam 8" yazabilir/söyleyebilirsin!)`);
+            } else {
+              syncNativeAlarm(p);
+              changed = true;
+              result.editedCount++;
+              const whenStr = p.hasAlarm && p.times && p.times.length ? `${p.date} · ${p.times.join(",")}` : `${p.date} · Saatsiz`;
+              const detailLine = prevTitle !== p.title
+                ? `✏️ "${prevTitle}" → "${p.title}" olarak güncellendi (${whenStr} · ${changes.join(", ")}).`
+                : `✏️ "${p.title}" hatırlatması güncellendi (${whenStr} · ${changes.join(", ")}).`;
+              result.editedDetails.push(detailLine);
+              result.badges.push(`✏️ ${p.title} · ${whenStr}`);
+            }
           } else {
             result.failedEdits.push(String(act.target || act.matchDate || "hatırlatma").trim());
           }
@@ -5943,6 +5967,8 @@
             replyText = appRes.editedDetails.join("\n");
           }
           say(appRes.editedCount === 1 ? "✏️ Hatırlatma güncellendi!" : `✏️ ${appRes.editedCount} hatırlatma güncellendi!`);
+        } else if (appRes.needMoreEditInfo && appRes.needMoreEditInfo.length > 0 && added.length === 0) {
+          replyText = appRes.needMoreEditInfo.join("\n");
         } else if (appRes.failedEdits.length > 0 && added.length === 0) {
           if (plans.length === 0) {
             replyText = "ℹ️ Düzenlenecek kayıtlı bir hatırlatman yok. Önce yeni bir hatırlatma ekleyebilirsin!";

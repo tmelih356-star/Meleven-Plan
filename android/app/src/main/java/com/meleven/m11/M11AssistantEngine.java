@@ -160,6 +160,7 @@ public class M11AssistantEngine {
             }
 
             // 2) Unbreakable Native Turkish NLU Fallback
+            JSONArray chatHistory = appCtx.optJSONArray("history");
             if (decision == null) {
                 decision = runDeterministicTurkishNlu(ctx, msg, plansList);
                 aiSource = online ? "M11 Akıllı Motor" : "M11 Çevrimdışı";
@@ -167,7 +168,7 @@ public class M11AssistantEngine {
 
             // 3) Normalize legacy single tool/plansToAdd + multi-action array into unified actions list
             JSONArray actions = normalizeActions(decision);
-            actions = enforceMissedIntentActions(msg, actions, usedNativeGoogleSearch, online, plansList);
+            actions = enforceMissedIntentActions(msg, actions, usedNativeGoogleSearch, online, plansList, chatHistory);
 
             // 4) Execute EVERY requested action (multi-action supported!)
             JSONArray plansToAdd = new JSONArray();
@@ -1230,7 +1231,7 @@ public class M11AssistantEngine {
     }
 
     private static final Pattern EDIT_VERB_PAT = Pattern.compile(
-            "(?:^|[^a-z])(duzelt\\w*|degistir\\w*|duzenle\\w*|guncelle\\w*|ertele\\w*|otele\\w*|tasi\\w*|kaydir\\w*|yeniden\\s+adlandir\\w*|adlandir\\w*|isimlendir\\w*)");
+            "(?:^|[^a-z])(duzelt\\w*|de[g]?i[s]+[a-z]*|duzenle\\w*|guncelle\\w*|ertele\\w*|otele\\w*|tasi\\w*|kaydir\\w*|ayarla\\w*|yeniden\\s+adlandir\\w*|adlandir\\w*|isimlendir\\w*)");
 
     private static class DateMatch {
         String iso;
@@ -1492,7 +1493,7 @@ public class M11AssistantEngine {
         }
 
         boolean hasEditVerb = EDIT_VERB_PAT.matcher(low).find();
-        boolean hasPossessiveAttr = (low.contains("saatini") || low.contains("saati ") || low.contains("tarihini")
+        boolean hasPossessiveAttr = (Pattern.compile("\\bsaati(?:ni)?\\b").matcher(low).find() || low.contains("tarihini")
                 || low.contains("gununu") || low.contains("adini ") || low.contains("ismini ")
                 || low.contains("basligini") || low.contains("notunu") || low.contains("notuna")
                 || low.contains("alarmini") || low.contains("alarmi ") || low.contains("tekrarini")
@@ -1940,7 +1941,57 @@ public class M11AssistantEngine {
         }
     }
 
-    private static JSONArray enforceMissedIntentActions(String msg, JSONArray actions, boolean usedNativeGoogleSearch, boolean online, JSONArray plansList) {
+    private static JSONObject inferFollowUpTimeEdit(String msg, JSONArray plansList, JSONArray history) {
+        try {
+            if (history == null || history.length() == 0) return null;
+            String prevAi = "";
+            for (int i = history.length() - 1; i >= 0; i--) {
+                JSONObject h = history.optJSONObject(i);
+                if (h != null && !"user".equals(h.optString("role"))) {
+                    prevAi = h.optString("text", "");
+                    break;
+                }
+            }
+            String pLow = foldTr(prevAi);
+            boolean prevAskedTime = pLow.contains("saat kac") || pLow.contains("yeni saat") || pLow.contains("hangi saat")
+                    || pLow.contains("saati kac") || pLow.contains("saatini kac") || pLow.contains("kaca al") || pLow.contains("kac yapayim");
+            if (!prevAskedTime) return null;
+
+            String low = foldTr(msg).trim();
+            if (isDeleteOrClearVerb(low) || mentionsEmailIntent(low) || low.length() > 48) return null;
+
+            List<String> times = extractTurkishTimes(msg, Calendar.getInstance());
+            if (times.isEmpty()) {
+                // Accept bare hour answer like "18" or "8" or "akşam 8"
+                String norm = normalizeSpokenTurkishNumbersForTime(low);
+                Matcher mb = Pattern.compile("^\\s*(?:saat\\s+)?([01]?\\d|2[0-3])(?:\\s*[:.\\s]\\s*([0-5]\\d))?\\s*(?:olsun|yap|yapalim)?\\s*$").matcher(norm);
+                if (mb.find()) {
+                    int h = adjustHourForTurkishPeriod(Integer.parseInt(mb.group(1)), detectTurkishDayPeriod(norm));
+                    int m = mb.group(2) != null ? Integer.parseInt(mb.group(2)) : 0;
+                    times.add(String.format(Locale.ROOT, "%02d:%02d", h, m));
+                }
+            }
+            if (times.isEmpty()) return null;
+
+            JSONObject act = new JSONObject().put("type", "EDIT_PLAN");
+            JSONObject matchedPrev = findExistingPlanInMessage(prevAi, plansList, "");
+            if (matchedPrev != null) {
+                act.put("scope", "match");
+                act.put("target", matchedPrev.optString("id", matchedPrev.optString("title", "")));
+            } else {
+                act.put("scope", "last_added");
+                act.put("target", "");
+            }
+            JSONArray ts = new JSONArray();
+            for (String t : times) ts.put(t);
+            act.put("times", ts);
+            return act;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static JSONArray enforceMissedIntentActions(String msg, JSONArray actions, boolean usedNativeGoogleSearch, boolean online, JSONArray plansList, JSONArray history) {
         String low = foldTr(msg);
         try {
             if (mentionsEmailIntent(low)
@@ -2045,7 +2096,15 @@ public class M11AssistantEngine {
                 }
             }
 
-            // CRITICAL GUARD 2b: Existing reminder editing ("Melih hatırlatmasını akşam 8 yap", "Melih'in adını Ahmet yap", "6 Ocak'taki hatırlatmayı 10 Ocak'a al", "not ekle", "her gün yap", "alarmını kapat")
+            // CRITICAL GUARD 2b: Existing reminder editing ("Melih hatırlatmasını akşam 8 yap", "saati 18 değiştir", "Melih'in adını Ahmet yap", "6 Ocak'taki hatırlatmayı 10 Ocak'a al", "not ekle", "her gün yap", "alarmını kapat")
+            if (!hasActionType(actions, "EDIT_PLAN", "RESCHEDULE_PLAN", "DELETE_PLAN", "CLEAR_PLANS")) {
+                JSONObject followUpEdit = inferFollowUpTimeEdit(msg, plansList, history);
+                if (followUpEdit != null) {
+                    JSONArray cleaned = new JSONArray();
+                    cleaned.put(followUpEdit);
+                    actions = cleaned;
+                }
+            }
             if (isPlanEditIntent(msg, low, plansList) && !hasActionType(actions, "DELETE_PLAN", "CLEAR_PLANS", "REMOVE_MISSION", "CHANGE_THEME", "SET_APP_PREF", "CHECK_UPDATE", "UNDO_DELETE")) {
                 if (hasActionType(actions, "EDIT_PLAN", "RESCHEDULE_PLAN")) {
                     // Strip any mistaken duplicate ADD_PLAN / WEB_SEARCH / OPEN_COMPOSER when editing an existing reminder!
@@ -4110,8 +4169,8 @@ public class M11AssistantEngine {
         for (String[] pair : TR_SPOKEN_HOURS) {
             String word = pair[0];
             String num = pair[1];
-            // Convert spoken Turkish number words when preceded by a time/period keyword (e.g. "aksam sekizde" -> "aksam 8de")
-            s = s.replaceAll("((?:ogleden\\s+sonra|sabah|oglen|ikindi|aksam|gece|saat)\\s+)" + word + "(?=$|\\s|['’]?(?:da|de|ta|te|a|e)\\b)", "$1" + num);
+            // Convert spoken Turkish number words when preceded by a time/period keyword (e.g. "aksam sekizde", "saatini dokuza", "saati sekiz yap")
+            s = s.replaceAll("((?:ogleden\\s+sonra|sabah|oglen|ikindi|aksam|gece|saatini|saati|saat)\\s+)" + word + "(?=$|\\s|['’]?(?:da|de|ta|te|ya|ye|a|e)\\b)", "$1" + num);
             // Also handle "sekiz bucuk" / "dokuz ceyrek"
             s = s.replaceAll("\\b" + word + "(?=\\s+(?:bucuk|ceyrek))", num);
         }
@@ -4172,10 +4231,10 @@ public class M11AssistantEngine {
         }
 
         // 2) Full Turkish clock matcher handling ALL orders:
-        //    "akşam 8", "akşam saat 8", "akşam 8:30", "akşam saat 8 buçuk", "sabah 7'de",
-        //    "sabah saat 9 çeyrek geçe", "8 akşam", "saat 9 akşam", "19:45", "öğleden sonra 3"
+        //    "akşam 8", "akşam saat 8", "saatini 18 yap", "saati 15.00 değiştir", "saatini 14 30 yap",
+        //    "akşam 8:30", "akşam saat 8 buçuk", "sabah 7'de", "18'e al", "20'ye çek", "19:45", "öğleden sonra 3"
         Pattern clockPat = Pattern.compile(
-                "(?:\\b(ogleden\\s+sonra|sabah|oglen|ikindi|aksam|gece)(?:ki)?\\s+)?(?:\\b(saat)\\s+)?\\b([01]?\\d|2[0-3])(?:([:.])([0-5]\\d)|\\s*(bucuk|ceyrek\\s+gece|ceyrek\\s+kala))?(?:['’]?(da|de|ta|te))?(?:\\s+(ogleden\\s+sonra|sabah|oglen|ikindi|aksam|gece)\\b)?"
+                "(?:\\b(ogleden\\s+sonra|sabah|oglen|ikindi|aksam|gece)(?:ki)?\\s+)?(?:\\b(saatini|saati|saat)\\s+)?\\b(2[0-3]|[01]?\\d)(?!\\d)(?:([:.])([0-5]\\d)|\\s*(bucuk|ceyrek\\s+gece|ceyrek\\s+kala))?(?:['’]?(da|de|ta|te|ya|ye|a|e))?(?:\\s+(ogleden\\s+sonra|sabah|oglen|ikindi|aksam|gece)\\b)?"
         );
         Matcher m = clockPat.matcher(low);
         Set<String> seen = new HashSet<>();
@@ -4186,27 +4245,33 @@ public class M11AssistantEngine {
             String sep = m.group(4);
             String mStr = m.group(5);
             String frac = m.group(6);
-            String locative = m.group(7);
+            String suffix = m.group(7);
             String postPeriod = m.group(8);
+
+            int afterIdx = m.end();
+            String tail = afterIdx < low.length() ? low.substring(afterIdx).trim() : "";
+            boolean followedByDateOrDurUnit = tail.matches("^(ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik|gun|hafta|dk|dakika|yil)\\b.*");
+            if (saatKw == null && sep == null && frac == null && followedByDateOrDurUnit) {
+                continue;
+            }
 
             boolean hasStrongClockSignal = (prePeriod != null) || (saatKw != null) || (":".equals(sep))
                     || (frac != null) || (postPeriod != null);
             if (!hasStrongClockSignal) {
-                // Only accept "10.30" if it doesn't look like a date ("10.02") — i.e., minute > 12 or locative present without year
                 if (".".equals(sep) && mStr != null) {
+                    int hVal = Integer.parseInt(hStr);
                     int mVal = Integer.parseInt(mStr);
-                    if (mVal <= 12) continue;
+                    // ".00" is NEVER a month (months are 01..12)! And if not followed by year (e.g. .2027), accept >12 min or hour>=13 with edit/clock context
+                    boolean followedByYear = tail.startsWith(".20") || tail.startsWith("/20") || tail.startsWith("-20");
+                    if (followedByYear) continue;
+                    if (mVal != 0 && mVal <= 12 && hVal <= 31 && !low.contains("saat")) continue;
+                } else if (suffix != null && (suffix.equals("a") || suffix.equals("e") || suffix.equals("ya") || suffix.equals("ye"))
+                        && (low.contains("al") || low.contains("cek") || low.contains("degistir") || low.contains("deistir") || low.contains("duzelt") || low.contains("saat"))) {
+                    // e.g. "Melih'i 18'e al", "saatini 20'ye çek", "8'e değiştir"
+                    if (followedByDateOrDurUnit) continue;
                 } else {
                     continue;
                 }
-            }
-
-            // Avoid eating day number of "15 ocak" when matched only by locative
-            int afterIdx = m.end();
-            String tail = afterIdx < low.length() ? low.substring(afterIdx).trim() : "";
-            if (saatKw == null && sep == null && frac == null && prePeriod == null && postPeriod == null) continue;
-            if (saatKw == null && sep == null && frac == null && tail.matches("^(ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik|gun|hafta|dk|dakika|yil)\\b.*")) {
-                continue;
             }
 
             int h = Integer.parseInt(hStr);
@@ -4220,6 +4285,12 @@ public class M11AssistantEngine {
                     h = (h + 23) % 24;
                     min = 45;
                 }
+            } else if ((saatKw != null || prePeriod != null) && suffix == null) {
+                // Handle voice-recognized space-separated minutes ("saati 14 30 yap", "akşam 8 30")
+                Matcher mSpMin = Pattern.compile("^([0-5]\\d)(?!\\s*(?:ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik|gun|hafta|dk|dakika|yil))\\b").matcher(tail);
+                if (mSpMin.find()) {
+                    min = Integer.parseInt(mSpMin.group(1));
+                }
             }
 
             String effPeriod = prePeriod != null ? prePeriod.replaceAll("\\s+", "_")
@@ -4229,6 +4300,18 @@ public class M11AssistantEngine {
             if (h >= 0 && h <= 23 && min >= 0 && min <= 59) {
                 String hm = String.format(Locale.ROOT, "%02d:%02d", h, min);
                 if (seen.add(hm)) times.add(hm);
+            }
+        }
+
+        // 2b) Fallback for reordered edit phrases like "saati değiştir 18", "saatini 20 olarak değiştir", "saati deiştişr 15 30"
+        if (times.isEmpty() && (low.contains("saat") || EDIT_VERB_PAT.matcher(low).find())) {
+            Matcher mLate = Pattern.compile("\\b(?:saatini|saati|saat)\\s+(?:de[g]?i[s]+[a-z]*|duzelt\\w*|duzenle\\w*|guncelle\\w*|ayarla\\w*|olarak|yeni|lutfen|yap\\w*|\\s)*\\b(2[0-3]|[01]?\\d)(?!\\d)(?:\\s*[:.\\s]\\s*([0-5]\\d))?(?:['’]?(?:da|de|ta|te|ya|ye|a|e))?(?!\\s*(?:ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik|gun|hafta|dk|dakika|yil))\\b").matcher(low);
+            if (mLate.find()) {
+                int h = adjustHourForTurkishPeriod(Integer.parseInt(mLate.group(1)), globalPeriod);
+                int min = mLate.group(2) != null ? Integer.parseInt(mLate.group(2)) : 0;
+                if (h >= 0 && h <= 23 && min >= 0 && min <= 59) {
+                    times.add(String.format(Locale.ROOT, "%02d:%02d", h, min));
+                }
             }
         }
 
@@ -4398,6 +4481,10 @@ public class M11AssistantEngine {
                         int m = Integer.parseInt(sp[1]);
                         if (!period.isEmpty()) h = adjustHourForTurkishPeriod(h, period);
                         fixedTs.put(String.format(Locale.ROOT, "%02d:%02d", h, m));
+                    } else if (hm.matches("^([01]?\\d|2[0-3])$")) {
+                        int h = Integer.parseInt(hm);
+                        if (!period.isEmpty()) h = adjustHourForTurkishPeriod(h, period);
+                        fixedTs.put(String.format(Locale.ROOT, "%02d:00", h));
                     }
                 }
             }

@@ -56,30 +56,29 @@ jobs:
       - name: Prepare Release Files
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v38.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v39.apk
           cp android/app/build/outputs/apk/release/app-release.apk dist/Meleven-Plan.apk
-          (cd dist && zip -9 MelevenPlan-v38-APK.zip MelevenPlan-v38.apk)
+          (cd dist && zip -9 MelevenPlan-v39-APK.zip MelevenPlan-v39.apk)
           ls -lh dist/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Meleven-Plan-v38.0-APK
+          name: Meleven-Plan-v39.0-APK
           path: dist/
 
-      - name: Publish Clean v38.0 GitHub Release
+      - name: Publish Clean v39.0 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v38.0
-          name: Meleven Plan v38.0 — Android APK (E-Posta Takibi + M11 Stüdyo UI + Gerçek Maç Saatleri + Evrensel Oto Silme)
+          tag_name: v39.0
+          name: Meleven Plan v39.0 — Android APK (Düzenlemede Saat Değiştirme Düzeltmesi)
           body: |
-            ## Meleven Plan v38.0 — E-Posta Görevleri, Yeni M11 Stüdyo, Gerçek Saatler & Evrensel Otomatik Silme
-            - **📧 AI E-Posta Takip Görevi (`TRACK_EMAIL`):** *"Trendyol'dan mail gelince bildir"*, *"Önemli e-postaları takip et"* veya Görevler → `📧 E-Posta` sekmesinden gelen mailleri otonom görev olarak takip edebilirsiniz (telefon + akıllı saat bildirimi!).
-            - **🎙️ Modern M11 AI Stüdyo & Alt Konuşma Butonu:** Üstteki sıkışık butonlar kaldırıldı; başparmağınızın hemen altında parlayan **🎙️ Konuş** butonu ve yeni sade sohbet/görev arayüzü eklendi.
-            - **⚽ Tüm Kulvarlar + Gerçek Açıklanan Saatler (23:00 Hatası Bitti!):** *"Beşiktaş maçlarını takip et"* dediğinizde Süper Lig + UEFA Avrupa + Kupa tüm yaklaşan maçları (40 maça kadar) gerçek açıklanan saatleriyle çeker; saati henüz açıklanmayan (TBD) maçlara asla sahte `23:00` koymaz, açıklanınca otomatik günceller! *"Sadece lig"*, *"Sadece Avrupa"*, *"Sadece kupa"* filtreleri desteklenir.
-            - **⏳ Evrensel Esnek Otomatik Silme (AI + Manuel — Her Şey İçin):** İster yapay zekaya *"süresi geçtikten 2 saat sonra sil"* / *"1 gün sonra sil"* deyin, ister manuel `+` ekranından `Anında / +1 sa / +3 sa / +1 gün / +3 gün / Özel (dk/saat/gün)` seçin — maçlar, sınavlar, diziler, etkinlikler ve tüm kişisel hatırlatmalar için geçerli!
+            ## Meleven Plan v39.0 — Düzenlemede Saat Değiştirme %100 Düzeltildi
+            - **Her Türlü Saat Değiştirme Komutu Çalışır:** *"saatini 18 yap"*, *"saati 15.00 değiştir"*, *"saati 14 30 yap"*, *"saatini dokuz buçuk yap"*, *"Melih'i 20'ye al"*, *"saati değiştir 18"* ve *"değiştir"* yazım hataları (`deiştişr`) artık eksiksiz algılanır!
+            - **2 Adımlı Doğal Sohbet:** Önce *"Melih'in saatini değiştir"* deyip ardından sadece *"18"* veya *"akşam 8"* yazdığınızda/söylediğinizde M11 doğrudan o hatırlatmanın saatini günceller.
+            - **Manuel Kayıt Güvencesi:** `+ / ✎` ekranında çark kaydırılırken anında Kaydet'e basılsa bile seçili saat kesin kaydedilir.
           files: |
-            dist/MelevenPlan-v38.apk
-            dist/MelevenPlan-v38-APK.zip
+            dist/MelevenPlan-v39.apk
+            dist/MelevenPlan-v39-APK.zip
             dist/Meleven-Plan.apk
           make_latest: true

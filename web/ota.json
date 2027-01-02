@@ -1,8 +1,8 @@
 {
-  "uiVersion": "38.0.0",
-  "minApkCode": 380,
-  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v38.0/MelevenPlan-v38.apk",
-  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v38.0",
+  "uiVersion": "39.0.0",
+  "minApkCode": 390,
+  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v39.0/MelevenPlan-v39.apk",
+  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v39.0",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v38.0: E-Posta Takip Görevi, baştan tasarlanmış M11 AI Stüdyo & alt tek-dokunuş konuşma butonu, tüm kulvarlı & gerçek saatli (23:00 hatasız!) maç/etkinlik takibi ve hem AI hem manuel esnek otomatik silme süresi!"
+  "notes": "Meleven Plan v39.0: Düzenlemede saat değiştirme tamamen düzeltildi! 'saati 18 yap', 'saatini 15.00 değiştir', 'saati 14 30 yap', '20 ye al' ve 2 adımlı ('saati değiştir' -> '18:00') komutlar %100 hatasız çalışır."
 }
