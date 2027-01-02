@@ -1,8 +1,8 @@
 {
-  "uiVersion": "45.0.0",
+  "uiVersion": "45.1.0",
   "minApkCode": 450,
   "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v45.0/MelevenPlan-v45.apk",
   "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v45.0",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v45.0: Eski hiçbir komutu bozmadan 115+ yeni günlük hayat ve uygulama içi M11 AI komutu eklendi! Sabah/akşam/ders/spor rutin şablonları, su-kilo-ilaç-uyku takibi, bütçe-harcama-borç-KDV-taksit-yakıt hesapları, alışveriş-not-park yeri-izleme/okuma listeleri, alışkanlık zinciri-günlük-ruh hali, canlı namaz vakitleri, dünya saatleri, şifre/TC/IBAN/mors/roma araçları ve 81 il plaka/acil rehber!"
+  "notes": "Meleven Plan v45.1 (Sessiz Anında Güncelleme): Takvim şeridi artık tıklamadan parmağınla sağa-sola akıcı şekilde kaydırılabilir! Ay geçiş ayraçları, kaydırırken canlı güncellenen ay başlığı, sonsuz ileri/geri genişleme ve kaydırılabilir aylık takvim eklendi."
 }

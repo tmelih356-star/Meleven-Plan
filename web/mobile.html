@@ -214,10 +214,27 @@
     }
     .mcal-cell .dot { width: 4px; height: 4px; border-radius: 50%; margin: 2px auto 0; background: transparent; }
     .mcal-cell.has-plan .dot { background: var(--accent); }
-    .day-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 12px; touch-action: pan-y; }
+    .day-strip {
+      display: flex; align-items: stretch; gap: 6px; margin-bottom: 12px;
+      overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch;
+      scroll-snap-type: x proximity; padding: 2px 2px 5px;
+      scrollbar-width: none;
+    }
+    .day-strip::-webkit-scrollbar { display: none; }
     .day-cell {
-      min-width: 0; padding: 8px 1px; border-radius: 14px; text-align: center; cursor: pointer;
-      background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border); transition: 0.16s;
+      flex: 0 0 49px; padding: 8px 2px; border-radius: 14px; text-align: center; cursor: pointer;
+      background: rgba(255, 255, 255, 0.035); border: 1px solid var(--border);
+      transition: background 0.16s, border-color 0.16s, transform 0.12s;
+      scroll-snap-align: start; user-select: none;
+    }
+    .day-cell:active { transform: scale(0.94); }
+    .day-cell.today-mark:not(.active) { border-color: rgba(var(--accent-rgb), 0.44); }
+    .day-cell.today-mark:not(.active) .dn { color: var(--accent-2); }
+    .day-month-sep {
+      flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 0 8px; border-radius: 12px; font-size: 9.5px; font-weight: 900; letter-spacing: 0.4px;
+      color: var(--amber); background: rgba(var(--accent-rgb), 0.11);
+      border: 1px dashed rgba(var(--accent-rgb), 0.36); user-select: none;
     }
     .day-cell .dn { font-size: 9.5px; font-weight: 800; color: var(--muted); }
     .day-cell .dd { font-size: 14px; font-weight: 900; margin-top: 2px; color: var(--text); }
@@ -999,10 +1016,8 @@
     </div>
 
     <div class="cal-nav">
-      <button class="cal-nav-btn" type="button" onclick="shiftWeek(-7)" title="Önceki hafta">‹</button>
       <button id="calMonthBtn" class="cal-month-btn" type="button" onclick="toggleMonthCalendar()">📅 Takvim ▾</button>
-      <button id="btnJumpToday" class="btn hidden" type="button" style="padding:5px 9px;font-size:10.5px;" onclick="jumpToToday()">Bugün</button>
-      <button class="cal-nav-btn" type="button" onclick="shiftWeek(7)" title="Sonraki hafta">›</button>
+      <button id="btnJumpToday" class="btn hidden" type="button" style="padding:5px 10px;font-size:10.5px;white-space:nowrap;" onclick="jumpToToday()">Bugün</button>
     </div>
     <div id="monthCalWrap" class="month-cal-card hidden">
       <div class="mcal-head">
@@ -3480,27 +3495,47 @@
       return `${Math.floor(h / 24)} gün sonra`;
     }
     const MONTHS_TR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
-    let weekOffsetDays = 0, calMonthOpen = false;
+    let calMonthOpen = false;
     let calViewYear = new Date().getFullYear(), calViewMonth = new Date().getMonth();
+    let stripStartOffset = -30, stripEndOffset = 120;
+    let stripNeedsScrollToSelected = true, stripInitialPainted = false, stripExpanding = false;
+
+    function diffDaysFromToday(ds) {
+      const now = new Date();
+      const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const parts = String(ds || "").split("-").map(Number);
+      if (parts.length !== 3 || isNaN(parts[0])) return 0;
+      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      return Math.round((d.getTime() - todayMid.getTime()) / 86400000);
+    }
+
+    function ensureDateInStripRange(ds) {
+      const diff = diffDaysFromToday(ds);
+      if (diff < stripStartOffset + 7) stripStartOffset = diff - 30;
+      if (diff > stripEndOffset - 7) stripEndOffset = diff + 60;
+    }
 
     function shiftWeek(deltaDays) {
-      weekOffsetDays += deltaDays;
-      const now = new Date();
-      const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + weekOffsetDays);
+      const parts = selectedDate.split("-").map(Number);
+      const base = parts.length === 3 ? new Date(parts[0], parts[1] - 1, parts[2]) : new Date();
+      const target = new Date(base.getFullYear(), base.getMonth(), base.getDate() + deltaDays);
       selectedDate = isoOf(target);
       calViewYear = target.getFullYear();
       calViewMonth = target.getMonth();
+      ensureDateInStripRange(selectedDate);
+      stripNeedsScrollToSelected = true;
       renderToday();
     }
 
     function jumpToToday() {
       const now = new Date();
-      weekOffsetDays = 0;
       selectedDate = isoOf(now);
       calViewYear = now.getFullYear();
       calViewMonth = now.getMonth();
       calMonthOpen = false;
       $("monthCalWrap")?.classList.add("hidden");
+      ensureDateInStripRange(selectedDate);
+      stripNeedsScrollToSelected = true;
       renderToday();
     }
 
@@ -3513,7 +3548,7 @@
       }
       $("monthCalWrap")?.classList.toggle("hidden", !calMonthOpen);
       if (calMonthOpen) renderMonthCalendar();
-      renderDayStrip();
+      updateCalHeaderFromVisible();
     }
 
     function shiftCalMonth(delta) {
@@ -3525,13 +3560,13 @@
 
     function pickMonthDate(ds) {
       selectedDate = ds;
-      const now = new Date();
-      const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       const parts = ds.split("-").map(Number);
-      const picked = new Date(parts[0], parts[1] - 1, parts[2]);
-      const diffDays = Math.round((picked.getTime() - todayMid.getTime()) / 86400000);
-      // Align 7-day strip cleanly onto the chosen week!
-      weekOffsetDays = Math.floor(diffDays / 7) * 7;
+      if (parts.length === 3 && !isNaN(parts[0])) {
+        calViewYear = parts[0];
+        calViewMonth = parts[1] - 1;
+      }
+      ensureDateInStripRange(ds);
+      stripNeedsScrollToSelected = true;
       calMonthOpen = false;
       $("monthCalWrap")?.classList.add("hidden");
       renderToday();
@@ -3567,34 +3602,87 @@
       grid.innerHTML = html;
     }
 
-    function renderDayStrip() {
-      const now = new Date();
+    function updateCalHeaderFromVisible() {
+      const strip = $("dayStrip");
       const tIso = todayIso();
-      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() + weekOffsetDays);
-      const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + weekOffsetDays + 6);
-
+      let yr = calViewYear, mo = calViewMonth;
+      let todayVisible = false;
+      if (strip && strip.children.length) {
+        const centerX = strip.scrollLeft + strip.clientWidth * 0.45;
+        let bestCell = null, bestDist = Infinity;
+        for (let i = 0; i < strip.children.length; i++) {
+          const el = strip.children[i];
+          if (!el.dataset || !el.dataset.date) continue;
+          const elMid = el.offsetLeft + el.offsetWidth / 2;
+          if (el.dataset.date === tIso && el.offsetLeft + el.offsetWidth > strip.scrollLeft && el.offsetLeft < strip.scrollLeft + strip.clientWidth) {
+            todayVisible = true;
+          }
+          const dist = Math.abs(elMid - centerX);
+          if (dist < bestDist) { bestDist = dist; bestCell = el; }
+        }
+        if (bestCell && bestCell.dataset.ym) {
+          const [y, m] = bestCell.dataset.ym.split("-").map(Number);
+          if (!isNaN(y) && !isNaN(m)) { yr = y; mo = m; }
+        }
+      }
       if ($("calMonthBtn")) {
-        const mLbl = start.getMonth() === end.getMonth()
-          ? `${MONTHS_TR[start.getMonth()]} ${start.getFullYear()}`
-          : `${MONTHS_TR[start.getMonth()].slice(0, 3)}–${MONTHS_TR[end.getMonth()].slice(0, 3)} ${end.getFullYear()}`;
-        $("calMonthBtn").textContent = `📅 ${mLbl} ${calMonthOpen ? "▴" : "▾"}`;
+        $("calMonthBtn").textContent = `📅 ${MONTHS_TR[mo]} ${yr} ${calMonthOpen ? "▴" : "▾"}`;
       }
       if ($("btnJumpToday")) {
-        $("btnJumpToday").classList.toggle("hidden", weekOffsetDays === 0 && selectedDate === tIso);
+        $("btnJumpToday").classList.toggle("hidden", selectedDate === tIso && todayVisible);
       }
+    }
+
+    function renderDayStrip() {
+      const strip = $("dayStrip");
+      if (!strip) return;
+      ensureDateInStripRange(selectedDate);
+      const prevScroll = strip.scrollLeft;
+      const now = new Date();
+      const tIso = todayIso();
 
       let html = "";
-      for (let i = 0; i < 7; i++) {
-        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + weekOffsetDays + i);
+      for (let off = stripStartOffset; off <= stripEndOffset; off++) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + off);
         const ds = isoOf(d);
+        if (off > stripStartOffset && d.getDate() === 1) {
+          html += `<div class="day-month-sep"><span>${MONTHS_TR[d.getMonth()].slice(0, 3).toUpperCase()}</span><span style="opacity:0.65;font-size:8.5px;">${String(d.getFullYear()).slice(-2)}</span></div>`;
+        }
         const has = plans.some(p => !p.done && planOccursOn(p, ds));
-        const topLbl = ds === tIso ? "Bugün" : DAY_SHORT[d.getDay()];
-        html += `<div class="day-cell ${ds === selectedDate ? "active" : ""} ${has ? "has-plan" : ""}" onclick="selectDate('${ds}')"><div class="dn">${topLbl}</div><div class="dd">${d.getDate()}</div><div class="dot"></div></div>`;
+        const isToday = ds === tIso;
+        const topLbl = isToday ? "Bugün" : DAY_SHORT[d.getDay()];
+        html += `<div class="day-cell ${ds === selectedDate ? "active" : ""} ${isToday ? "today-mark" : ""} ${has ? "has-plan" : ""}" data-date="${ds}" data-ym="${d.getFullYear()}-${d.getMonth()}" onclick="selectDate('${ds}')"><div class="dn">${topLbl}</div><div class="dd">${d.getDate()}</div><div class="dot"></div></div>`;
       }
-      $("dayStrip").innerHTML = html;
+      strip.innerHTML = html;
+
+      if (stripNeedsScrollToSelected) {
+        stripNeedsScrollToSelected = false;
+        const targetEl = strip.querySelector(`.day-cell[data-date="${selectedDate}"]`);
+        if (targetEl) {
+          const desired = Math.max(0, targetEl.offsetLeft - (strip.clientWidth - targetEl.offsetWidth) / 2);
+          try {
+            strip.scrollTo({ left: desired, behavior: stripInitialPainted ? "smooth" : "auto" });
+          } catch {
+            strip.scrollLeft = desired;
+          }
+          stripInitialPainted = true;
+        }
+      } else {
+        strip.scrollLeft = prevScroll;
+      }
+
+      updateCalHeaderFromVisible();
       if (calMonthOpen) renderMonthCalendar();
     }
-    function selectDate(ds) { selectedDate = ds; renderEverything(); }
+    function selectDate(ds) {
+      selectedDate = ds;
+      const parts = ds.split("-").map(Number);
+      if (parts.length === 3 && !isNaN(parts[0])) {
+        calViewYear = parts[0];
+        calViewMonth = parts[1] - 1;
+      }
+      renderEverything();
+    }
     function formatAutoDeleteLabel(mins) {
       if (mins === null || mins === undefined || mins < 0) return "Kapalı";
       if (mins === 0) return "Geçince anında";
@@ -4704,22 +4792,53 @@
     try { m11Messages = JSON.parse(localStorage.getItem(M11_CHAT_KEY) || "[]"); } catch { m11Messages = []; }
     window._m11Links = [];
 
-    // Swipe left/right on 7-day calendar strip to jump weeks effortlessly!
+    // Silky-smooth horizontal calendar scroll: live month header sync + infinite edge expansion + swipeable month grid!
     (function wireCalendarSwipe() {
       const strip = $("dayStrip");
-      if (!strip) return;
-      let sx = 0, sy = 0;
-      strip.addEventListener("touchstart", e => {
-        if (e.touches && e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
-      }, { passive: true });
-      strip.addEventListener("touchend", e => {
-        if (!e.changedTouches || !e.changedTouches.length) return;
-        const dx = e.changedTouches[0].clientX - sx;
-        const dy = e.changedTouches[0].clientY - sy;
-        if (Math.abs(dx) > 54 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-          shiftWeek(dx < 0 ? 7 : -7);
-        }
-      }, { passive: true });
+      if (strip) {
+        let rafPending = false;
+        strip.addEventListener("scroll", () => {
+          if (rafPending) return;
+          rafPending = true;
+          requestAnimationFrame(() => {
+            rafPending = false;
+            updateCalHeaderFromVisible();
+            if (stripExpanding) return;
+            const nearRight = strip.scrollWidth - (strip.scrollLeft + strip.clientWidth) < 180;
+            const nearLeft = strip.scrollLeft < 180;
+            if (nearRight && stripEndOffset < 730) {
+              stripExpanding = true;
+              stripEndOffset += 60;
+              renderDayStrip();
+              stripExpanding = false;
+            } else if (nearLeft && stripStartOffset > -365) {
+              stripExpanding = true;
+              const prevW = strip.scrollWidth;
+              const prevL = strip.scrollLeft;
+              stripStartOffset -= 30;
+              renderDayStrip();
+              const addedW = strip.scrollWidth - prevW;
+              strip.scrollLeft = prevL + addedW;
+              stripExpanding = false;
+            }
+          });
+        }, { passive: true });
+      }
+      const mgrid = $("mcalGrid");
+      if (mgrid) {
+        let sx = 0, sy = 0;
+        mgrid.addEventListener("touchstart", e => {
+          if (e.touches && e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
+        }, { passive: true });
+        mgrid.addEventListener("touchend", e => {
+          if (!e.changedTouches || !e.changedTouches.length) return;
+          const dx = e.changedTouches[0].clientX - sx;
+          const dy = e.changedTouches[0].clientY - sy;
+          if (Math.abs(dx) > 54 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+            shiftCalMonth(dx < 0 ? 1 : -1);
+          }
+        }, { passive: true });
+      }
     })();
 
     function saveM11Chat() {
