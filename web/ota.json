@@ -1,8 +1,8 @@
 {
-  "uiVersion": "44.0.0",
-  "minApkCode": 440,
-  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v44.0/MelevenPlan-v44.apk",
-  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v44.0",
+  "uiVersion": "45.0.0",
+  "minApkCode": 450,
+  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v45.0/MelevenPlan-v45.apk",
+  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v45.0",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v44.0: 'X hesabımı kontrol et', 'kontorol et', 'hesabımı kontrol et', 'hesabıma bak' ve takip soruları artık her durumda kaydedilen X hesabını doğrudan kontrol eder; canlı akış + oEmbed doğrulama + taze Gmail X bildirimleri + web/Gemini Search yedekleriyle hatasız çalışır!"
+  "notes": "Meleven Plan v45.0: Eski hiçbir komutu bozmadan 115+ yeni günlük hayat ve uygulama içi M11 AI komutu eklendi! Sabah/akşam/ders/spor rutin şablonları, su-kilo-ilaç-uyku takibi, bütçe-harcama-borç-KDV-taksit-yakıt hesapları, alışveriş-not-park yeri-izleme/okuma listeleri, alışkanlık zinciri-günlük-ruh hali, canlı namaz vakitleri, dünya saatleri, şifre/TC/IBAN/mors/roma araçları ve 81 il plaka/acil rehber!"
 }

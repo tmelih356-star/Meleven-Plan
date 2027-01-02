@@ -56,28 +56,33 @@ jobs:
       - name: Prepare Release Files
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v44.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v45.apk
           cp android/app/build/outputs/apk/release/app-release.apk dist/Meleven-Plan.apk
-          (cd dist && zip -9 MelevenPlan-v44-APK.zip MelevenPlan-v44.apk)
+          (cd dist && zip -9 MelevenPlan-v45-APK.zip MelevenPlan-v45.apk)
           ls -lh dist/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Meleven-Plan-v44.0-APK
+          name: Meleven-Plan-v45.0-APK
           path: dist/
 
-      - name: Publish Clean v44.0 GitHub Release
+      - name: Publish Clean v45.0 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v44.0
-          name: Meleven Plan v44.0 — Android APK (X Hesap Kontrolü & Canlı Bildirim Motoru Düzeltmesi)
+          tag_name: v45.0
+          name: Meleven Plan v45.0 — Android APK (115+ Yeni Günlük Hayat & Uygulama İçi M11 AI Komutu)
           body: |
-            ## Meleven Plan v44.0 — X Hesap Kontrolü Tam Düzeltmesi
-            - **Her Yazım & Takip Cümlesini Anlar:** *"X hesabımı kontrol et"*, *"x hesabımı kontorol et"*, *"x hesabıma bak"*, *"hesabımı kontrol et"*, veya X hesabını öğrettikten hemen sonra sadece *"kontrol et"* dediğinizde artık asla kullanıcı adınızı bozmaz ve doğrudan kayıtlı X hesabınızı kontrol eder!
-            - **Çok Kaynaklı Canlı Kontrol:** 12 dk akıllı önbellekli X canlı akışı + `oEmbed` profil doğrulaması + kendi hesabınız için bağlı Gmail'den taze X e-posta bildirim taraması + DuckDuckGo/Google News/Gemini Search yedekleriyle çok daha kararlı çalışır.
+            ## Meleven Plan v45.0 — 115+ Yeni Günlük Hayat Komutu (Sıfır Regresyon!)
+            - **📋 Uygulama İçi Plan Şablonları & Analiz:** Sabah/Akşam/Ders/Spor/Su/İlaç rutinleri, sıradaki planım, boş saatlerim, saatsiz/tekrarlayan/acil planlar, yarın yoğun muyum, hafta sonu planları, günü kapat.
+            - **💧 Sağlık, Su, Uyku & Nefes:** Kalıcı su/kilo/ilaç takibi, VKİ, BMR kalori, ideal kilo, 90 dk uyku döngüsü, 4-7-8 nefes egzersizi, adım→kalori, 20-20-20 göz molası.
+            - **💰 Bütçe, Harcama, Borç & Finans:** Kalıcı harcama/gelir/bütçe/borç-alacak defteri, KDV, indirim, hesap bölme & bahşiş, kredi taksiti, mevduat getirisi, yakıt, elektrik, maaş/saatlik hesaplayıcıları.
+            - **🛒 Listeler, Notlar & Park Yeri:** Alışveriş listesi, hızlı not defteri, arabayı nereye park ettim, izleme/okuma/valiz/kamp/hediye/link listeleri.
+            - **🔥 Alışkanlık Zinciri, Günlük & Ruh Hali:** Streak zinciri, günlük yaz/oku, mod takibi, şükür günlüğü, kişisel hedefler.
+            - **📅 Canlı Namaz Vakitleri, Tatiller & Dünya Saatleri:** Diyanet canlı namaz vakitleri, 35+ şehir dünya saati, geri sayım, yaş & burç, 2027 resmi tatilleri.
+            - **🔐 Araçlar & Rehber:** Güçlü şifre/PIN üretici, kelime sayacı, Mors, Roma, Binary/Hex, HEX↔RGB, TC & IBAN mod-97 doğrulama, veri/indirme süresi, 81 il plaka, ülke kodları, acil numaralar, yemek/film/kitap önerileri ve çay/makarna/fırın/çamaşır/şekerleme hızlı alarmları!
           files: |
-            dist/MelevenPlan-v44.apk
-            dist/MelevenPlan-v44-APK.zip
+            dist/MelevenPlan-v45.apk
+            dist/MelevenPlan-v45-APK.zip
             dist/Meleven-Plan.apk
           make_latest: true

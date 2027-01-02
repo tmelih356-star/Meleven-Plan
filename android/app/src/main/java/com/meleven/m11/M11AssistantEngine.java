@@ -162,13 +162,13 @@ public class M11AssistantEngine {
             // 2) Unbreakable Native Turkish NLU Fallback
             JSONArray chatHistory = appCtx.optJSONArray("history");
             if (decision == null) {
-                decision = runDeterministicTurkishNlu(ctx, msg, plansList);
+                decision = runDeterministicTurkishNlu(ctx, msg, plansList, appCtx);
                 aiSource = online ? "M11 Akıllı Motor" : "M11 Çevrimdışı";
             }
 
             // 3) Normalize legacy single tool/plansToAdd + multi-action array into unified actions list
             JSONArray actions = normalizeActions(decision);
-            actions = enforceMissedIntentActions(ctx, msg, actions, usedNativeGoogleSearch, online, plansList, chatHistory);
+            actions = enforceMissedIntentActions(ctx, msg, actions, usedNativeGoogleSearch, online, plansList, chatHistory, appCtx);
 
             // 4) Execute EVERY requested action (multi-action supported!)
             JSONArray plansToAdd = new JSONArray();
@@ -263,6 +263,15 @@ public class M11AssistantEngine {
                     }
                 } else if ("SHOW_COMMANDS_HELP".equals(type)) {
                     toolSummaries.add(buildCommandsHelpText());
+                    replaceReplyWithTool = true;
+                } else if ("LIFE_CMD".equals(type)) {
+                    String lRep = act.optString("reply", "").trim();
+                    if (!lRep.isEmpty()) toolSummaries.add(lRep);
+                    JSONArray lp = act.optJSONArray("plansToAdd");
+                    if (lp != null) {
+                        for (int k = 0; k < lp.length(); k++) plansToAdd.put(lp.optJSONObject(k));
+                    }
+                    appendLinks(links, act.optJSONArray("links"));
                     replaceReplyWithTool = true;
                 } else if ("SAVE_MEMORY".equals(type)) {
                     JSONObject mRes = executeSaveMemory(ctx,
@@ -2229,7 +2238,7 @@ public class M11AssistantEngine {
         }
     }
 
-    private static JSONArray enforceMissedIntentActions(Context ctx, String msg, JSONArray actions, boolean usedNativeGoogleSearch, boolean online, JSONArray plansList, JSONArray history) {
+    private static JSONArray enforceMissedIntentActions(Context ctx, String msg, JSONArray actions, boolean usedNativeGoogleSearch, boolean online, JSONArray plansList, JSONArray history, JSONObject appCtx) {
         String low = foldTr(msg);
         try {
             // CRITICAL GUARD 0: Personal Memory & Live X (Twitter) — NEVER confuse with reminders, generic news agenda, or plan deletion!
@@ -2312,7 +2321,7 @@ public class M11AssistantEngine {
             // CRITICAL GUARD 2: Plan deletion (including explicit date delete "6 ocaktaki bütün hatırlatmaları sil") & NEVER hallucinate ADD_PLAN!
             // NOTE: Sub-field deletes ("notunu sil", "alarmı kapat/kaldır", "tekrarı kaldır") are handled as EDIT_PLAN in Guard 2b, NOT whole-plan deletion!
             boolean subFieldDelete = isSubFieldDelete(low);
-            if (isDeleteIntent && !subFieldDelete && !mentionsEmailIntent(low) && !isMissionOnlyDelete(low)) {
+            if (isDeleteIntent && !subFieldDelete && !mentionsEmailIntent(low) && !isMissionOnlyDelete(low) && !M11LifeCommands.isLifeDeleteOrClear(low)) {
                 boolean explicitlyAlsoAdds = low.contains("yerine") || low.contains("ekle") || low.contains("olustur");
                 Calendar msgDateCal = Calendar.getInstance();
                 boolean msgHasDate = !isContextualPlanRef(low) && extractTurkishExplicitDate(msg, msgDateCal);
@@ -2486,9 +2495,25 @@ public class M11AssistantEngine {
                 }
             }
 
+            // NEW V45 EVERYDAY LIFE COMMANDS (115+ practical commands — isolated cleanly AFTER all core guards!)
+            boolean explicitAddReminder = low.contains("hatirlatma ekle") || low.contains("hatirlatma kur") || low.contains("hatirlatma olustur");
+            if (!explicitAddReminder && !hasActionType(actions, "EDIT_PLAN", "RESCHEDULE_PLAN", "DELETE_PLAN", "CLEAR_PLANS",
+                    "TRACK_TEAM", "TRACK_EMAIL", "TRACK_YOUTUBE", "TRACK_AGENDA", "GET_AGENDA", "TRACK_TOPIC",
+                    "CHECK_EMAILS", "SEARCH_EMAILS", "READ_EMAIL", "MARK_EMAIL_READ", "DELETE_EMAIL", "REMOVE_MISSION",
+                    "DUPLICATE_PLAN", "MOVE_OVERDUE", "LIST_TRASH", "DAILY_BRIEFING", "SEARCH_PLANS", "PLAN_STATS",
+                    "QUICK_TIMER", "LIVE_WEATHER", "LIVE_FINANCE", "QUICK_UTILITY", "SHOW_COMMANDS_HELP",
+                    "SAVE_MEMORY", "QUERY_MEMORY", "DELETE_MEMORY", "GET_X_TRENDS", "CHECK_X_ACCOUNT", "TRACK_X")) {
+                JSONObject lifeAct = M11LifeCommands.tryMatchAndExecute(ctx, msg, low, plansList, appCtx);
+                if (lifeAct != null) {
+                    JSONArray cleaned = new JSONArray();
+                    cleaned.put(lifeAct);
+                    actions = cleaned;
+                }
+            }
+
             // CRITICAL GUARD 3: ADD_PLAN reliability net — even if user omitted time, date, or title (e.g. "hatırlatma ekle", "Melih hatırlatma ekle"), ALWAYS add immediately!
             if (isReminderAddIntent(msg, low)
-                    && !hasActionType(actions, "ADD_PLAN", "TRACK_TEAM", "TRACK_EMAIL", "TRACK_YOUTUBE", "TRACK_TOPIC", "TRACK_AGENDA",
+                    && !hasActionType(actions, "ADD_PLAN", "LIFE_CMD", "TRACK_TEAM", "TRACK_EMAIL", "TRACK_YOUTUBE", "TRACK_TOPIC", "TRACK_AGENDA",
                     "GET_AGENDA", "EDIT_PLAN", "RESCHEDULE_PLAN", "COMPLETE_PLAN", "DELETE_PLAN", "CLEAR_PLANS",
                     "DUPLICATE_PLAN", "MOVE_OVERDUE", "LIST_TRASH", "DAILY_BRIEFING", "SEARCH_PLANS", "PLAN_STATS",
                     "QUICK_TIMER", "LIVE_WEATHER", "LIVE_FINANCE", "QUICK_UTILITY", "SHOW_COMMANDS_HELP",
@@ -4288,7 +4313,7 @@ public class M11AssistantEngine {
     }
 
     // ==================== DETERMINISTIC TURKISH NLU FALLBACK ====================
-    private static JSONObject runDeterministicTurkishNlu(Context ctx, String msg, JSONArray plansList) {
+    private static JSONObject runDeterministicTurkishNlu(Context ctx, String msg, JSONArray plansList, JSONObject appCtx) {
         JSONObject d = new JSONObject();
         JSONArray acts = new JSONArray();
         try {
@@ -4330,7 +4355,7 @@ public class M11AssistantEngine {
                 d.put("reply", "");
                 return d;
             }
-            if (isDeleteOrClearVerb(low)) {
+            if (isDeleteOrClearVerb(low) && !M11LifeCommands.isLifeDeleteOrClear(low)) {
                 JSONObject delPlanAct = inferPlanDeleteAction(msg);
                 if (delPlanAct != null) {
                     acts.put(delPlanAct);
@@ -4338,7 +4363,7 @@ public class M11AssistantEngine {
                     return d;
                 }
             }
-            if (ctxAppAct != null) {
+            if (ctxAppAct != null && !M11LifeCommands.isLifeDeleteOrClear(low)) {
                 acts.put(ctxAppAct);
                 d.put("reply", "");
                 return d;
@@ -4348,6 +4373,14 @@ public class M11AssistantEngine {
                 acts.put(newCmdOffline);
                 d.put("reply", "");
                 return d;
+            }
+            if (!low.contains("hatirlatma ekle") && !low.contains("hatirlatma kur") && !low.contains("hatirlatma olustur")) {
+                JSONObject lifeOffline = M11LifeCommands.tryMatchAndExecute(ctx, msg, low, plansList, appCtx);
+                if (lifeOffline != null) {
+                    acts.put(lifeOffline);
+                    d.put("reply", "");
+                    return d;
+                }
             }
             if (low.contains("gundem") || low.contains("son dakika") || low.contains("bugun ne oldu") || low.contains("haberlerde ne var")) {
                 boolean wantsTrack = low.contains("takip") || low.contains("bildir") || low.contains("haber ver");
@@ -4974,9 +5007,14 @@ public class M11AssistantEngine {
         try {
             if (low == null || low.isEmpty()) return null;
 
-            // 1) Commands / Help Cheatsheet
-            if (low.contains("komutlar") || low.contains("neler yapabilirsin") || low.contains("ne yapabilirsin")
-                    || low.contains("ozelliklerin neler") || low.equals("yardim") || low.equals("help")) {
+            // 1) Commands / Help Cheatsheet (category-specific guides fall through to M11LifeCommands!)
+            boolean isCatGuide = low.contains("tum komutlar") || low.contains("butun komutlar") || low.contains("yeni komutlar")
+                    || low.contains("saglik komut") || low.contains("su komut") || low.contains("finans komut")
+                    || low.contains("butce komut") || low.contains("harcama komut") || low.contains("liste komut")
+                    || low.contains("not komut") || low.contains("arac komut") || low.contains("donusturucu komut")
+                    || low.contains("takvim komut");
+            if (!isCatGuide && (low.contains("komutlar") || low.contains("neler yapabilirsin") || low.contains("ne yapabilirsin")
+                    || low.contains("ozelliklerin neler") || low.equals("yardim") || low.equals("help"))) {
                 return new JSONObject().put("type", "SHOW_COMMANDS_HELP");
             }
 
@@ -5453,7 +5491,8 @@ public class M11AssistantEngine {
                 + "• \"Hafızanda neler var?\" / \"Araba plakam neydi?\" / \"X hesabımı unut\"\n\n"
                 + "🌐 Canlı Bilgi & Hızlı Araçlar:\n"
                 + "• \"Hava durumu\" (veya \"Ankara hava durumu\") / \"Dolar, Euro, Bitcoin kaç TL?\"\n"
-                + "• \"1250'nin %18'i kaç?\" / \"5 km kaç mil?\" / \"Yazı tura\" / \"Zar at\" / \"Pizza mı burger mi karar ver\"";
+                + "• \"1250'nin %18'i kaç?\" / \"5 km kaç mil?\" / \"Yazı tura\" / \"Zar at\" / \"Pizza mı burger mi karar ver\"\n\n"
+                + "🚀 +115 Günlük Hayat Komutu: \"tüm komutları göster\", \"sağlık komutları\", \"finans komutları\", \"liste komutları\", \"araç komutları\" veya \"yaşam özetim\"!";
     }
 
     // ==================== V43: PERSONAL MEMORY (LEARN & RECALL) & LIVE X (TWITTER) ENGINE ====================
