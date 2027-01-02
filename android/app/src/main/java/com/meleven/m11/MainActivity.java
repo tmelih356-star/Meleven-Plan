@@ -433,16 +433,16 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
         } catch (Exception ignored) {
-            return 370;
+            return 380;
         }
     }
 
     private String getApkVersionName() {
         try {
             String vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            return vn != null ? vn : "37.0";
+            return vn != null ? vn : "38.0";
         } catch (Exception ignored) {
-            return "37.0";
+            return "38.0";
         }
     }
 
@@ -1370,8 +1370,13 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void createM11MissionAsync(String type, String query, int minutesBefore) {
+            createM11MissionV2Async(type, query, "all", -1);
+        }
+
+        @JavascriptInterface
+        public void createM11MissionV2Async(String type, String query, String scopeFilter, int autoDeleteAfterMin) {
             new Thread(() -> {
-                String resJson = safeJson(M11AssistantEngine.createMissionDirectly(MainActivity.this, type, query, minutesBefore));
+                String resJson = safeJson(M11AssistantEngine.createMissionDirectlyV2(MainActivity.this, type, query, scopeFilter, autoDeleteAfterMin));
                 mainHandler.post(() -> {
                     if (webView != null) {
                         webView.evaluateJavascript("if(window.onNativeM11MissionCreated){window.onNativeM11MissionCreated(" + resJson + ");}", null);

@@ -218,6 +218,7 @@ public class M11TrackerStore {
         else if ("mac".equals(needle) || "takim".equals(needle) || "futbol".equals(needle)) wantType = "team";
         else if ("gundem".equals(needle) || "haber".equals(needle)) wantType = "agenda";
         else if ("web".equals(needle) || "konu".equals(needle)) wantType = "topic";
+        else if ("mail".equals(needle) || "eposta".equals(needle) || "e posta".equals(needle) || "gmail".equals(needle)) wantType = "email";
 
         String[] tokens = needle.split("\\s+");
 
@@ -303,7 +304,20 @@ public class M11TrackerStore {
             JSONArray cur = new JSONArray(sp.getString(KEY_PENDING_PLANS, "[]"));
             for (int i = 0; i < newPlans.length(); i++) {
                 JSONObject p = newPlans.optJSONObject(i);
-                if (p != null) cur.put(p);
+                if (p == null) continue;
+                String sk = p.optString("sourceKey", "").trim();
+                boolean replaced = false;
+                if (!sk.isEmpty()) {
+                    for (int k = 0; k < cur.length(); k++) {
+                        JSONObject existing = cur.optJSONObject(k);
+                        if (existing != null && sk.equals(existing.optString("sourceKey", "").trim())) {
+                            cur.put(k, p);
+                            replaced = true;
+                            break;
+                        }
+                    }
+                }
+                if (!replaced) cur.put(p);
             }
             sp.edit().putString(KEY_PENDING_PLANS, cur.toString()).apply();
         } catch (Exception ignored) {}

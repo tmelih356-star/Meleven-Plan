@@ -56,29 +56,30 @@ jobs:
       - name: Prepare Release Files
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v37.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v38.apk
           cp android/app/build/outputs/apk/release/app-release.apk dist/Meleven-Plan.apk
-          (cd dist && zip -9 MelevenPlan-v37-APK.zip MelevenPlan-v37.apk)
+          (cd dist && zip -9 MelevenPlan-v38-APK.zip MelevenPlan-v38.apk)
           ls -lh dist/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Meleven-Plan-v37.0-APK
+          name: Meleven-Plan-v38.0-APK
           path: dist/
 
-      - name: Publish Clean v37.0 GitHub Release
+      - name: Publish Clean v38.0 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v37.0
-          name: Meleven Plan v37.0 — Android APK (Mevcut Hatırlatmaları AI ile Düzenleme)
+          tag_name: v38.0
+          name: Meleven Plan v38.0 — Android APK (E-Posta Takibi + M11 Stüdyo UI + Gerçek Maç Saatleri + Evrensel Oto Silme)
           body: |
-            ## Meleven Plan v37.0 — Mevcut Hatırlatmaları AI ile Düzeltme & Değiştirme
-            - **Her Şeyi Tek Cümleyle Değiştir:** Var olan herhangi bir hatırlatmanın adını (*"Melih'in adını Ahmet yap"*), saatini (*"Melih hatırlatmasını akşam 8 yap"*), tarihini (*"Dişçiyi 10 Ocak'a al"*, *"6 Ocak'taki hatırlatmayı 8 Ocak'a taşı"*), notunu (*"Melih hatırlatmasına not ekle: kimliğini al"*, *"Notunu sil"*), tekrarını (*"Her gün yap"*), kategorisini (*"Acil yap"*) veya alarmını (*"Saatsiz yap"*, *"Alarmını kapat"*) kopya oluşturmadan doğrudan günceller!
-            - **Türkçe Akıllı Plan Eşleştirme:** *"Dişçiyi"*, *"Yemeği"*, *"Kitabı"*, *"Melih'in"* gibi ekli/ünsüz yumuşamalı ifadelerde bile doğru mevcut hatırlatmayı bulur, alarmını anında yeniden kurar ve önce/sonra özetini gösterir.
-            - **Dürüst Hata Bildirimi:** Söylenen isimle eşleşen kayıt yoksa boş yere "güncelledim" demez; mevcut hatırlatmalarını listeleyip tek cümlelik örnek verir.
+            ## Meleven Plan v38.0 — E-Posta Görevleri, Yeni M11 Stüdyo, Gerçek Saatler & Evrensel Otomatik Silme
+            - **📧 AI E-Posta Takip Görevi (`TRACK_EMAIL`):** *"Trendyol'dan mail gelince bildir"*, *"Önemli e-postaları takip et"* veya Görevler → `📧 E-Posta` sekmesinden gelen mailleri otonom görev olarak takip edebilirsiniz (telefon + akıllı saat bildirimi!).
+            - **🎙️ Modern M11 AI Stüdyo & Alt Konuşma Butonu:** Üstteki sıkışık butonlar kaldırıldı; başparmağınızın hemen altında parlayan **🎙️ Konuş** butonu ve yeni sade sohbet/görev arayüzü eklendi.
+            - **⚽ Tüm Kulvarlar + Gerçek Açıklanan Saatler (23:00 Hatası Bitti!):** *"Beşiktaş maçlarını takip et"* dediğinizde Süper Lig + UEFA Avrupa + Kupa tüm yaklaşan maçları (40 maça kadar) gerçek açıklanan saatleriyle çeker; saati henüz açıklanmayan (TBD) maçlara asla sahte `23:00` koymaz, açıklanınca otomatik günceller! *"Sadece lig"*, *"Sadece Avrupa"*, *"Sadece kupa"* filtreleri desteklenir.
+            - **⏳ Evrensel Esnek Otomatik Silme (AI + Manuel — Her Şey İçin):** İster yapay zekaya *"süresi geçtikten 2 saat sonra sil"* / *"1 gün sonra sil"* deyin, ister manuel `+` ekranından `Anında / +1 sa / +3 sa / +1 gün / +3 gün / Özel (dk/saat/gün)` seçin — maçlar, sınavlar, diziler, etkinlikler ve tüm kişisel hatırlatmalar için geçerli!
           files: |
-            dist/MelevenPlan-v37.apk
-            dist/MelevenPlan-v37-APK.zip
+            dist/MelevenPlan-v38.apk
+            dist/MelevenPlan-v38-APK.zip
             dist/Meleven-Plan.apk
           make_latest: true

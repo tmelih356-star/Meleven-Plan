@@ -554,32 +554,77 @@
       border-color: rgba(var(--accent-rgb), 0.56); color: var(--amber);
     }
 
-    /* ===== M11 AI ASSISTANT TAB ===== */
+    /* ===== M11 AI STUDIO TAB (v38.0 FLAGSHIP REDESIGN) ===== */
     .m11-sticky-top {
       position: sticky; top: calc(68px + env(safe-area-inset-top, 0px)); z-index: 55;
-      padding: 4px 0 6px; margin: -4px -2px 8px;
-      background: linear-gradient(180deg, var(--bg) 78%, rgba(7, 6, 6, 0));
-      backdrop-filter: blur(18px);
+      padding: 6px 0 8px; margin: -4px -2px 8px;
+      background: linear-gradient(180deg, var(--bg) 82%, rgba(7, 6, 6, 0));
+      backdrop-filter: blur(20px);
     }
-    .m11-head-card {
+    .m11-studio-bar {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      padding: 10px 11px; border-radius: 19px; margin-bottom: 7px;
-      background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.22), rgba(16, 11, 8, 0.94));
-      border: 1px solid rgba(var(--accent-rgb), 0.46);
-      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
     }
-    .m11-avatar {
-      width: 38px; height: 38px; border-radius: 13px; flex-shrink: 0;
-      display: grid; place-items: center; font-size: 13.5px; font-weight: 900; letter-spacing: -0.4px;
-      background: linear-gradient(135deg, var(--accent-2), var(--accent)); color: #190802;
-      box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.42);
+    .m11-studio-tabs {
+      flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+      padding: 4px; border-radius: 99px;
+      background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.08);
     }
+    .m11-studio-tab {
+      border: 0; border-radius: 99px; padding: 7px 10px;
+      background: transparent; color: var(--sec); font-size: 11.5px; font-weight: 800;
+      cursor: pointer; transition: all 0.18s ease; white-space: nowrap;
+    }
+    .m11-studio-tab.active {
+      background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.34), rgba(var(--accent-rgb), 0.16));
+      color: var(--amber); box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.55);
+    }
+    .m11-studio-acts { display: flex; gap: 5px; flex-shrink: 0; }
+    .m11-icon-pill {
+      width: 34px; height: 34px; border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.10); background: rgba(255, 255, 255, 0.045);
+      color: var(--sec); display: grid; place-items: center; font-size: 14px; cursor: pointer;
+    }
+    .m11-icon-pill.voice-on {
+      background: rgba(var(--accent-rgb), 0.22); border-color: rgba(var(--accent-rgb), 0.52); color: var(--amber);
+    }
+    .m11-hero-studio {
+      display: flex; flex-direction: column; align-items: center; text-align: center;
+      padding: 18px 10px 10px;
+    }
+    .m11-hero-orb-btn {
+      position: relative; width: 92px; height: 92px; border-radius: 50%; border: 0;
+      background: radial-gradient(circle at 32% 28%, var(--amber), var(--accent) 62%, #4a1500 100%);
+      color: #160702; cursor: pointer; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 2px;
+      box-shadow: 0 0 0 8px rgba(var(--accent-rgb), 0.12), 0 14px 36px rgba(var(--accent-rgb), 0.45);
+      animation: m11OrbBreathe 3.2s ease-in-out infinite;
+      margin-bottom: 14px;
+    }
+    .m11-hero-orb-btn:active { transform: scale(0.94); }
+    .m11-hero-orb-btn::after {
+      content: ""; position: absolute; inset: -7px; border-radius: 50%;
+      border: 1.5px solid rgba(var(--accent-rgb), 0.42);
+      animation: m11RippleOut 2.8s ease-out infinite; pointer-events: none;
+    }
+    .m11-starter-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; margin-top: 16px;
+    }
+    .m11-starter-card {
+      text-align: left; padding: 11px 11px; border-radius: 16px;
+      background: rgba(255, 255, 255, 0.036); border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--text); cursor: pointer; display: flex; flex-direction: column; gap: 3px;
+      transition: transform 0.14s ease, border-color 0.14s ease;
+    }
+    .m11-starter-card:active { transform: scale(0.97); border-color: rgba(var(--accent-rgb), 0.55); background: rgba(var(--accent-rgb), 0.12); }
+    .m11-starter-ico { font-size: 17px; }
+    .m11-starter-t { font-size: 12px; font-weight: 900; color: var(--text); }
+    .m11-starter-s { font-size: 10.5px; color: var(--muted); line-height: 1.3; }
     .m11-chat-log {
       display: flex; flex-direction: column; gap: 9px;
-      padding-bottom: 72px; min-height: 46vh;
+      padding-bottom: 84px; min-height: 46vh;
     }
     .m11-bubble {
-      max-width: 90%; padding: 10px 12px; border-radius: 17px;
+      max-width: 90%; padding: 10px 13px; border-radius: 18px;
       font-size: 12.8px; line-height: 1.48; word-break: break-word; white-space: pre-wrap;
     }
     .m11-bubble.user {
@@ -622,26 +667,57 @@
       position: fixed; left: 10px; right: 10px; bottom: calc(76px + env(safe-area-inset-bottom, 0px));
       max-width: 480px; margin: 0 auto; z-index: 88;
       display: flex; align-items: center; gap: 6px;
-      padding: 6px 7px; border-radius: 20px;
-      background: rgba(16, 12, 9, 0.96); backdrop-filter: blur(22px);
-      border: 1px solid rgba(var(--accent-rgb), 0.45);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72);
+      padding: 6px 7px 6px 13px; border-radius: 26px;
+      background: rgba(15, 12, 10, 0.96); backdrop-filter: blur(24px);
+      border: 1px solid rgba(var(--accent-rgb), 0.42);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.76);
     }
     .m11-input-bar input {
       flex: 1; min-width: 0; border: 0; background: transparent;
-      color: var(--text); font-size: 13px; padding: 8px 6px; outline: none;
+      color: var(--text); font-size: 13px; padding: 9px 4px; outline: none;
     }
+    .m11-voice-cta {
+      height: 40px; padding: 0 14px; border-radius: 99px; border: 0; flex-shrink: 0;
+      display: inline-flex; align-items: center; gap: 6px;
+      background: linear-gradient(135deg, var(--accent-2), var(--accent));
+      color: #190802; font-size: 12px; font-weight: 900; cursor: pointer;
+      box-shadow: 0 6px 20px rgba(var(--accent-rgb), 0.44);
+      transition: transform 0.14s ease;
+    }
+    .m11-voice-cta:active { transform: scale(0.94); }
     .m11-send-btn {
-      width: 38px; height: 38px; border-radius: 13px; border: 0; flex-shrink: 0;
+      width: 40px; height: 40px; border-radius: 50%; border: 0; flex-shrink: 0;
       display: grid; place-items: center; font-size: 16px; font-weight: 900; cursor: pointer;
     }
     .m11-send-btn.mic {
-      background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.24), rgba(var(--accent-rgb), 0.10));
-      color: var(--accent-2); border: 1px solid rgba(var(--accent-rgb), 0.50);
-      box-shadow: 0 4px 14px rgba(var(--accent-rgb), 0.22);
+      background: rgba(var(--accent-rgb), 0.16);
+      color: var(--accent-2); border: 1px solid rgba(var(--accent-rgb), 0.45);
     }
-    .m11-send-btn.mic:active { transform: scale(0.93); }
     .m11-send-btn.go { background: linear-gradient(135deg, var(--accent-2), var(--accent)); color: #190802; }
+    .m11-missions-voice-fab {
+      position: fixed; right: 16px; bottom: calc(82px + env(safe-area-inset-bottom, 0px)); z-index: 86;
+      height: 46px; padding: 0 16px; border-radius: 99px; border: 0;
+      display: inline-flex; align-items: center; gap: 7px;
+      background: linear-gradient(135deg, var(--accent-2), var(--accent)); color: #190802;
+      font-size: 12.5px; font-weight: 900; cursor: pointer;
+      box-shadow: 0 10px 28px rgba(var(--accent-rgb), 0.50);
+    }
+    .m11-missions-voice-fab:active { transform: scale(0.94); }
+    .auto-del-box {
+      padding: 10px 11px; border-radius: 15px; margin-bottom: 10px;
+      background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border);
+    }
+    .auto-del-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px;
+    }
+    .auto-del-custom {
+      display: flex; gap: 6px; align-items: center; margin-top: 7px;
+    }
+    .auto-del-custom input, .auto-del-custom select {
+      border-radius: 11px; border: 1px solid var(--border); background: rgba(255,255,255,0.05);
+      color: var(--text); padding: 7px 9px; font-size: 12px; font-weight: 800; outline: none;
+    }
+    .auto-del-custom select option { background: #14100d; color: #fff; }
     .m11-bubble-foot {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
       margin-top: 7px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.06);
@@ -888,8 +964,8 @@
   <!-- NATIVE APK AUTO-UPDATE BANNER -->
   <div id="apkUpgradeBanner" class="banner hidden">
     <div class="banner-txt">
-      <div id="apkBannerTitle">⚡ Yeni v37.0 Güncellemesi Hazır!</div>
-      <span id="apkBannerSub">Mevcut Hatırlatmaları AI ile Düzenleme & Değiştirme · Ad, Saat, Tarih, Not, Tekrar & Alarm Güncelleme!</span>
+      <div id="apkBannerTitle">⚡ Yeni v38.0 Güncellemesi Hazır!</div>
+      <span id="apkBannerSub">E-Posta Takip Görevi · Modern M11 AI Stüdyo & Konuşma Butonu · Gerçek Maç Saatleri · Özel Oto Silme!</span>
       <div id="apkProgTrack" class="upd-prog-track hidden"><div id="apkProgFill" class="upd-prog-fill"></div></div>
     </div>
     <button id="apkBannerBtn" class="btn primary" style="padding:7px 11px;font-size:11px;white-space:nowrap;" onclick="installNativeApk()">⬆ Yükle</button>
@@ -985,64 +1061,74 @@
   <!-- ==================== TAB 3: M11 YAPAY ZEKA & OTONOM GÖREV MERKEZİ ==================== -->
   <section id="pane-m11" class="hidden">
     <div class="m11-sticky-top">
-      <div class="m11-head-card">
-        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-          <div class="m11-avatar">M11</div>
-          <div style="min-width:0;">
-            <div style="font-size:14.5px;font-weight:900;color:var(--text);">M11 Yapay Zeka</div>
-            <div id="m11ModeSub" style="font-size:10.5px;color:var(--sec);">⚡ Tam Kontrol · E-Posta · Canlı Web · Görevler</div>
-          </div>
+      <div class="m11-studio-bar">
+        <div class="m11-studio-tabs">
+          <button id="segM11Chat" class="m11-studio-tab active" type="button" onclick="switchM11Sub('chat')">💬 Sohbet</button>
+          <button id="segM11Missions" class="m11-studio-tab" type="button" onclick="switchM11Sub('missions')">🎯 Görevler (0)</button>
         </div>
-        <div style="display:flex;gap:5px;flex-shrink:0;">
-          <button id="btnM11HeadSpeak" class="mini-btn voice-on" type="button" onclick="toggleM11AutoSpeak()" title="M11 Sesli Yanıt Aç/Kapat">🔊</button>
-          <button class="btn primary" type="button" style="padding:5px 9px;font-size:10.5px;white-space:nowrap;" onclick="openM11VoiceOverlay(true)">🎙️ Konuş</button>
-          <button class="mini-btn" type="button" onclick="openM11KeyModal()" title="Gemini 2.5 Pro Ayarı">🚀</button>
-          <button class="mini-btn del" type="button" onclick="clearM11Chat()" title="Sohbeti temizle">🗑</button>
+        <div class="m11-studio-acts">
+          <button id="btnM11HeadSpeak" class="m11-icon-pill voice-on" type="button" onclick="toggleM11AutoSpeak()" title="Sesli Yanıt Aç/Kapat">🔊</button>
+          <button class="m11-icon-pill" type="button" onclick="openM11KeyModal()" title="M11 Ayarları & Model">⚙</button>
         </div>
       </div>
-
-      <div class="seg-tabs" style="grid-template-columns:1fr 1fr;margin-bottom:0;">
-        <button id="segM11Chat" class="seg-t active" type="button" onclick="switchM11Sub('chat')">💬 Sohbet</button>
-        <button id="segM11Missions" class="seg-t" type="button" onclick="switchM11Sub('missions')">🎯 Görevler (0)</button>
-      </div>
+      <div id="m11ModeSub" style="font-size:10px;color:var(--muted);text-align:center;margin-top:4px;font-weight:700;">⚡ M11 AI · Canlı Web · E-Posta · Görevler</div>
     </div>
 
     <!-- M11 SUB-VIEW 1: AI CHAT -->
     <div id="m11SubChat">
       <div id="m11ChatLog" class="m11-chat-log"></div>
       <div id="m11InputBar" class="m11-input-bar">
-        <input id="inpM11Msg" type="text" placeholder="M11'e yaz veya mikrofona basıp sesli konuş..." onkeydown="if(event.key==='Enter')sendM11Message()" />
-        <button class="m11-send-btn mic" type="button" onclick="startM11Voice()" title="Meleven M11 Sesli Konuşma">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+        <input id="inpM11Msg" type="text" placeholder="M11'e sor veya dokunup konuş..." oninput="syncM11InputActionBtn()" onkeydown="if(event.key==='Enter')sendM11Message()" />
+        <button id="btnM11VoiceCta" class="m11-voice-cta" type="button" onclick="startM11Voice()" title="M11 ile Sesli Konuş">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+          <span>Konuş</span>
         </button>
-        <button id="btnM11Send" class="m11-send-btn go" type="button" onclick="sendM11Message()" title="Gönder">➤</button>
+        <button id="btnM11MiniMic" class="m11-send-btn mic hidden" type="button" onclick="startM11Voice()" title="Sesli Konuş">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+        </button>
+        <button id="btnM11Send" class="m11-send-btn go hidden" type="button" onclick="sendM11Message()" title="Gönder">➤</button>
       </div>
     </div>
 
     <!-- M11 SUB-VIEW 2: AUTONOMOUS MISSIONS & TRACKERS -->
-    <div id="m11SubMissions" class="hidden">
+    <div id="m11SubMissions" class="hidden" style="padding-bottom:76px;">
       <div class="card glow">
         <div class="kicker">
-          <span>➕ YENİ OTONOM M11 GÖREVİ EKLE</span>
+          <span>➕ YENİ OTONOM M11 GÖREVİ</span>
           <button class="btn" type="button" style="padding:4px 9px;font-size:10.5px;" onclick="syncM11TrackersNow()">🔄 Hepsini Tara</button>
         </div>
         <div class="chip-bar" id="missionTypeChips" style="margin-bottom:8px;">
-          <button class="chip active" type="button" data-mt="youtube" onclick="pickMissionType('youtube', this)">📺 YouTube Kanalı</button>
-          <button class="chip" type="button" data-mt="team" onclick="pickMissionType('team', this)">⚽ Takım Maçı</button>
+          <button class="chip active" type="button" data-mt="email" onclick="pickMissionType('email', this)">📧 E-Posta</button>
+          <button class="chip" type="button" data-mt="team" onclick="pickMissionType('team', this)">⚽ Maç / Spor</button>
+          <button class="chip" type="button" data-mt="youtube" onclick="pickMissionType('youtube', this)">📺 YouTube</button>
           <button class="chip" type="button" data-mt="agenda" onclick="pickMissionType('agenda', this)">🗞️ Gündem</button>
-          <button class="chip" type="button" data-mt="topic" onclick="pickMissionType('topic', this)">🌐 Web / Konu</button>
+          <button class="chip" type="button" data-mt="topic" onclick="pickMissionType('topic', this)">🌐 Etkinlik / Web</button>
+        </div>
+        <div id="missionScopeWrap" class="chip-bar hidden" style="margin-bottom:8px;">
+          <button class="chip active" type="button" data-ms="all" onclick="pickMissionScope('all', this)">🌍 Tüm Kulvarlar</button>
+          <button class="chip" type="button" data-ms="league" onclick="pickMissionScope('league', this)">🏆 Sadece Lig</button>
+          <button class="chip" type="button" data-ms="europe" onclick="pickMissionScope('europe', this)">⭐ Sadece Avrupa</button>
+          <button class="chip" type="button" data-ms="cup" onclick="pickMissionScope('cup', this)">🥇 Kupa</button>
         </div>
         <div style="display:flex;gap:6px;margin-bottom:8px;">
-          <input id="inpNewMission" class="inp" placeholder="Kanal adı (örn: Barış Özcan, Daha 17, @handle)" onkeydown="if(event.key==='Enter')submitNewMission()" />
+          <input id="inpNewMission" class="inp" placeholder="Gönderen/konu (örn: Trendyol, kargo, fatura, veya boş = tümü)" onkeydown="if(event.key==='Enter')submitNewMission()" />
           <button id="btnAddMission" class="btn primary" type="button" style="white-space:nowrap;" onclick="submitNewMission()">+ Başlat</button>
         </div>
+        <div class="chip-bar" id="missionAutoDelChips" style="margin-bottom:8px;">
+          <span style="font-size:10px;color:var(--muted);align-self:center;font-weight:800;">⏳ Oto Sil:</span>
+          <button class="chip active" type="button" data-mad="-1" onclick="pickMissionAutoDel(-1, this)">Kapalı</button>
+          <button class="chip" type="button" data-mad="0" onclick="pickMissionAutoDel(0, this)">Geçince</button>
+          <button class="chip" type="button" data-mad="180" onclick="pickMissionAutoDel(180, this)">+3 sa</button>
+          <button class="chip" type="button" data-mad="1440" onclick="pickMissionAutoDel(1440, this)">+1 gün</button>
+          <button class="chip" type="button" data-mad="4320" onclick="pickMissionAutoDel(4320, this)">+3 gün</button>
+        </div>
         <div class="chip-bar" style="margin-bottom:0;">
+          <button class="chip" type="button" onclick="quickAddMission('email','important')">📧 Önemli Mailler</button>
+          <button class="chip" type="button" onclick="quickAddMission('email','all')">📧 Tüm Yeni Mailler</button>
           <button class="chip" type="button" onclick="quickAddMission('team','Beşiktaş')">⚽ Beşiktaş</button>
           <button class="chip" type="button" onclick="quickAddMission('team','Galatasaray')">⚽ Galatasaray</button>
           <button class="chip" type="button" onclick="quickAddMission('team','Fenerbahçe')">⚽ Fenerbahçe</button>
-          <button class="chip" type="button" onclick="quickAddMission('agenda','genel')">🗞️ Türkiye Gündemi</button>
-          <button class="chip" type="button" onclick="quickAddMission('agenda','ekonomi')">💹 Ekonomi</button>
-          <button class="chip" type="button" onclick="quickAddMission('agenda','teknoloji')">💻 Teknoloji</button>
+          <button class="chip" type="button" onclick="quickAddMission('agenda','genel')">🗞️ Gündem</button>
         </div>
       </div>
 
@@ -1061,6 +1147,11 @@
         </div>
         <div id="m11MissionLogList" style="font-size:12px;color:var(--muted);">Henüz görev kaydı yok.</div>
       </div>
+
+      <button class="m11-missions-voice-fab" type="button" onclick="openM11VoiceOverlay(true)">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+        <span>M11 ile Konuş</span>
+      </button>
     </div>
   </section>
 
@@ -1470,6 +1561,33 @@
         </div>
       </div>
 
+      <!-- 2b) SÜRESİ GEÇİNCE OTOMATİK SİLME (ESNEK SÜRE SEÇİCİ) -->
+      <div class="auto-del-box">
+        <div class="auto-del-head">
+          <span style="font-size:12px;font-weight:800;color:var(--text);">⏳ Süresi Geçince Otomatik Sil</span>
+          <span id="autoDelBadge" style="font-size:10.5px;font-weight:900;color:var(--amber);">Kapalı</span>
+        </div>
+        <div class="chip-bar" id="autoDelChips" style="margin-bottom:0;">
+          <button class="chip active" type="button" data-ad="off" onclick="pickAutoDelMode('off')">Kapalı</button>
+          <button class="chip" type="button" data-ad="0" onclick="pickAutoDelMode('0')">Anında</button>
+          <button class="chip" type="button" data-ad="60" onclick="pickAutoDelMode('60')">+1 sa</button>
+          <button class="chip" type="button" data-ad="180" onclick="pickAutoDelMode('180')">+3 sa</button>
+          <button class="chip" type="button" data-ad="1440" onclick="pickAutoDelMode('1440')">+1 gün</button>
+          <button class="chip" type="button" data-ad="4320" onclick="pickAutoDelMode('4320')">+3 gün</button>
+          <button class="chip" type="button" data-ad="custom" onclick="pickAutoDelMode('custom')">Özel</button>
+        </div>
+        <div id="autoDelCustomWrap" class="auto-del-custom hidden">
+          <span style="font-size:11px;color:var(--sec);white-space:nowrap;">Geçtikten</span>
+          <input id="fAutoDelVal" type="number" min="1" max="999" value="2" style="width:68px;" oninput="syncAutoDelCustom()" />
+          <select id="fAutoDelUnit" onchange="syncAutoDelCustom()">
+            <option value="1">Dakika</option>
+            <option value="60" selected>Saat</option>
+            <option value="1440">Gün</option>
+          </select>
+          <span style="font-size:11px;color:var(--sec);white-space:nowrap;">sonra sil</span>
+        </div>
+      </div>
+
       <!-- 3) DİĞER AYARLAR (KATLANABİLİR — KARMAŞA YOK) -->
       <details id="morePlanOpts" class="more-opts">
         <summary>
@@ -1482,13 +1600,9 @@
           <button class="chip" data-t="urgent" onclick="pickTone('urgent', this)">🚨 Acil</button>
           <button class="chip" data-t="soft" onclick="pickTone('soft', this)">🌙 Yumuşak</button>
         </div>
-        <div class="row" style="margin-bottom:8px;">
+        <div class="row" style="margin-bottom:0;">
           <span style="font-size:12px;">⌚ Akıllı Saate de Gönder</span>
           <input id="fSendWatch" type="checkbox" checked onchange="updateMoreOptsSummary()" />
-        </div>
-        <div class="row" style="margin-bottom:0;">
-          <span style="font-size:12px;">🗑 Süre Bitince Otomatik Sil</span>
-          <input id="fAutoDel" type="checkbox" onchange="updateMoreOptsSummary()" />
         </div>
       </details>
 
@@ -1608,13 +1722,13 @@
     </div>
   </div>
 
-  <!-- DIRECT GEMINI 2.5 PRO / FLASH ENGINE MODAL FOR M11 -->
+  <!-- M11 STUDIO SETTINGS & GEMINI 2.5 PRO / FLASH MODAL -->
   <div id="m11KeyModalBg" class="center-modal-bg hidden" onclick="if(event.target===this)closeM11KeyModal()">
     <div class="center-modal">
-      <div style="font-size:15px;font-weight:900;color:var(--text);margin-bottom:5px;text-align:center;">🚀 Gemini 2.5 Pro · M11 Motoru</div>
+      <div style="font-size:15px;font-weight:900;color:var(--text);margin-bottom:5px;text-align:center;">⚙️ M11 Stüdyo &amp; AI Motoru</div>
       <div id="m11KeyStatusLine" style="font-size:11px;color:var(--amber);font-weight:800;text-align:center;margin-bottom:8px;">⚡ Ücretsiz Canlı Web Modu Aktif</div>
       <div style="font-size:11px;color:var(--sec);margin-bottom:9px;line-height:1.42;text-align:center;">
-        Ücretsiz Google AI Studio anahtarını girersen M11 doğrudan <strong>Gemini 2.5 Pro + Google Search</strong> ile çalışır (kota dolarsa otomatik Flash'a geçer).
+        Ücretsiz Google AI Studio anahtarını girersen M11 doğrudan <strong>Gemini 2.5 Pro + Google Search</strong> ile çalışır.
       </div>
       <div class="grid2" style="margin-bottom:9px;">
         <button id="btnModelPro" class="chip active" type="button" style="text-align:center;" onclick="pickGeminiModel('gemini-2.5-pro')">🚀 Gemini 2.5 Pro</button>
@@ -1622,6 +1736,7 @@
       </div>
       <input id="inpM11GeminiKey" class="inp" type="password" placeholder="AIza... (Google AI Studio API anahtarı)" style="margin-bottom:8px;" />
       <button class="btn google" type="button" style="width:100%;margin-bottom:8px;font-size:11.5px;" onclick="openGeminiKeyPage()">🔑 Ücretsiz Gemini 2.5 Pro Anahtarı Al</button>
+      <button class="btn danger" type="button" style="width:100%;margin-bottom:8px;font-size:11.5px;" onclick="clearM11Chat();closeM11KeyModal()">🗑 Sohbet Geçmişini Temizle</button>
       <div class="grid2">
         <button class="btn" type="button" onclick="closeM11KeyModal()">Kapat</button>
         <button class="btn primary" type="button" onclick="saveM11GeminiKey()">💾 Kaydet</button>
@@ -3418,9 +3533,27 @@
       if (calMonthOpen) renderMonthCalendar();
     }
     function selectDate(ds) { selectedDate = ds; renderEverything(); }
+    function formatAutoDeleteLabel(mins) {
+      if (mins === null || mins === undefined || mins < 0) return "Kapalı";
+      if (mins === 0) return "Geçince anında";
+      if (mins % 10080 === 0) return `+${mins / 10080} hafta sonra`;
+      if (mins % 1440 === 0) return `+${mins / 1440} gün sonra`;
+      if (mins % 60 === 0) return `+${mins / 60} sa sonra`;
+      return `+${mins} dk sonra`;
+    }
+    function formatAutoDeleteTag(p) {
+      if (!p || !p.autoDelete) return "";
+      const mins = Math.max(0, Number(p.autoDeleteAfterMin ?? 0));
+      if (mins === 0) return "⏳ Geçince sil";
+      if (mins % 10080 === 0) return `⏳ +${mins / 10080} hf sil`;
+      if (mins % 1440 === 0) return `⏳ +${mins / 1440} gün sil`;
+      if (mins % 60 === 0) return `⏳ +${mins / 60} sa sil`;
+      return `⏳ +${mins} dk sil`;
+    }
     function renderPlanCard(p) {
       const cm = CAT_META[p.cat] || CAT_META.personal;
       const repTxt = p.repeat === "daily" ? "🔁 Her Gün" : (p.repeat === "weekdays" ? "💼 Hafta İçi" : (p.repeat === "custom" ? "🗓 Özel" : (p.date || "")));
+      const adTag = formatAutoDeleteTag(p);
       const imgsHtml = Array.isArray(p.images) && p.images.length
         ? `<div class="plan-img-strip">${p.images.map((src, i) => `<img class="plan-thumb" src="${src}" alt="Resim" onclick="event.stopPropagation();openImgViewer('${esc(p.id)}',${i})" />`).join("")}</div>`
         : "";
@@ -3436,6 +3569,7 @@
               ${p.hasAlarm && p.times?.length ? p.times.map(t => `<span class="tag time">⏰ ${esc(t)}</span>`).join("") : `<span class="tag">Süresiz</span>`}
               ${p.hasAlarm && p.sendToWatch !== false && watchStatus.enabled !== false ? `<span class="tag">⌚ Saat</span>` : ""}
               ${repTxt ? `<span class="tag">${esc(repTxt)}</span>` : ""}
+              ${adTag ? `<span class="tag">${esc(adTag)}</span>` : ""}
             </div>
           </div>
           <div class="p-acts">
@@ -3820,13 +3954,62 @@
       document.querySelectorAll("#customDaysWrap .wd-btn").forEach(b => b.classList.remove("on"));
     }
 
+    let draftAutoDelMin = -1;
+
+    function syncAutoDelUi() {
+      const badge = $("autoDelBadge");
+      if (badge) badge.textContent = formatAutoDeleteLabel(draftAutoDelMin);
+      const presets = ["off", "0", "60", "180", "1440", "4320"];
+      const activeKey = draftAutoDelMin < 0 ? "off"
+        : (presets.includes(String(draftAutoDelMin)) ? String(draftAutoDelMin) : "custom");
+      document.querySelectorAll("#autoDelChips .chip").forEach(c => {
+        c.classList.toggle("active", c.dataset.ad === activeKey);
+      });
+      $("autoDelCustomWrap")?.classList.toggle("hidden", activeKey !== "custom");
+      if (activeKey === "custom" && draftAutoDelMin > 0) {
+        let unit = 60, val = 2;
+        if (draftAutoDelMin % 1440 === 0) { unit = 1440; val = draftAutoDelMin / 1440; }
+        else if (draftAutoDelMin % 60 === 0) { unit = 60; val = draftAutoDelMin / 60; }
+        else { unit = 1; val = draftAutoDelMin; }
+        if ($("fAutoDelVal")) $("fAutoDelVal").value = String(val);
+        if ($("fAutoDelUnit")) $("fAutoDelUnit").value = String(unit);
+      }
+      updateMoreOptsSummary();
+    }
+
+    function pickAutoDelMode(mode) {
+      if (mode === "off") {
+        draftAutoDelMin = -1;
+        $("autoDelCustomWrap")?.classList.add("hidden");
+        document.querySelectorAll("#autoDelChips .chip").forEach(c => c.classList.toggle("active", c.dataset.ad === "off"));
+      } else if (mode === "custom") {
+        $("autoDelCustomWrap")?.classList.remove("hidden");
+        document.querySelectorAll("#autoDelChips .chip").forEach(c => c.classList.toggle("active", c.dataset.ad === "custom"));
+        syncAutoDelCustom();
+        return;
+      } else {
+        draftAutoDelMin = Math.max(0, Number(mode) || 0);
+        $("autoDelCustomWrap")?.classList.add("hidden");
+        document.querySelectorAll("#autoDelChips .chip").forEach(c => c.classList.toggle("active", c.dataset.ad === String(draftAutoDelMin)));
+      }
+      if ($("autoDelBadge")) $("autoDelBadge").textContent = formatAutoDeleteLabel(draftAutoDelMin);
+      updateMoreOptsSummary();
+    }
+
+    function syncAutoDelCustom() {
+      const val = Math.max(1, Math.min(999, parseInt($("fAutoDelVal")?.value || "1", 10) || 1));
+      const unit = parseInt($("fAutoDelUnit")?.value || "60", 10) || 60;
+      draftAutoDelMin = val * unit;
+      if ($("autoDelBadge")) $("autoDelBadge").textContent = formatAutoDeleteLabel(draftAutoDelMin);
+      updateMoreOptsSummary();
+    }
+
     function updateMoreOptsSummary() {
       const lbl = $("moreOptsSummary");
       if (!lbl) return;
       const toneMap = { chime: "🔔 Kristal", pulse: "⚡ Enerji", urgent: "🚨 Acil", soft: "🌙 Yumuşak" };
       const wOn = !$("fSendWatch") || $("fSendWatch").checked;
-      const delOn = !!($("fAutoDel") && $("fAutoDel").checked);
-      lbl.textContent = `⚙️ Diğer · ${toneMap[draftTone] || "🔔 Kristal"}${wOn ? " · ⌚ Saat" : ""}${delOn ? " · 🗑 Oto Sil" : ""}`;
+      lbl.textContent = `⚙️ Diğer · ${toneMap[draftTone] || "🔔 Kristal"}${wOn ? " · ⌚ Saat" : ""}${draftAutoDelMin >= 0 ? (" · ⏳ " + formatAutoDeleteLabel(draftAutoDelMin)) : ""}`;
     }
 
     function openTemplate(title, cat, rep, times) {
@@ -3859,7 +4042,7 @@
       const targetDate = existing ? (existing.date || selectedDate) : selectedDate;
       if ($("fDate")) $("fDate").value = targetDate;
       if ($("fSendWatch")) $("fSendWatch").checked = existing ? (existing.sendToWatch !== false) : true;
-      if ($("fAutoDel")) $("fAutoDel").checked = existing ? !!existing.autoDelete : false;
+      draftAutoDelMin = existing && existing.autoDelete ? Math.max(0, Number(existing.autoDeleteAfterMin ?? 0)) : -1;
       if ($("morePlanOpts")) $("morePlanOpts").open = false;
 
       const [h, m] = (draftTimes[0] || "18:00").split(":").map(Number);
@@ -3879,7 +4062,7 @@
 
       toggleNoteField(!!(existing && existing.note && existing.note.trim()));
       renderDraftImages();
-      toggleAlarmFields(); updateRepeatUI(); renderPickedTimes(); updateMoreOptsSummary();
+      toggleAlarmFields(); updateRepeatUI(); renderPickedTimes(); syncAutoDelUi();
       $("composerBg").classList.remove("hidden");
       initTimeWheels();
       requestAnimationFrame(() => syncWheelsToTime(tpHour, tpMin, false));
@@ -3956,7 +4139,7 @@
         title, note: noteText, cat: draftCat, hasAlarm, times: hasAlarm ? [...draftTimes] : [],
         images: [...draftImages],
         repeat: draftRepeat, weekdays: draftRepeat === "custom" ? weekdays : [], date: ($("fDate")?.value) || selectedDate,
-        tone: draftTone, sendToWatch, autoDelete: $("fAutoDel").checked,
+        tone: draftTone, sendToWatch, autoDelete: draftAutoDelMin >= 0, autoDeleteAfterMin: draftAutoDelMin,
         done: editId ? !!plans.find(x => x.id === editId)?.done : false,
         createdAt: editId ? (plans.find(x => x.id === editId)?.createdAt || Date.now()) : Date.now(),
       };
@@ -4145,11 +4328,54 @@
         if (Array.isArray(obj.plans)) { plans = obj.plans; persist(); resyncAllAlarms(); renderEverything(); say(`📥 ${plans.length} plan yüklendi!`); }
       } catch { say("⚠️ Geçersiz yedek!"); }
     }
+    function getPlanExpiryMs(p) {
+      if (!p || !p.autoDelete) return null;
+      if (p.repeat && p.repeat !== "once") return null;
+      const dStr = (typeof p.date === "string" && /^20\d{2}-\d{2}-\d{2}$/.test(p.date)) ? p.date : todayIso();
+      const [yy, mm, dd] = dStr.split("-").map(Number);
+      const delayMin = Math.max(0, Number(p.autoDeleteAfterMin ?? 0));
+      let baseMs;
+      if (p.hasAlarm && Array.isArray(p.times) && p.times.length) {
+        const sortedTimes = [...p.times].filter(Boolean).sort();
+        const lastHm = sortedTimes[sortedTimes.length - 1];
+        const [hh, mi] = lastHm.split(":").map(Number);
+        baseMs = new Date(yy, (mm || 1) - 1, dd || 1, hh || 0, mi || 0, 0, 0).getTime();
+      } else {
+        baseMs = new Date(yy, (mm || 1) - 1, dd || 1, 23, 59, 59, 0).getTime();
+      }
+      // Give a 60s grace window for immediate (0 min) auto-delete so the OS alarm triggers cleanly first!
+      return baseMs + (delayMin === 0 ? 60000 : delayMin * 60000);
+    }
+
+    function purgeExpiredAutoDeletePlans() {
+      const nowMs = Date.now();
+      let removed = 0;
+      const keep = [];
+      for (const p of plans) {
+        const expMs = getPlanExpiryMs(p);
+        if (expMs !== null && nowMs >= expMs) {
+          if (window.M11Android && window.M11Android.cancelPlanAlarm) {
+            try { window.M11Android.cancelPlanAlarm(p.id); } catch {}
+          }
+          deletedPlans.unshift({ ...p, _deletedAt: nowMs });
+          removed++;
+        } else {
+          keep.push(p);
+        }
+      }
+      if (removed > 0) {
+        plans = keep;
+        persist();
+        renderEverything();
+      }
+      return removed;
+    }
+
     function checkMinuteTick() {
       const now = new Date(), ds = isoOf(now);
       const hm = `${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
       const minKey = `${ds}|${hm}`;
-      let changed = false, slotFired = false;
+      let slotFired = false;
       plans.forEach(p => {
         if (!p.hasAlarm || p.done || !planOccursOn(p, ds) || !Array.isArray(p.times) || !p.times.includes(hm)) return;
         const slot = `${p.id}|${ds}|${hm}`;
@@ -4157,15 +4383,14 @@
         firedSlots.add(slot);
         slotFired = true;
         historyLog.unshift({ title: p.title, at: `${hm} · ${ds}` });
-        if (p.autoDelete && p.repeat === "once") { p._rm = true; changed = true; }
       });
-      if (changed) { plans = plans.filter(p => !p._rm); persist(); }
-      else if (slotFired) { persist(); }
-      if (slotFired || minKey !== lastTickMinute) {
+      const purged = purgeExpiredAutoDeletePlans();
+      if (slotFired && !purged) persist();
+      if (slotFired || purged || minKey !== lastTickMinute) {
         lastTickMinute = minKey;
         renderToday();
         renderAlarms();
-        if (changed) renderAll();
+        if (purged) renderAll();
       }
     }
     function hexToRgbStr(hex) {
@@ -4337,7 +4562,7 @@
     // ===== M11 PRO AI ASSISTANT, MISSIONS SUB-TAB & MULTI-ACTION EXECUTOR =====
     const M11_CHAT_KEY = "meleven_m11_chat_v1";
     let m11Messages = [], m11Trackers = [], m11MissionLogs = [], m11Busy = false;
-    let m11SubTab = "chat", draftMissionType = "youtube", selectedGeminiModel = "gemini-2.5-pro";
+    let m11SubTab = "chat", draftMissionType = "email", draftMissionScope = "all", draftMissionAutoDel = -1, selectedGeminiModel = "gemini-2.5-pro";
     try { m11Messages = JSON.parse(localStorage.getItem(M11_CHAT_KEY) || "[]"); } catch { m11Messages = []; }
     window._m11Links = [];
 
@@ -4380,28 +4605,44 @@
     function pickMissionType(mt, btn) {
       draftMissionType = mt;
       document.querySelectorAll("#missionTypeChips .chip").forEach(c => c.classList.toggle("active", c.dataset.mt === mt));
+      $("missionScopeWrap")?.classList.toggle("hidden", mt !== "team");
       const inp = $("inpNewMission");
       if (!inp) return;
-      if (mt === "youtube") inp.placeholder = "Kanal adı (örn: Barış Özcan, Daha 17, @handle)";
+      if (mt === "email") inp.placeholder = "Gönderen/konu (örn: Trendyol, kargo, fatura veya boş = tümü)";
+      else if (mt === "youtube") inp.placeholder = "Kanal adı (örn: Barış Özcan, Daha 17, @handle)";
       else if (mt === "team") inp.placeholder = "Takım adı (örn: Beşiktaş, Real Madrid, Lakers)";
       else if (mt === "agenda") inp.placeholder = "Kategori (Genel, Ekonomi, Spor, Teknoloji, Dünya)";
-      else inp.placeholder = "Konu / Dizi / Oyun (örn: YKS 2027, GTA 6, Dolar)";
+      else inp.placeholder = "Konu / Dizi / F1 / Sınav (örn: YKS 2027, Formula 1, GTA 6)";
+    }
+
+    function pickMissionScope(sc, btn) {
+      draftMissionScope = sc || "all";
+      document.querySelectorAll("#missionScopeWrap .chip").forEach(c => c.classList.toggle("active", c.dataset.ms === draftMissionScope));
+    }
+
+    function pickMissionAutoDel(mins, btn) {
+      draftMissionAutoDel = Number(mins);
+      document.querySelectorAll("#missionAutoDelChips .chip").forEach(c => c.classList.toggle("active", Number(c.dataset.mad) === draftMissionAutoDel));
     }
 
     function submitNewMission() {
       if (!isAppOnline()) { say("📵 Yeni görev başlatmak için internet gerekir."); return; }
       const inp = $("inpNewMission");
       const q = (inp?.value || "").trim();
-      if (!q && draftMissionType !== "agenda") { say("Takip edilecek adı veya konuyu yaz!"); return; }
+      if (!q && draftMissionType !== "agenda" && draftMissionType !== "email") { say("Takip edilecek adı veya konuyu yaz!"); return; }
       if (inp) inp.value = "";
-      quickAddMission(draftMissionType, q || "genel");
+      const fallbackQ = draftMissionType === "email" ? "all" : "genel";
+      quickAddMission(draftMissionType, q || fallbackQ, draftMissionScope, draftMissionAutoDel);
     }
 
-    function quickAddMission(type, query) {
+    function quickAddMission(type, query, scope = "all", autoDelMin = -1) {
       if (!isAppOnline()) { say("📵 Canlı görev eklemek için internet gerekir."); return; }
-      if (window.M11Android && window.M11Android.createM11MissionAsync) {
+      if (window.M11Android && window.M11Android.createM11MissionV2Async) {
         say(`🎯 M11 "${query}" görevi hazırlanıyor...`);
-        window.M11Android.createM11MissionAsync(type, query, 15);
+        window.M11Android.createM11MissionV2Async(type, query, scope || "all", Number(autoDelMin ?? -1));
+      } else if (window.M11Android && window.M11Android.createM11MissionAsync) {
+        say(`🎯 M11 "${query}" görevi hazırlanıyor...`);
+        window.M11Android.createM11MissionAsync(type, query, 0);
       } else {
         say("Otonom görevler Android uygulamasında (v26.0+) çalışır.");
       }
@@ -4448,8 +4689,8 @@
       if (list) {
         list.innerHTML = m11Trackers.length
           ? m11Trackers.map(t => {
-              const ico = t.type === "team" ? "⚽" : (t.type === "youtube" ? "📺" : (t.type === "agenda" ? "🗞️" : "🌐"));
-              const typeLbl = t.type === "team" ? "Maç Takibi" : (t.type === "youtube" ? "YouTube Kanalı" : (t.type === "agenda" ? "Canlı Gündem" : "Web Takibi"));
+              const ico = t.type === "team" ? "⚽" : (t.type === "youtube" ? "📺" : (t.type === "agenda" ? "🗞️" : (t.type === "email" ? "📧" : "🌐")));
+              const typeLbl = t.type === "team" ? "Maç / Spor" : (t.type === "youtube" ? "YouTube" : (t.type === "agenda" ? "Gündem" : (t.type === "email" ? "E-Posta Takibi" : "Etkinlik / Web")));
               const on = t.enabled !== false;
               const checkedTxt = t.lastCheckedMs ? fmtRelTime(t.lastCheckedMs) : "Yeni";
               return `
@@ -4772,7 +5013,27 @@
               p.sendToWatch = act.sendToWatch;
               changes.push(act.sendToWatch ? "Saate gönderim açık" : "Saate gönderim kapalı");
             }
-            if (typeof act.autoDelete === "boolean") p.autoDelete = act.autoDelete;
+            if (typeof act.autoDelete === "boolean") {
+              p.autoDelete = act.autoDelete;
+              if (!act.autoDelete) {
+                p.autoDeleteAfterMin = -1;
+                changes.push("Oto silme kapalı");
+              } else {
+                const adM = typeof act.autoDeleteAfterMin === "number" && act.autoDeleteAfterMin >= 0 ? act.autoDeleteAfterMin : 0;
+                p.autoDeleteAfterMin = adM;
+                changes.push(`Oto sil: ${formatAutoDeleteLabel(adM)}`);
+              }
+            } else if (typeof act.autoDeleteAfterMin === "number") {
+              if (act.autoDeleteAfterMin >= 0) {
+                p.autoDelete = true;
+                p.autoDeleteAfterMin = act.autoDeleteAfterMin;
+                changes.push(`Oto sil: ${formatAutoDeleteLabel(act.autoDeleteAfterMin)}`);
+              } else {
+                p.autoDelete = false;
+                p.autoDeleteAfterMin = -1;
+                changes.push("Oto silme kapalı");
+              }
+            }
             if (typeof act.done === "boolean") p.done = act.done;
             syncNativeAlarm(p);
             rememberLastAddedPlans([p.id]);
@@ -5025,14 +5286,34 @@
 
     function ingestM11Plans(newPlansArr) {
       if (!Array.isArray(newPlansArr) || !newPlansArr.length) return [];
-      const existingKeys = new Set(plans.map(p => p.sourceKey).filter(Boolean));
+      const existingByKey = new Map();
+      plans.forEach(p => { if (p.sourceKey) existingByKey.set(p.sourceKey, p); });
       const added = [];
+      let updatedAny = false;
       for (const np of newPlansArr) {
         if (!np || typeof np !== "object") continue;
-        if (np.sourceKey && existingKeys.has(np.sourceKey)) continue;
         const cleanTitle = String(np.title || "").trim() || "Hatırlatma";
         const cleanDate = (typeof np.date === "string" && /^20\d{2}-\d{2}-\d{2}$/.test(np.date.trim())) ? np.date.trim() : todayIso();
         const times = Array.isArray(np.times) ? np.times.filter(Boolean) : [];
+        const adMin = typeof np.autoDeleteAfterMin === "number" ? np.autoDeleteAfterMin : (np.autoDelete ? 0 : -1);
+        const adOn = !!np.autoDelete || adMin >= 0;
+
+        if (np.sourceKey && existingByKey.has(np.sourceKey)) {
+          const ex = existingByKey.get(np.sourceKey);
+          const shouldUpdate = !!np.updateExisting || ((!ex.times || !ex.times.length) && times.length > 0);
+          if (shouldUpdate) {
+            ex.title = cleanTitle;
+            ex.date = cleanDate;
+            if (np.note) ex.note = String(np.note).trim();
+            ex.times = times;
+            ex.hasAlarm = times.length > 0;
+            if (adOn) { ex.autoDelete = true; ex.autoDeleteAfterMin = Math.max(0, adMin); }
+            syncNativeAlarm(ex);
+            updatedAny = true;
+          }
+          continue;
+        }
+
         const item = {
           id: "pl_m11_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
           sourceKey: np.sourceKey || "",
@@ -5047,17 +5328,18 @@
           date: cleanDate,
           tone: ["chime", "bell", "pulse", "urgent"].includes(np.tone) ? np.tone : "chime",
           sendToWatch: np.sendToWatch !== false,
-          autoDelete: !!np.autoDelete,
+          autoDelete: adOn,
+          autoDeleteAfterMin: adOn ? Math.max(0, adMin) : -1,
           done: false,
           createdAt: Date.now()
         };
         plans.unshift(item);
-        if (item.sourceKey) existingKeys.add(item.sourceKey);
+        if (item.sourceKey) existingByKey.set(item.sourceKey, item);
         syncNativeAlarm(item);
         added.push(item);
       }
-      if (added.length) {
-        rememberLastAddedPlans(added.map(a => a.id));
+      if (added.length || updatedAny) {
+        if (added.length) rememberLastAddedPlans(added.map(a => a.id));
         persist();
         renderEverything();
       }
@@ -5576,11 +5858,19 @@
       sendM11MessageDirect(promptText, false);
     }
 
+    function syncM11InputActionBtn() {
+      const hasTxt = !!($("inpM11Msg")?.value || "").trim();
+      $("btnM11VoiceCta")?.classList.toggle("hidden", hasTxt);
+      $("btnM11MiniMic")?.classList.toggle("hidden", !hasTxt);
+      $("btnM11Send")?.classList.toggle("hidden", !hasTxt);
+    }
+
     function sendM11Message() {
       const inp = $("inpM11Msg");
       const msg = (inp?.value || "").trim();
       if (!msg) return;
       inp.value = "";
+      syncM11InputActionBtn();
       sendM11MessageDirect(msg, false);
     }
 
@@ -5803,20 +6093,36 @@
       window._m11MailCards = [];
       if (!m11Messages.length && !m11Busy) {
         box.innerHTML = `
-          <div class="card" style="margin-bottom:0;">
-            <div style="font-size:14px;font-weight:900;color:var(--text);margin-bottom:5px;">👋 Merhaba, ben M11 Pro!</div>
-            <div style="font-size:12px;color:var(--sec);line-height:1.45;">
-              Benimle doğrudan <strong>sesli konuşabilir</strong>, <strong>e-postalarını kontrol edip özetletebilir</strong>, plan ekleyip/düzenleyebilir, <strong>canlı gündem</strong> sorabilir veya <strong>🎯 Görevler</strong>'e YouTube / takım maçı ekleyebilirsin!
+          <div class="m11-hero-studio">
+            <button class="m11-hero-orb-btn" type="button" onclick="openM11VoiceOverlay(true)" title="Konuşmak için dokun">
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+              <span style="font-size:10px;font-weight:900;letter-spacing:0.3px;">KONUŞ</span>
+            </button>
+            <div style="font-size:17px;font-weight:900;color:var(--text);letter-spacing:-0.3px;">M11 Asistan</div>
+            <div style="font-size:11.5px;color:var(--sec);margin-top:4px;max-width:290px;line-height:1.45;">
+              Küreye veya alttaki <strong>Konuş</strong> butonuna dokun — plan, e-posta, maç, etkinlik ve her şeyi tek cümleyle hallet.
             </div>
-            <div class="m11-prompt-grid">
-              <button class="m11-prompt-btn voice-hero" type="button" onclick="openM11VoiceOverlay(true)">
-                <span>🎙️ M11 ile Sesli Sohbet Başlat</span>
-                <span style="font-size:11px;opacity:0.9;">Canlı →</span>
+            <div class="m11-starter-grid">
+              <button class="m11-starter-card" type="button" onclick="quickAskM11('Önemli e-postaları takip et, yeni gelince bana bildir')">
+                <span class="m11-starter-ico">📧</span>
+                <span class="m11-starter-t">E-Posta Takibi</span>
+                <span class="m11-starter-s">Önemli mailler gelince anında bildir</span>
               </button>
-              <button class="m11-prompt-btn" type="button" onclick="quickAskM11('E-postalarımı kontrol et, okunmamış veya önemli bir şey var mı?')">📧 "E-postalarımı kontrol et, önemli bir şey var mı?"</button>
-              <button class="m11-prompt-btn" type="button" onclick="quickAskM11('Bugün gündemde ne var özetle')">🗞️ "Bugün gündemde ne var?"</button>
-              <button class="m11-prompt-btn" type="button" onclick="quickAskM11('Beşiktaş\\'ın maçlarını hatırlat')">⚽ "Beşiktaş'ın maçlarını hatırlat"</button>
-              <button class="m11-prompt-btn" type="button" onclick="quickAskM11('Daha 17 YouTube kanalı yeni video atınca bana bildir')">📺 "Daha 17 yeni video atınca bana bildir"</button>
+              <button class="m11-starter-card" type="button" onclick="quickAskM11('Beşiktaş\\'ın tüm maçlarını takip et, süresi geçtikten 3 saat sonra sil')">
+                <span class="m11-starter-ico">⚽</span>
+                <span class="m11-starter-t">Maç &amp; Etkinlik</span>
+                <span class="m11-starter-s">Tüm kulvarlar, gerçek saat + oto sil</span>
+              </button>
+              <button class="m11-starter-card" type="button" onclick="quickAskM11('Daha 17 YouTube kanalı yeni video atınca bana bildir')">
+                <span class="m11-starter-ico">📺</span>
+                <span class="m11-starter-t">YouTube Görevi</span>
+                <span class="m11-starter-s">Yeni video düşer düşmez uyar</span>
+              </button>
+              <button class="m11-starter-card" type="button" onclick="quickAskM11('Bugün gündemde ne var özetle')">
+                <span class="m11-starter-ico">🗞️</span>
+                <span class="m11-starter-t">Canlı Gündem</span>
+                <span class="m11-starter-s">Son dakika gelişmelerini özetle</span>
+              </button>
             </div>
           </div>`;
         return;
@@ -5892,16 +6198,19 @@
     $("chkDefSound").checked = prefs.sound !== false;
     if ($("chkAutoTrMail")) $("chkAutoTrMail").checked = prefs.autoTranslateMail !== false;
     refreshM11VoiceButtons();
+    syncM11InputActionBtn();
     refreshWatchStatus();
     refreshLauncherIconStatus();
     refreshInstallPermStatus();
     refreshM11Trackers();
     drainPendingM11Plans();
+    purgeExpiredAutoDeletePlans();
     refreshMailBgSyncChips();
     refreshGoogleData();
     loadNativeEmailsFromCache();
     refreshCapturedNotifs();
     renderEverything();
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) purgeExpiredAutoDeletePlans(); });
 
     // One-time silent upgrade: re-register all saved plans on v23.1 watch-ready alarm engine + reboot registry!
     if (window.M11Android && window.M11Android.schedulePlanAlarmV4 && localStorage.getItem("meleven_v231_plan_watch_migrated") !== "1") {
