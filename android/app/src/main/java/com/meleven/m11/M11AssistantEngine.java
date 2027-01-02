@@ -203,6 +203,8 @@ public class M11AssistantEngine {
                     appActions.put(act);
                 } else if ("COMPLETE_PLAN".equals(type)
                         || "DELETE_PLAN".equals(type) || "CLEAR_PLANS".equals(type)
+                        || "DUPLICATE_PLAN".equals(type) || "MOVE_OVERDUE".equals(type)
+                        || "LIST_TRASH".equals(type)
                         || "UNDO_DELETE".equals(type)
                         || "EMPTY_TRASH".equals(type) || "OPEN_COMPOSER".equals(type)
                         || "NAVIGATE_TAB".equals(type) || "JUMP_DATE".equals(type)
@@ -213,6 +215,54 @@ public class M11AssistantEngine {
                         || "CHECK_UPDATE".equals(type) || "EXPORT_BACKUP".equals(type)
                         || "CLEAR_CHAT".equals(type)) {
                     appActions.put(act);
+                } else if ("DAILY_BRIEFING".equals(type)) {
+                    String bScope = optCleanStr(act, "scope").toLowerCase(Locale.ROOT);
+                    if (bScope.isEmpty()) bScope = "today";
+                    toolSummaries.add(executeDailyBriefing(ctx, bScope, plansList, appCtx));
+                    replaceReplyWithTool = true;
+                } else if ("SEARCH_PLANS".equals(type)) {
+                    String sDate = optCleanStr(act, "date");
+                    String sFilter = optCleanStr(act, "filter").toLowerCase(Locale.ROOT);
+                    toolSummaries.add(executeSearchPlans(query, sDate, sFilter, plansList));
+                    replaceReplyWithTool = true;
+                } else if ("PLAN_STATS".equals(type)) {
+                    toolSummaries.add(executePlanStats(ctx, plansList, appCtx));
+                    replaceReplyWithTool = true;
+                } else if ("LIVE_WEATHER".equals(type)) {
+                    if (!online) {
+                        toolSummaries.add("📵 Canlı hava durumu için internet bağlantısı gerekir.");
+                    } else {
+                        String city = optCleanStr(act, "city");
+                        if (city.isEmpty()) city = query;
+                        toolSummaries.add(executeLiveWeather(ctx, city));
+                    }
+                    replaceReplyWithTool = true;
+                } else if ("LIVE_FINANCE".equals(type)) {
+                    if (!online) {
+                        toolSummaries.add("📵 Canlı döviz, altın ve kripto fiyatları için internet bağlantısı gerekir.");
+                    } else {
+                        toolSummaries.add(executeLiveFinance(ctx, msg, query));
+                    }
+                    replaceReplyWithTool = true;
+                } else if ("QUICK_TIMER".equals(type)) {
+                    int tMins = Math.max(1, Math.min(720, act.optInt("minutes", 5)));
+                    String tLabel = optCleanStr(act, "label");
+                    JSONObject timerPlan = buildQuickTimerPlan(tMins, tLabel);
+                    if (timerPlan != null) {
+                        plansToAdd.put(timerPlan);
+                        String hm = timerPlan.optJSONArray("times") != null ? timerPlan.optJSONArray("times").optString(0, "") : "";
+                        toolSummaries.add("⏱️ " + timerPlan.optString("title") + " başlatıldı! Saat " + hm + "'de telefon ve saatte çalacak, süresi geçince otomatik silinecek.");
+                        replaceReplyWithTool = true;
+                    }
+                } else if ("QUICK_UTILITY".equals(type)) {
+                    String utilRes = executeQuickUtility(msg, optCleanStr(act, "kind"));
+                    if (!utilRes.isEmpty()) {
+                        toolSummaries.add(utilRes);
+                        replaceReplyWithTool = true;
+                    }
+                } else if ("SHOW_COMMANDS_HELP".equals(type)) {
+                    toolSummaries.add(buildCommandsHelpText());
+                    replaceReplyWithTool = true;
                 } else if ("TOGGLE_MISSION".equals(type) && !query.isEmpty()) {
                     JSONObject tRes = executeToggleMission(ctx, query, act.has("enabled") ? act.optBoolean("enabled") : null);
                     toolSummaries.add(tRes.optString("summary", ""));
@@ -623,6 +673,17 @@ public class M11AssistantEngine {
                 + "    {\"type\": \"LIST_MISSIONS\"},\n"
                 + "    {\"type\": \"SYNC_MISSIONS\"},\n"
                 + "    {\"type\": \"CLEAR_MISSION_LOGS\"},\n"
+                + "    {\"type\": \"DUPLICATE_PLAN\", \"target\": \"plan id veya başlık\", \"scope\": \"match|last_added|today\", \"date\": \"YYYY-MM-DD\", \"times\": [\"HH:MM\"]},\n"
+                + "    {\"type\": \"MOVE_OVERDUE\", \"targetDate\": \"today|tomorrow|YYYY-MM-DD\"},\n"
+                + "    {\"type\": \"LIST_TRASH\"},\n"
+                + "    {\"type\": \"DAILY_BRIEFING\", \"scope\": \"today|tomorrow|week\"},\n"
+                + "    {\"type\": \"SEARCH_PLANS\", \"query\": \"aranacak kelime\", \"date\": \"YYYY-MM-DD\", \"filter\": \"all|overdue|pending|done|urgent|work|shop|habit\"},\n"
+                + "    {\"type\": \"PLAN_STATS\"},\n"
+                + "    {\"type\": \"QUICK_TIMER\", \"minutes\": 5, \"label\": \"\"},\n"
+                + "    {\"type\": \"LIVE_WEATHER\", \"city\": \"İstanbul\"},\n"
+                + "    {\"type\": \"LIVE_FINANCE\", \"query\": \"dolar|euro|altın|bitcoin\"},\n"
+                + "    {\"type\": \"QUICK_UTILITY\", \"kind\": \"coin|dice|random|decide|math|unit\"},\n"
+                + "    {\"type\": \"SHOW_COMMANDS_HELP\"},\n"
                 + "    {\"type\": \"WEB_SEARCH\", \"query\": \"Web arama sorgusu\"},\n"
                 + "    {\"type\": \"CHANGE_THEME\", \"color\": \"orange|amber|emerald|aqua|blue|purple|crimson|silver|oled|carbon\", \"hex\": \"\"},\n"
                 + "    {\"type\": \"SET_APP_PREF\", \"sound\": true, \"vibrate\": true, \"dynamicIcon\": true, \"autoTranslateMail\": true, \"autoSpeak\": true, \"voiceLoop\": true, \"voiceRate\": 1.05, \"previewTone\": \"\"},\n"
@@ -1080,7 +1141,12 @@ public class M11AssistantEngine {
                 || low.contains("tema") || low.contains("rengi") || low.contains("watch") || low.contains("akilli saat")
                 || low.contains("bildirim") || low.contains("sesli") || low.contains("titresim")
                 || low.contains("yedek") || low.contains("cop kutusu") || low.contains("geri al")
-                || low.contains("hesap ekle") || low.contains("api key") || low.contains("anahtar")) return false;
+                || low.contains("hesap ekle") || low.contains("api key") || low.contains("anahtar")
+                || low.contains("kopyala") || low.contains("cogalt") || low.contains("sayac")
+                || low.contains("zamanlayici") || low.contains("pomodoro") || low.contains("yazi tura")
+                || low.contains("zar at") || low.contains("hava durumu") || low.contains("komutlar")
+                || low.contains("istatistik") || low.contains("brifing") || low.contains("gunluk ozet")
+                || low.contains("haftalik ozet") || low.contains("geciken") || low.contains("gecikmis")) return false;
 
         boolean hasRemNoun = REMINDER_NOUN_PAT.matcher(low).find();
         boolean hasAddVerb = ADD_VERB_PAT.matcher(low).find() || low.contains("not al") || low.contains("not ekle");
@@ -1507,7 +1573,12 @@ public class M11AssistantEngine {
         if (mentionsEmailIntent(low) || wantsExplicitComposerUi(low)) return false;
         if (low.contains("tema") || low.contains("rengi") || low.contains("sesli yanit") || low.contains("titresim")
                 || low.contains("otomatik ceviri") || low.contains("watch") || low.contains("akilli saat")
-                || low.contains("yedek") || low.contains("cop kutusu") || low.contains("geri al")) return false;
+                || low.contains("yedek") || low.contains("cop kutusu") || low.contains("geri al")
+                || low.contains("kopyala") || low.contains("cogalt") || low.contains("geciken")
+                || low.contains("gecikmis") || low.contains("dunden kalan") || low.contains("sayac")
+                || low.contains("zamanlayici") || low.contains("pomodoro") || low.contains("hava durumu")
+                || low.contains("yazi tura") || low.contains("zar at") || low.contains("istatistik")
+                || low.contains("komutlar")) return false;
         if (low.contains("guncelleme") && !low.contains("hatirlat") && !low.contains("plan")) return false;
         if (low.contains("takip") || low.contains("youtube") || low.contains("kanal") || low.contains("gundem") || low.contains("haber")) {
             return false;
@@ -2236,10 +2307,31 @@ public class M11AssistantEngine {
                 }
             }
 
+            // NEW V41 SAFE COMMANDS (checked cleanly without colliding with existing add/edit/delete/email/mission guards!)
+            if (!isDeleteIntent && !hasActionType(actions, "ADD_PLAN", "EDIT_PLAN", "RESCHEDULE_PLAN", "DELETE_PLAN", "CLEAR_PLANS",
+                    "TRACK_TEAM", "TRACK_EMAIL", "TRACK_YOUTUBE", "TRACK_AGENDA", "GET_AGENDA", "TRACK_TOPIC",
+                    "CHECK_EMAILS", "SEARCH_EMAILS", "READ_EMAIL", "MARK_EMAIL_READ", "DELETE_EMAIL", "REMOVE_MISSION")) {
+                JSONObject newCmd = inferNewUtilityCommand(msg, low, plansList);
+                if (newCmd != null) {
+                    String nt = newCmd.optString("type", "");
+                    if (!hasActionType(actions, nt)) {
+                        JSONArray cleaned = new JSONArray();
+                        for (int i = 0; i < actions.length(); i++) {
+                            JSONObject a = actions.optJSONObject(i);
+                            if (a != null && !"WEB_SEARCH".equalsIgnoreCase(a.optString("type"))) cleaned.put(a);
+                        }
+                        cleaned.put(newCmd);
+                        actions = cleaned;
+                    }
+                }
+            }
+
             // CRITICAL GUARD 3: ADD_PLAN reliability net — even if user omitted time, date, or title (e.g. "hatırlatma ekle", "Melih hatırlatma ekle"), ALWAYS add immediately!
             if (isReminderAddIntent(msg, low)
                     && !hasActionType(actions, "ADD_PLAN", "TRACK_TEAM", "TRACK_EMAIL", "TRACK_YOUTUBE", "TRACK_TOPIC", "TRACK_AGENDA",
                     "GET_AGENDA", "EDIT_PLAN", "RESCHEDULE_PLAN", "COMPLETE_PLAN", "DELETE_PLAN", "CLEAR_PLANS",
+                    "DUPLICATE_PLAN", "MOVE_OVERDUE", "LIST_TRASH", "DAILY_BRIEFING", "SEARCH_PLANS", "PLAN_STATS",
+                    "QUICK_TIMER", "LIVE_WEATHER", "LIVE_FINANCE", "QUICK_UTILITY", "SHOW_COMMANDS_HELP",
                     "UNDO_DELETE", "JUMP_DATE", "CHANGE_THEME", "SET_APP_PREF", "CHECK_WATCH_STATUS",
                     "CHECK_NOTIFICATIONS", "CONNECT_WATCH", "TOGGLE_MISSION", "SYNC_MISSIONS", "LIST_MISSIONS",
                     "REMOVE_MISSION", "CHECK_UPDATE", "EXPORT_BACKUP")) {
@@ -4060,6 +4152,12 @@ public class M11AssistantEngine {
                 d.put("reply", "");
                 return d;
             }
+            JSONObject newCmdOffline = inferNewUtilityCommand(msg, low, plansList);
+            if (newCmdOffline != null) {
+                acts.put(newCmdOffline);
+                d.put("reply", "");
+                return d;
+            }
             if (low.contains("gundem") || low.contains("son dakika") || low.contains("bugun ne oldu") || low.contains("haberlerde ne var")) {
                 boolean wantsTrack = low.contains("takip") || low.contains("bildir") || low.contains("haber ver");
                 acts.put(new JSONObject().put("type", wantsTrack ? "TRACK_AGENDA" : "GET_AGENDA").put("query", detectAgendaCategory(msg)));
@@ -4677,6 +4775,479 @@ public class M11AssistantEngine {
         }
     }
 
+    // ==================== V41 NEW COMMANDS (ISOLATED — ZERO IMPACT ON EXISTING COMMANDS) ====================
+    private static JSONObject inferNewUtilityCommand(String msg, String low, JSONArray plansList) {
+        try {
+            if (low == null || low.isEmpty()) return null;
+
+            // 1) Commands / Help Cheatsheet
+            if (low.contains("komutlar") || low.contains("neler yapabilirsin") || low.contains("ne yapabilirsin")
+                    || low.contains("ozelliklerin neler") || low.equals("yardim") || low.equals("help")) {
+                return new JSONObject().put("type", "SHOW_COMMANDS_HELP");
+            }
+
+            // 2) Quick Countdown Timer / Pomodoro ("5 dk sayaç kur", "25 dakika pomodoro başlat")
+            if (low.contains("sayac") || low.contains("zamanlayici") || low.contains("timer") || low.contains("pomodoro")) {
+                int mins = low.contains("pomodoro") ? 25 : 5;
+                Matcher mMin = Pattern.compile("\\b(\\d{1,3})\\s*(?:dk|dakika)\\b").matcher(low);
+                Matcher mHr = Pattern.compile("\\b(\\d{1,2})\\s*(?:sa|saat)\\b").matcher(low);
+                if (mMin.find()) mins = Integer.parseInt(mMin.group(1));
+                else if (mHr.find()) mins = Integer.parseInt(mHr.group(1)) * 60;
+                String lbl = low.contains("pomodoro") ? "🍅 Pomodoro" : "";
+                return new JSONObject().put("type", "QUICK_TIMER").put("minutes", mins).put("label", lbl);
+            }
+
+            // 3) Duplicate / Clone Plan ("Melih'i yarına kopyala", "bugünkü planları yarına çoğalt")
+            if (low.contains("kopyala") || low.contains("cogalt")) {
+                JSONObject dup = new JSONObject().put("type", "DUPLICATE_PLAN");
+                Calendar dCal = Calendar.getInstance();
+                boolean hasDate = extractTurkishExplicitDate(msg, dCal);
+                if (!hasDate) dCal.add(Calendar.DAY_OF_YEAR, 1); // Default clone destination: tomorrow
+                dup.put("date", fmtDate(dCal));
+                List<String> ts = extractTurkishTimes(msg, Calendar.getInstance());
+                if (!ts.isEmpty()) {
+                    JSONArray ta = new JSONArray();
+                    for (String t : ts) ta.put(t);
+                    dup.put("times", ta);
+                }
+                if (low.contains("bugunku") || low.contains("bugunun")) {
+                    dup.put("scope", "today");
+                } else {
+                    JSONObject matched = findExistingPlanInMessage(msg, plansList, "");
+                    if (matched != null) {
+                        dup.put("scope", "match");
+                        dup.put("target", matched.optString("id", matched.optString("title", "")));
+                    } else if (isContextualPlanRef(low)) {
+                        dup.put("scope", "last_added");
+                    } else {
+                        String trg = extractEditTargetPhrase(msg.replaceAll("(?i)(kopyala\\w*|çoğalt\\w*|cogalt\\w*)", " "));
+                        dup.put("scope", trg.isEmpty() ? "last_added" : "match");
+                        dup.put("target", trg);
+                    }
+                }
+                return dup;
+            }
+
+            // 4) Move Overdue Plans to Today / Tomorrow ("gecikenleri bugüne taşı", "dünden kalanları yarına aktar")
+            if ((low.contains("geciken") || low.contains("gecikmis") || low.contains("dunden kalan") || low.contains("suresi gecmis"))
+                    && (low.contains("tasi") || low.contains("aktar") || low.contains("al") || low.contains("ertele") || low.contains("kaydir"))) {
+                String targetDate = low.contains("yarin") ? "tomorrow" : "today";
+                Calendar dCal = Calendar.getInstance();
+                if (!low.contains("bugun") && !low.contains("yarin") && extractTurkishExplicitDate(msg, dCal)) {
+                    targetDate = fmtDate(dCal);
+                }
+                return new JSONObject().put("type", "MOVE_OVERDUE").put("targetDate", targetDate);
+            }
+
+            // 5) Complete All Today's Plans ("bugünkü tüm planları tamamlandı yap", "bugünküler bitti")
+            if ((low.contains("bugunku") || low.contains("bugunun") || low.contains("bugun"))
+                    && (low.contains("tum") || low.contains("butun") || low.contains("hepsi"))
+                    && (low.contains("tamamla") || low.contains("bitti") || low.contains("yapildi"))) {
+                return new JSONObject().put("type", "COMPLETE_PLAN").put("scope", "today_all").put("done", true);
+            }
+
+            // 6) List Trash ("çöp kutusunda ne var", "silinen planlarımı göster")
+            if ((low.contains("cop kutusu") || low.contains("silinen plan") || low.contains("silinen hatirlat"))
+                    && (low.contains("ne var") || low.contains("neler") || low.contains("goster") || low.contains("listele") || low.contains("bak"))) {
+                return new JSONObject().put("type", "LIST_TRASH");
+            }
+
+            // 7) Plan Stats & Productivity Report
+            if (low.contains("istatistik") || low.contains("verimlilik") || low.contains("performans")
+                    || low.contains("kac planim") || low.contains("kac hatirlatmam") || low.contains("kacini bitirdim")) {
+                return new JSONObject().put("type", "PLAN_STATS");
+            }
+
+            // 8) Daily / Tomorrow / Weekly Briefing ("güne başla", "günlük özet", "haftalık özet", "yarınki programım")
+            if (low.contains("gune basla") || low.contains("gunluk ozet") || low.contains("sabah brifing")
+                    || low.contains("haftalik ozet") || low.contains("bu hafta neler") || low.contains("bu haftaki plan")
+                    || low.contains("bugunku ozet") || low.contains("bugunku program") || low.contains("yarinki program")
+                    || low.contains("yarin programim")) {
+                String sc = (low.contains("hafta")) ? "week" : (low.contains("yarin") ? "tomorrow" : "today");
+                return new JSONObject().put("type", "DAILY_BRIEFING").put("scope", sc);
+            }
+
+            // 9) Search / List Plans by keyword, date, category, or overdue ("geciken planlarım neler", "6 ocakta neler var", "planlarımda doktor ara")
+            if ((low.contains("geciken") || low.contains("gecikmis") || low.contains("suresi gecmis"))
+                    && (low.contains("neler") || low.contains("goster") || low.contains("listele") || low.contains("var mi") || low.contains("plan") || low.contains("hatirlat"))) {
+                return new JSONObject().put("type", "SEARCH_PLANS").put("filter", "overdue").put("query", "");
+            }
+            if ((low.contains("planlarimda") || low.contains("hatirlatmalarimda")) && (low.contains("ara") || low.contains("bul") || low.contains("var mi"))) {
+                String q = msg.replaceAll("(?i)(planlar[ıi]mda|hat[ıi]rlatmalar[ıi]mda|ara|bul|var\\s*m[ıi]|g[öo]ster|listele)", " ").replaceAll("[?!.,\"'’]+", " ").replaceAll("\\s+", " ").trim();
+                return new JSONObject().put("type", "SEARCH_PLANS").put("filter", "all").put("query", q);
+            }
+            if ((low.contains("neler var") || low.contains("ne planim var") || low.contains("hatirlatmalarim neler") || low.contains("planlarimi goster") || low.contains("planlarimi listele"))
+                    && !low.contains("gundem") && !low.contains("haber") && !low.contains("mail")) {
+                Calendar dCal = Calendar.getInstance();
+                String iso = extractTurkishExplicitDate(msg, dCal) ? fmtDate(dCal) : (low.contains("bugun") ? fmtDate(Calendar.getInstance()) : "");
+                String flt = low.contains("acil") ? "urgent" : (low.contains("tamamlanmamis") || low.contains("bitmeyen") ? "pending" : (low.contains("biten") || low.contains("tamamlanan") ? "done" : "all"));
+                return new JSONObject().put("type", "SEARCH_PLANS").put("date", iso).put("filter", flt).put("query", "");
+            }
+
+            // 10) Live Weather ("İstanbul hava durumu", "Ankara hava nasıl", "yağmur var mı")
+            if (low.contains("hava durumu") || low.contains("hava nasil") || low.contains("kac derece") || low.contains("yagmur var mi")) {
+                String city = msg.replaceAll("(?i)(hava\\s*durumu|hava\\s*nas[ıi]l|ka[çc]\\s*derece|ya[ğg]mur\\s*var\\s*m[ıi]|bug[üu]n|yar[ıi]n|hafta\\s*sonu|nas[ıi]l|olacak|m[ıi]|mi|var|s[öo]yle|g[öo]ster|bak|l[üu]tfen)", " ")
+                        .replaceAll("(?i)['’]?(da|de|ta|te)\\b", "")
+                        .replaceAll("[?!.,]+", " ").replaceAll("\\s+", " ").trim();
+                if (city.isEmpty()) city = "Istanbul";
+                return new JSONObject().put("type", "LIVE_WEATHER").put("city", city);
+            }
+
+            // 11) Live Finance ("dolar kaç TL", "euro ne kadar", "bitcoin kaç dolar", "gram altın")
+            if ((low.contains("dolar") || low.contains("euro") || low.contains("sterlin") || low.contains("doviz")
+                    || low.contains("bitcoin") || low.contains("btc") || low.contains("ethereum") || low.contains("eth")
+                    || low.contains("gram altin") || low.contains("ceyrek altin") || low.contains("altin fiyati"))
+                    && (low.contains("kac") || low.contains("ne kadar") || low.contains("fiyat") || low.contains("kur") || low.contains("tl") || low.contains("durum"))) {
+                return new JSONObject().put("type", "LIVE_FINANCE").put("query", msg);
+            }
+
+            // 12) Quick Offline Utilities (coin flip, dice, random number, decision picker, unit conversion, math)
+            if (low.contains("yazi tura")) return new JSONObject().put("type", "QUICK_UTILITY").put("kind", "coin");
+            if (low.contains("zar at") || low.equals("zar")) return new JSONObject().put("type", "QUICK_UTILITY").put("kind", "dice");
+            if (low.contains("rastgele sayi") || low.contains("sayi tut")) return new JSONObject().put("type", "QUICK_UTILITY").put("kind", "random");
+            if (low.contains("karar ver") || low.contains("hangisini sec") || low.contains("kura cek")) return new JSONObject().put("type", "QUICK_UTILITY").put("kind", "decide");
+            if (Pattern.compile("\\b\\d+(?:[.,]\\d+)?\\s*(?:km|mil|cm|inc|kg|lb|libre|derece|celsius|fahrenheit)\\s*(?:kac|nedir)").matcher(low).find()) {
+                return new JSONObject().put("type", "QUICK_UTILITY").put("kind", "unit");
+            }
+            if (Pattern.compile("\\d+(?:[.,]\\d+)?\\s*(?:['’]?(?:nin|nin|nun|in|un)?\\s*%\\s*\\d+|\\s*[+\\-*/x×÷]\\s*\\d+)").matcher(low).find()
+                    && (low.contains("kac") || low.contains("eder") || low.contains("hesapla") || low.contains("="))) {
+                return new JSONObject().put("type", "QUICK_UTILITY").put("kind", "math");
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    private static String executeDailyBriefing(Context ctx, String scope, JSONArray plansList, JSONObject appCtx) {
+        Calendar now = Calendar.getInstance();
+        String todayIso = fmtDate(now);
+        Calendar tom = (Calendar) now.clone();
+        tom.add(Calendar.DAY_OF_YEAR, 1);
+        String tomIso = fmtDate(tom);
+        Calendar weekEnd = (Calendar) now.clone();
+        weekEnd.add(Calendar.DAY_OF_YEAR, 7);
+        String weekEndIso = fmtDate(weekEnd);
+
+        String title = "week".equals(scope) ? "📅 7 Günlük Haftalık Özetin"
+                : ("tomorrow".equals(scope) ? "🌅 Yarınki Program Özetin (" + tomIso + ")" : "☀️ Bugünün Özeti (" + todayIso + ")");
+        StringBuilder sb = new StringBuilder(title).append("\n\n");
+
+        List<String> lines = new ArrayList<>();
+        int doneCnt = 0, pendingCnt = 0, overdueCnt = 0;
+        if (plansList != null) {
+            for (int i = 0; i < plansList.length(); i++) {
+                JSONObject p = plansList.optJSONObject(i);
+                if (p == null) continue;
+                String pd = p.optString("date", "");
+                String rep = p.optString("repeat", "once");
+                boolean done = p.optBoolean("done", false);
+                if (!done && "once".equals(rep) && !pd.isEmpty() && pd.compareTo(todayIso) < 0) overdueCnt++;
+
+                boolean inScope = false;
+                if ("today".equals(scope)) inScope = pd.equals(todayIso) || "daily".equals(rep);
+                else if ("tomorrow".equals(scope)) inScope = pd.equals(tomIso) || "daily".equals(rep);
+                else inScope = "daily".equals(rep) || (!pd.isEmpty() && pd.compareTo(todayIso) >= 0 && pd.compareTo(weekEndIso) <= 0);
+
+                if (inScope) {
+                    if (done) doneCnt++; else pendingCnt++;
+                    if (lines.size() < 12) {
+                        JSONArray ts = p.optJSONArray("times");
+                        String tm = (ts != null && ts.length() > 0) ? ts.optString(0, "") : "Saatsiz";
+                        lines.add((done ? "✅ " : "• ") + ("week".equals(scope) ? (pd + " ") : "") + tm + " — " + p.optString("title", "Hatırlatma"));
+                    }
+                }
+            }
+        }
+        if (lines.isEmpty()) {
+            sb.append("📋 Bu aralıkta kayıtlı planın yok — günün serbest!\n");
+        } else {
+            sb.append("📋 Planlar (").append(pendingCnt).append(" aktif, ").append(doneCnt).append(" tamamlandı):\n");
+            for (String l : lines) sb.append(l).append("\n");
+        }
+        if (overdueCnt > 0) {
+            sb.append("\n⚠️ Önceki günlerden geciken ").append(overdueCnt).append(" planın var (\"gecikenleri bugüne taşı\" diyebilirsin!).\n");
+        }
+        int unreadMails = appCtx != null ? appCtx.optInt("unreadMails", 0) : 0;
+        int activeMissions = M11TrackerStore.getActiveTrackerCount(ctx);
+        sb.append("\n📧 Okunmamış E-Posta: ").append(unreadMails)
+                .append(" · 🎯 Aktif M11 Görevi: ").append(activeMissions)
+                .append("\n⌚ ").append(buildWatchCompactText(ctx));
+        return sb.toString().trim();
+    }
+
+    private static String executeSearchPlans(String query, String dateIso, String filter, JSONArray plansList) {
+        if (plansList == null || plansList.length() == 0) {
+            return "📋 Şu an kayıtlı hiçbir hatırlatman yok.";
+        }
+        String todayIso = fmtDate(Calendar.getInstance());
+        String qf = foldTr(query != null ? query : "").trim();
+        List<String> hits = new ArrayList<>();
+        for (int i = 0; i < plansList.length(); i++) {
+            JSONObject p = plansList.optJSONObject(i);
+            if (p == null) continue;
+            String title = p.optString("title", "");
+            String note = p.optString("note", "");
+            String pd = p.optString("date", "");
+            String rep = p.optString("repeat", "once");
+            String cat = p.optString("cat", "personal");
+            boolean done = p.optBoolean("done", false);
+
+            if (!dateIso.isEmpty() && !pd.equals(dateIso) && !"daily".equals(rep)) continue;
+            if ("overdue".equals(filter) && (done || !"once".equals(rep) || pd.isEmpty() || pd.compareTo(todayIso) >= 0)) continue;
+            if ("pending".equals(filter) && done) continue;
+            if ("done".equals(filter) && !done) continue;
+            if (("urgent".equals(filter) || "work".equals(filter) || "shop".equals(filter) || "habit".equals(filter)) && !filter.equals(cat)) continue;
+            if (!qf.isEmpty() && !foldTr(title + " " + note).contains(qf)) continue;
+
+            JSONArray ts = p.optJSONArray("times");
+            String tm = (ts != null && ts.length() > 0) ? (" · " + ts.optString(0)) : " · Saatsiz";
+            hits.add((done ? "✅ " : "• ") + title + " (" + pd + tm + ")");
+        }
+        if (hits.isEmpty()) {
+            return "🔍 Aradığın kritere uyan bir hatırlatma bulunamadı.";
+        }
+        StringBuilder sb = new StringBuilder("🔍 ").append(hits.size()).append(" hatırlatma bulundu:\n\n");
+        for (int i = 0; i < Math.min(18, hits.size()); i++) sb.append(hits.get(i)).append("\n");
+        if (hits.size() > 18) sb.append("... ve +").append(hits.size() - 18).append(" kayıt daha.");
+        return sb.toString().trim();
+    }
+
+    private static String executePlanStats(Context ctx, JSONArray plansList, JSONObject appCtx) {
+        String todayIso = fmtDate(Calendar.getInstance());
+        int total = plansList != null ? plansList.length() : 0;
+        int done = 0, active = 0, overdue = 0, timed = 0, recurring = 0, todayTot = 0, todayDone = 0;
+        if (plansList != null) {
+            for (int i = 0; i < total; i++) {
+                JSONObject p = plansList.optJSONObject(i);
+                if (p == null) continue;
+                boolean isDone = p.optBoolean("done", false);
+                String pd = p.optString("date", "");
+                String rep = p.optString("repeat", "once");
+                JSONArray ts = p.optJSONArray("times");
+                if (isDone) done++; else active++;
+                if (ts != null && ts.length() > 0) timed++;
+                if (!"once".equals(rep)) recurring++;
+                if (!isDone && "once".equals(rep) && !pd.isEmpty() && pd.compareTo(todayIso) < 0) overdue++;
+                if (pd.equals(todayIso) || "daily".equals(rep)) {
+                    todayTot++;
+                    if (isDone) todayDone++;
+                }
+            }
+        }
+        int pct = total > 0 ? Math.round((done * 100f) / total) : 0;
+        int trashCnt = appCtx != null ? appCtx.optInt("trashCount", 0) : 0;
+        int missions = M11TrackerStore.getActiveTrackerCount(ctx);
+        return "📊 Meleven Plan İstatistiklerin:\n\n"
+                + "• Toplam Plan: " + total + " (" + active + " aktif, " + done + " tamamlandı · %" + pct + ")\n"
+                + "• Bugün: " + todayDone + " / " + todayTot + " tamamlandı\n"
+                + "• Alarmlı: " + timed + " · Tekrarlayan Rutin: " + recurring + "\n"
+                + "• Geciken: " + overdue + (overdue > 0 ? " (\"gecikenleri bugüne taşı\" diyebilirsin!)" : " 🎉") + "\n"
+                + "• Aktif M11 Görevi: " + missions + " · Çöp Kutusu: " + trashCnt;
+    }
+
+    private static String executeLiveWeather(Context ctx, String rawCity) {
+        try {
+            String city = (rawCity == null || rawCity.trim().isEmpty()) ? "Istanbul" : rawCity.trim();
+            String url = "https://wttr.in/" + URLEncoder.encode(city, "UTF-8") + "?format=j1";
+            JSONObject j = new JSONObject(httpGet(url, 10000));
+            JSONArray curArr = j.optJSONArray("current_condition");
+            JSONArray wArr = j.optJSONArray("weather");
+            if (curArr == null || curArr.length() == 0) {
+                return "🌤️ \"" + city + "\" için anlık hava verisi alınamadı.";
+            }
+            JSONObject c0 = curArr.getJSONObject(0);
+            String temp = c0.optString("temp_C", "?");
+            String feels = c0.optString("FeelsLikeC", temp);
+            String hum = c0.optString("humidity", "?");
+            String wind = c0.optString("windspeedKmph", "?");
+            String desc = "";
+            JSONArray wd = c0.optJSONArray("weatherDesc");
+            if (wd != null && wd.length() > 0) desc = wd.getJSONObject(0).optString("value", "");
+
+            StringBuilder sb = new StringBuilder("🌤️ " + capitalizeTr(city) + " Canlı Hava Durumu:\n\n");
+            sb.append("• Şu an: ").append(temp).append("°C (Hissedilen ").append(feels).append("°C)")
+                    .append(!desc.isEmpty() ? (" · " + desc) : "").append("\n");
+            sb.append("• Nem: %").append(hum).append(" · Rüzgar: ").append(wind).append(" km/s\n");
+            if (wArr != null && wArr.length() > 0) {
+                JSONObject d0 = wArr.getJSONObject(0);
+                sb.append("• Bugün: ").append(d0.optString("mintempC", "?")).append("°C / ").append(d0.optString("maxtempC", "?")).append("°C\n");
+                if (wArr.length() > 1) {
+                    JSONObject d1 = wArr.getJSONObject(1);
+                    sb.append("• Yarın: ").append(d1.optString("mintempC", "?")).append("°C / ").append(d1.optString("maxtempC", "?")).append("°C");
+                }
+            }
+            return sb.toString().trim();
+        } catch (Exception e) {
+            JSONObject fb = executeFullWebSearchWithSynthesis(ctx, rawCity + " hava durumu", rawCity + " hava durumu", -1);
+            return fb.optString("summary", "⚠️ Hava durumu alınamadı.");
+        }
+    }
+
+    private static String executeLiveFinance(Context ctx, String originalMsg, String query) {
+        String low = foldTr(originalMsg);
+        StringBuilder sb = new StringBuilder("💱 Canlı Piyasa & Döviz Özeti:\n\n");
+        boolean gotAny = false;
+        try {
+            if (low.contains("dolar") || low.contains("euro") || low.contains("sterlin") || low.contains("doviz") || low.contains("kur") || low.contains("altin")) {
+                JSONObject fx = new JSONObject(httpGet("https://open.er-api.com/v6/latest/USD", 9000));
+                JSONObject rates = fx.optJSONObject("rates");
+                if (rates != null && rates.has("TRY")) {
+                    double usdTry = rates.optDouble("TRY", 0);
+                    double eurPerUsd = rates.optDouble("EUR", 0);
+                    double gbpPerUsd = rates.optDouble("GBP", 0);
+                    if (usdTry > 0) {
+                        sb.append(String.format(Locale.ROOT, "• 💵 1 USD (Dolar): %.2f TL\n", usdTry));
+                        if (eurPerUsd > 0) sb.append(String.format(Locale.ROOT, "• 💶 1 EUR (Euro): %.2f TL\n", usdTry / eurPerUsd));
+                        if (gbpPerUsd > 0) sb.append(String.format(Locale.ROOT, "• 💷 1 GBP (Sterlin): %.2f TL\n", usdTry / gbpPerUsd));
+                        gotAny = true;
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        try {
+            if (low.contains("bitcoin") || low.contains("btc") || low.contains("ethereum") || low.contains("eth") || low.contains("kripto")) {
+                JSONObject cg = new JSONObject(httpGet("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum&vs_currencies=usd,try", 9000));
+                JSONObject btc = cg.optJSONObject("bitcoin");
+                JSONObject eth = cg.optJSONObject("ethereum");
+                if (btc != null) {
+                    sb.append(String.format(Locale.ROOT, "• ₿ Bitcoin (BTC): $%,.0f (%,.0f TL)\n", btc.optDouble("usd", 0), btc.optDouble("try", 0)));
+                    gotAny = true;
+                }
+                if (eth != null) {
+                    sb.append(String.format(Locale.ROOT, "• Ξ Ethereum (ETH): $%,.0f (%,.0f TL)\n", eth.optDouble("usd", 0), eth.optDouble("try", 0)));
+                    gotAny = true;
+                }
+            }
+        } catch (Exception ignored) {}
+        if (!gotAny || low.contains("altin")) {
+            JSONObject wb = executeFullWebSearchWithSynthesis(ctx, originalMsg, originalMsg, -1);
+            String wSum = wb.optString("summary", "").trim();
+            if (!wSum.isEmpty()) {
+                if (gotAny) sb.append("\n").append(wSum);
+                else return wSum;
+            }
+        }
+        return gotAny ? sb.toString().trim() : "⚠️ Canlı kur verisi şu an alınamadı.";
+    }
+
+    private static JSONObject buildQuickTimerPlan(int minutes, String label) {
+        try {
+            Calendar cal = Calendar.getInstance();
+            cal.add(Calendar.MINUTE, Math.max(1, minutes));
+            String title = (label != null && !label.isEmpty())
+                    ? (label + " (" + minutes + " dk)")
+                    : ("⏱️ " + minutes + " dk Zamanlayıcı");
+            JSONObject p = new JSONObject();
+            p.put("title", title);
+            p.put("note", "M11 Hızlı Zamanlayıcı · Süresi geçince otomatik silinir");
+            p.put("date", fmtDate(cal));
+            p.put("times", new JSONArray().put(fmtHm(cal)));
+            p.put("repeat", "once");
+            p.put("cat", "urgent");
+            p.put("tone", "urgent");
+            p.put("sendToWatch", true);
+            p.put("autoDelete", true);
+            p.put("autoDeleteAfterMin", 0);
+            return p;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static String executeQuickUtility(String msg, String kind) {
+        String low = foldTr(msg);
+        if ("coin".equals(kind) || low.contains("yazi tura")) {
+            return Math.random() < 0.5 ? "🪙 Yazı tura sonucu: **YAZI**!" : "🪙 Yazı tura sonucu: **TURA**!";
+        }
+        if ("dice".equals(kind) || low.contains("zar")) {
+            boolean two = low.contains("2 zar") || low.contains("iki zar") || low.contains("cift");
+            int d1 = 1 + (int) (Math.random() * 6);
+            if (two) {
+                int d2 = 1 + (int) (Math.random() * 6);
+                return "🎲 Çift zar attım: **" + d1 + " + " + d2 + "** (Toplam: " + (d1 + d2) + ")";
+            }
+            return "🎲 Zar attım: **" + d1 + "** geldi!";
+        }
+        if ("random".equals(kind) || low.contains("rastgele")) {
+            Matcher m = Pattern.compile("(\\d{1,7})\\D+(\\d{1,7})").matcher(low);
+            int lo = 1, hi = 100;
+            if (m.find()) {
+                int a = Integer.parseInt(m.group(1)), b = Integer.parseInt(m.group(2));
+                lo = Math.min(a, b); hi = Math.max(a, b);
+            }
+            int pick = lo + (int) (Math.random() * (hi - lo + 1));
+            return "🎰 " + lo + "–" + hi + " arasından rastgele seçtim: **" + pick + "**!";
+        }
+        if ("decide".equals(kind) || low.contains("karar ver") || low.contains("hangisini") || low.contains("kura")) {
+            String cleaned = msg.replaceAll("(?i)(karar\\s*ver|hangisini\\s*se[çc]\\w*|kura\\s*[çc]ek|sence|aras[ıi]ndan|se[çc]|l[üu]tfen|[?])", " ").trim();
+            String[] parts = cleaned.split("(?i)\\s+(?:m[ıiuü]|veya|ya\\s*da|yoksa|,)\\s+");
+            List<String> opts = new ArrayList<>();
+            for (String p : parts) {
+                String c = p.replaceAll("(?i)\\b(m[ıiuü]|se[çc]\\w*|olsun)\\b", "").trim();
+                if (c.length() >= 2) opts.add(capitalizeTr(c));
+            }
+            if (opts.size() >= 2) {
+                String win = opts.get((int) (Math.random() * opts.size()));
+                return "🎯 Kararımı verdim: **" + win + "**! (Seçenekler: " + String.join(" / ", opts) + ")";
+            }
+            return "🎯 Seçenekleri yaz (örn: \"Pizza mı burger mi karar ver\"), hemen seçeyim!";
+        }
+        if ("unit".equals(kind)) {
+            Matcher m = Pattern.compile("(\\d+(?:[.,]\\d+)?)\\s*(km|mil|cm|inc|kg|lb|libre|derece|celsius|fahrenheit)").matcher(low);
+            if (m.find()) {
+                double v = Double.parseDouble(m.group(1).replace(',', '.'));
+                String u = m.group(2);
+                if ("km".equals(u)) return String.format(Locale.ROOT, "📐 %.2f km = **%.2f mil**", v, v * 0.621371);
+                if ("mil".equals(u)) return String.format(Locale.ROOT, "📐 %.2f mil = **%.2f km**", v, v * 1.60934);
+                if ("cm".equals(u)) return String.format(Locale.ROOT, "📐 %.2f cm = **%.2f inç**", v, v / 2.54);
+                if ("inc".equals(u)) return String.format(Locale.ROOT, "📐 %.2f inç = **%.2f cm**", v, v * 2.54);
+                if ("kg".equals(u)) return String.format(Locale.ROOT, "📐 %.2f kg = **%.2f libre (lb)**", v, v * 2.20462);
+                if ("lb".equals(u) || "libre".equals(u)) return String.format(Locale.ROOT, "📐 %.2f lb = **%.2f kg**", v, v * 0.453592);
+                if ("derece".equals(u) || "celsius".equals(u)) return String.format(Locale.ROOT, "📐 %.1f °C = **%.1f °F**", v, (v * 9.0 / 5.0) + 32.0);
+                if ("fahrenheit".equals(u)) return String.format(Locale.ROOT, "📐 %.1f °F = **%.1f °C**", v, (v - 32.0) * 5.0 / 9.0);
+            }
+        }
+        if ("math".equals(kind)) {
+            Matcher mPct = Pattern.compile("(\\d+(?:[.,]\\d+)?)\\s*(?:['’]?(?:nin|nun|in|un))?\\s*%\\s*(\\d+(?:[.,]\\d+)?)").matcher(low);
+            if (mPct.find()) {
+                double base = Double.parseDouble(mPct.group(1).replace(',', '.'));
+                double pct = Double.parseDouble(mPct.group(2).replace(',', '.'));
+                double res = base * pct / 100.0;
+                return String.format(Locale.ROOT, "🧮 %s sayısının %%%s'i = **%.2f**", mPct.group(1), mPct.group(2), res);
+            }
+            Matcher mOp = Pattern.compile("(\\d+(?:[.,]\\d+)?)\\s*([+\\-*/x×÷])\\s*(\\d+(?:[.,]\\d+)?)").matcher(low);
+            if (mOp.find()) {
+                double a = Double.parseDouble(mOp.group(1).replace(',', '.'));
+                String op = mOp.group(2);
+                double b = Double.parseDouble(mOp.group(3).replace(',', '.'));
+                double res = "+".equals(op) ? (a + b) : ("-".equals(op) ? (a - b) : (("/".equals(op) || "÷".equals(op)) ? (b != 0 ? a / b : 0) : (a * b)));
+                return String.format(Locale.ROOT, "🧮 %s %s %s = **%s**", mOp.group(1), op, mOp.group(3),
+                        (res == Math.floor(res) ? String.valueOf((long) res) : String.format(Locale.ROOT, "%.2f", res)));
+            }
+        }
+        return "";
+    }
+
+    private static String buildCommandsHelpText() {
+        return "✨ M11 AI Komut Rehberi:\n\n"
+                + "📌 Plan & Hatırlatma:\n"
+                + "• \"Hatırlatma ekle\" / \"Yarın akşam 8 toplantı, 2 saat sonra sil\"\n"
+                + "• \"Melih'in saatini 18 yap\" / \"Adını Ahmet yap\" / \"10 Ocak'a al\"\n"
+                + "• \"Tüm hatırlatmaları süresi geçince sil\" (Toplu düzenleme!)\n"
+                + "• \"Melih'i yarına kopyala\" / \"Gecikenleri bugüne taşı\"\n"
+                + "• \"6 Ocak'taki hatırlatmaları sil\" / \"Geri al\" / \"Çöp kutusunda ne var?\"\n\n"
+                + "📊 Özet, Arama & Zamanlayıcı:\n"
+                + "• \"Güne başla\" / \"Haftalık özet\" / \"İstatistiklerimi göster\"\n"
+                + "• \"Planlarımda doktor ara\" / \"Geciken planlarım neler?\"\n"
+                + "• \"5 dk sayaç kur\" / \"Pomodoro başlat\"\n\n"
+                + "🎯 Otonom Görevler & E-Posta:\n"
+                + "• \"Önemli e-postaları takip et\" / \"Trendyol'dan mail gelince bildir\"\n"
+                + "• \"Beşiktaş maçlarını takip et\" (veya \"sadece lig / sadece Avrupa\")\n"
+                + "• \"Daha 17 YouTube kanalı yeni video atınca bildir\" / \"Gündemde ne var?\"\n\n"
+                + "🌐 Canlı Bilgi & Hızlı Araçlar:\n"
+                + "• \"İstanbul hava durumu\" / \"Dolar, Euro, Bitcoin kaç TL?\"\n"
+                + "• \"1250'nin %18'i kaç?\" / \"5 km kaç mil?\" / \"Yazı tura\" / \"Zar at\" / \"Pizza mı burger mi karar ver\"";
+    }
+
     // ==================== HELPERS ====================
     private static void appendLinks(JSONArray dst, JSONArray src) {
         if (dst == null || src == null) return;
@@ -4867,9 +5438,11 @@ public class M11AssistantEngine {
 
     private static String foldTr(String s) {
         if (s == null) return "";
-        return s.toLowerCase(Locale.ROOT)
+        return s.replace('İ', 'i').replace('I', 'i')
+                .toLowerCase(Locale.ROOT)
+                .replace("\u0307", "")
                 .replace('ç', 'c').replace('ğ', 'g').replace('ı', 'i')
-                .replace('İ', 'i').replace('ö', 'o').replace('ş', 's').replace('ü', 'u');
+                .replace('ö', 'o').replace('ş', 's').replace('ü', 'u');
     }
 
     private static long parseIsoUtcMillis(String iso) {

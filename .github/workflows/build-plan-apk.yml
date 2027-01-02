@@ -56,29 +56,32 @@ jobs:
       - name: Prepare Release Files
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v40.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v41.apk
           cp android/app/build/outputs/apk/release/app-release.apk dist/Meleven-Plan.apk
-          (cd dist && zip -9 MelevenPlan-v40-APK.zip MelevenPlan-v40.apk)
+          (cd dist && zip -9 MelevenPlan-v41-APK.zip MelevenPlan-v41.apk)
           ls -lh dist/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Meleven-Plan-v40.0-APK
+          name: Meleven-Plan-v41.0-APK
           path: dist/
 
-      - name: Publish Clean v40.0 GitHub Release
+      - name: Publish Clean v41.0 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v40.0
-          name: Meleven Plan v40.0 — Android APK (Toplu Otomatik Silme & Toplu Düzenleme)
+          tag_name: v41.0
+          name: Meleven Plan v41.0 — Android APK (10+ Yeni M11 AI Komutu)
           body: |
-            ## Meleven Plan v40.0 — Toplu Otomatik Silme & Toplu Düzenleme (AI + Manuel)
-            - **AI ile Toplu Otomatik Silme:** *"Tüm hatırlatmaları süresi geçince sil"*, *"Hepsini geçtikten 2 saat sonra sil"*, *"Beşiktaş maçlarının hepsini 3 saat sonra sil"*, *"Bugünkü hatırlatmaları geçince sil"*, *"6 Ocak'taki bütün hatırlatmaları 1 gün sonra sil"* veya *"Hepsinin otomatik silmesini kapat"* tek komutta tüm eşleşen hatırlatmalara uygulanır!
-            - **Manuel `⏳ Toplu Oto Sil` Butonu:** Planlar sekmesindeki **⏳ Toplu Oto Sil** butonuyla tüm veya filtrelenmiş hatırlatmalara tek tıkla (`Geçince Anında / +1 sa / +3 sa / +1 gün / +3 gün / Özel / Kapat`) otomatik silme tanımlayabilirsiniz.
-            - **Anında Temizlik:** Toplu otomatik silme uygulandığında süresi zaten geçmiş olan kayıtlar hemen temizlenir (`♻️ Silinenler`'den istenirse geri alınabilir).
+            ## Meleven Plan v41.0 — 10+ Yeni M11 AI Komutu (Eski Komutlar %100 Korundu!)
+            - **☀️ Günlük & Haftalık Brifing:** *"Güne başla"*, *"Günlük özet"*, *"Yarınki programım"*, *"Haftalık özet"*
+            - **🔍 Plan Arama & 📊 İstatistikler:** *"Planlarımda doktor ara"*, *"Geciken planlarım neler?"*, *"6 Ocak'ta neler var?"*, *"İstatistiklerimi göster"*
+            - **📋 Plan Kopyalama & Gecikenleri Taşıma:** *"Melih'i yarına kopyala"*, *"Bugünkü planları yarına çoğalt"*, *"Gecikenleri bugüne taşı"*, *"Bugünkü tüm planları tamamlandı yap"*, *"Çöp kutusunda ne var?"*
+            - **⏱️ Hızlı Sayaç & Pomodoro:** *"5 dk sayaç kur"*, *"Pomodoro başlat"* (süresi bitince otomatik silinen alarm!)
+            - **🌤️ Canlı Hava Durumu & 💱 Canlı Döviz/Kripto:** *"İstanbul hava durumu"*, *"Dolar, Euro, Bitcoin kaç TL?"*
+            - **🧮 Hızlı Araçlar & Rehber:** *"1250'nin %18'i kaç?"*, *"5 km kaç mil?"*, *"Yazı tura"*, *"Zar at"*, *"Pizza mı burger mi karar ver"*, *"Komutlarını göster"*
           files: |
-            dist/MelevenPlan-v40.apk
-            dist/MelevenPlan-v40-APK.zip
+            dist/MelevenPlan-v41.apk
+            dist/MelevenPlan-v41-APK.zip
             dist/Meleven-Plan.apk
           make_latest: true

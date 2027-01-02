@@ -964,8 +964,8 @@
   <!-- NATIVE APK AUTO-UPDATE BANNER -->
   <div id="apkUpgradeBanner" class="banner hidden">
     <div class="banner-txt">
-      <div id="apkBannerTitle">⚡ Yeni v40.0 Güncellemesi Hazır!</div>
-      <span id="apkBannerSub">Toplu Otomatik Silme &amp; Toplu Düzenleme (Hem AI Hem Manuel ⏳ Toplu Oto Sil)!</span>
+      <div id="apkBannerTitle">⚡ Yeni v41.0 Güncellemesi Hazır!</div>
+      <span id="apkBannerSub">10+ Yeni M11 AI Komutu (Günlük Özet, Plan Arama, Kopyalama, Gecikenleri Taşı, Hava Durumu, Döviz, Sayaç &amp; Araçlar)!</span>
       <div id="apkProgTrack" class="upd-prog-track hidden"><div id="apkProgFill" class="upd-prog-fill"></div></div>
     </div>
     <button id="apkBannerBtn" class="btn primary" style="padding:7px 11px;font-size:11px;white-space:nowrap;" onclick="installNativeApk()">⬆ Yükle</button>
@@ -5222,6 +5222,61 @@
             }
           } else {
             result.failedEdits.push(String(act.target || act.matchDate || "hatırlatma").trim());
+          }
+        } else if (t === "DUPLICATE_PLAN") {
+          const dScope = String(act.scope || "match").toLowerCase();
+          const targets = resolveContextualTargets(act, dScope === "today");
+          const destDate = (typeof act.date === "string" && /^20\d{2}-\d{2}-\d{2}$/.test(act.date.trim())) ? act.date.trim() : tomorrowIso();
+          const customTimes = Array.isArray(act.times) ? act.times.filter(Boolean) : [];
+          if (targets.length) {
+            const toClone = dScope === "today" ? targets : [targets[0]];
+            const newIds = [];
+            for (const src of toClone) {
+              const cloned = {
+                ...src,
+                id: "pl_dup_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+                sourceKey: "",
+                date: destDate,
+                times: customTimes.length ? [...customTimes] : (Array.isArray(src.times) ? [...src.times] : []),
+                hasAlarm: customTimes.length ? true : !!src.hasAlarm,
+                images: Array.isArray(src.images) ? [...src.images] : [],
+                weekdays: Array.isArray(src.weekdays) ? [...src.weekdays] : [],
+                done: false,
+                createdAt: Date.now()
+              };
+              plans.unshift(cloned);
+              syncNativeAlarm(cloned);
+              newIds.push(cloned.id);
+            }
+            rememberLastAddedPlans(newIds);
+            changed = true;
+            result.badges.push(newIds.length === 1
+              ? `📋 Kopyalandı: ${toClone[0].title} → ${destDate}`
+              : `📋 ${newIds.length} plan ${destDate} tarihine kopyalandı`);
+          } else {
+            result.badges.push("⚠️ Kopyalanacak eşleşen plan bulunamadı");
+          }
+        } else if (t === "MOVE_OVERDUE") {
+          const tIso = todayIso();
+          const rawDest = String(act.targetDate || "today").toLowerCase().trim();
+          const destDate = rawDest === "tomorrow" ? tomorrowIso() : (/^20\d{2}-\d{2}-\d{2}$/.test(rawDest) ? rawDest : tIso);
+          const overdue = plans.filter(p => !p.done && (p.repeat || "once") === "once" && p.date && p.date < tIso);
+          if (overdue.length) {
+            overdue.forEach(p => {
+              p.date = destDate;
+              syncNativeAlarm(p);
+            });
+            changed = true;
+            result.badges.push(`📅 Geciken ${overdue.length} plan ${destDate} tarihine taşındı`);
+          } else {
+            result.badges.push("🎉 Gecikmiş planın yok — her şey yolunda!");
+          }
+        } else if (t === "LIST_TRASH") {
+          if (!deletedPlans.length) {
+            result.badges.push("♻️ Çöp kutun boş — silinen plan yok.");
+          } else {
+            const items = deletedPlans.slice(0, 8).map(p => `• ${p.title} (${p.date || ""})`).join("\n");
+            result.badges.push(`♻️ Çöp kutusunda ${deletedPlans.length} silinen plan var:\n${items}\n("Geri al" dersen geri yüklerim!)`);
           }
         } else if (t === "CLEAR_PLANS") {
           result.hadDeleteAction = true;

@@ -1,8 +1,8 @@
 {
-  "uiVersion": "40.0.0",
-  "minApkCode": 400,
-  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v40.0/MelevenPlan-v40.apk",
-  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v40.0",
+  "uiVersion": "41.0.0",
+  "minApkCode": 410,
+  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v41.0/MelevenPlan-v41.apk",
+  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v41.0",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v40.0: Toplu otomatik silme ve toplu düzenleme! Hem M11 AI ile ('tüm hatırlatmaları süresi geçince sil', 'Beşiktaş maçlarının hepsini 3 saat sonra sil', 'hepsinin otomatik silmesini kapat') hem Planlar sekmesindeki ⏳ Toplu Oto Sil butonuyla tek seferde uygulayın."
+  "notes": "Meleven Plan v41.0: Eski komutlara dokunmadan 10+ yeni M11 AI komutu eklendi! Günlük/haftalık brifing, plan arama, istatistik, plan kopyalama, gecikenleri bugüne taşıma, çöp kutusu listeleme, canlı hava durumu, canlı döviz/kripto, hızlı sayaç/pomodoro ve hesaplama/birim/karar araçları."
 }
