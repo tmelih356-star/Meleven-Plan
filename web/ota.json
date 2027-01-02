@@ -1,8 +1,8 @@
 {
-  "uiVersion": "39.0.0",
-  "minApkCode": 390,
-  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v39.0/MelevenPlan-v39.apk",
-  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v39.0",
+  "uiVersion": "40.0.0",
+  "minApkCode": 400,
+  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v40.0/MelevenPlan-v40.apk",
+  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v40.0",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v39.0: Düzenlemede saat değiştirme tamamen düzeltildi! 'saati 18 yap', 'saatini 15.00 değiştir', 'saati 14 30 yap', '20 ye al' ve 2 adımlı ('saati değiştir' -> '18:00') komutlar %100 hatasız çalışır."
+  "notes": "Meleven Plan v40.0: Toplu otomatik silme ve toplu düzenleme! Hem M11 AI ile ('tüm hatırlatmaları süresi geçince sil', 'Beşiktaş maçlarının hepsini 3 saat sonra sil', 'hepsinin otomatik silmesini kapat') hem Planlar sekmesindeki ⏳ Toplu Oto Sil butonuyla tek seferde uygulayın."
 }

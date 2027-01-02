@@ -56,29 +56,29 @@ jobs:
       - name: Prepare Release Files
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v39.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v40.apk
           cp android/app/build/outputs/apk/release/app-release.apk dist/Meleven-Plan.apk
-          (cd dist && zip -9 MelevenPlan-v39-APK.zip MelevenPlan-v39.apk)
+          (cd dist && zip -9 MelevenPlan-v40-APK.zip MelevenPlan-v40.apk)
           ls -lh dist/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Meleven-Plan-v39.0-APK
+          name: Meleven-Plan-v40.0-APK
           path: dist/
 
-      - name: Publish Clean v39.0 GitHub Release
+      - name: Publish Clean v40.0 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v39.0
-          name: Meleven Plan v39.0 — Android APK (Düzenlemede Saat Değiştirme Düzeltmesi)
+          tag_name: v40.0
+          name: Meleven Plan v40.0 — Android APK (Toplu Otomatik Silme & Toplu Düzenleme)
           body: |
-            ## Meleven Plan v39.0 — Düzenlemede Saat Değiştirme %100 Düzeltildi
-            - **Her Türlü Saat Değiştirme Komutu Çalışır:** *"saatini 18 yap"*, *"saati 15.00 değiştir"*, *"saati 14 30 yap"*, *"saatini dokuz buçuk yap"*, *"Melih'i 20'ye al"*, *"saati değiştir 18"* ve *"değiştir"* yazım hataları (`deiştişr`) artık eksiksiz algılanır!
-            - **2 Adımlı Doğal Sohbet:** Önce *"Melih'in saatini değiştir"* deyip ardından sadece *"18"* veya *"akşam 8"* yazdığınızda/söylediğinizde M11 doğrudan o hatırlatmanın saatini günceller.
-            - **Manuel Kayıt Güvencesi:** `+ / ✎` ekranında çark kaydırılırken anında Kaydet'e basılsa bile seçili saat kesin kaydedilir.
+            ## Meleven Plan v40.0 — Toplu Otomatik Silme & Toplu Düzenleme (AI + Manuel)
+            - **AI ile Toplu Otomatik Silme:** *"Tüm hatırlatmaları süresi geçince sil"*, *"Hepsini geçtikten 2 saat sonra sil"*, *"Beşiktaş maçlarının hepsini 3 saat sonra sil"*, *"Bugünkü hatırlatmaları geçince sil"*, *"6 Ocak'taki bütün hatırlatmaları 1 gün sonra sil"* veya *"Hepsinin otomatik silmesini kapat"* tek komutta tüm eşleşen hatırlatmalara uygulanır!
+            - **Manuel `⏳ Toplu Oto Sil` Butonu:** Planlar sekmesindeki **⏳ Toplu Oto Sil** butonuyla tüm veya filtrelenmiş hatırlatmalara tek tıkla (`Geçince Anında / +1 sa / +3 sa / +1 gün / +3 gün / Özel / Kapat`) otomatik silme tanımlayabilirsiniz.
+            - **Anında Temizlik:** Toplu otomatik silme uygulandığında süresi zaten geçmiş olan kayıtlar hemen temizlenir (`♻️ Silinenler`'den istenirse geri alınabilir).
           files: |
-            dist/MelevenPlan-v39.apk
-            dist/MelevenPlan-v39-APK.zip
+            dist/MelevenPlan-v40.apk
+            dist/MelevenPlan-v40-APK.zip
             dist/Meleven-Plan.apk
           make_latest: true

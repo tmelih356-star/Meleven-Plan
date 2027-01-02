@@ -588,7 +588,7 @@ public class M11AssistantEngine {
                 + "  \"reply\": \"Doğal, net, keskin zekalı, gereksiz soru sormayan Türkçe yanıt\",\n"
                 + "  \"actions\": [\n"
                 + "    {\"type\": \"ADD_PLAN\", \"title\": \"...\", \"note\": \"...\", \"date\": \"YYYY-MM-DD\", \"times\": [\"HH:MM\"], \"repeat\": \"once|daily|weekdays|custom\", \"weekdays\": [1,3,5], \"cat\": \"personal|urgent|work|shop|habit|note\", \"tone\": \"chime|bell|pulse|urgent\", \"sendToWatch\": true, \"autoDelete\": false, \"autoDeleteAfterMin\": -1},\n"
-                + "    {\"type\": \"EDIT_PLAN\", \"target\": \"mevcut plan id veya başlık\", \"matchDate\": \"YYYY-MM-DD\", \"scope\": \"match|last_added|latest\", \"newTitle\": \"...\", \"note\": \"...\", \"appendNote\": \"...\", \"clearNote\": false, \"date\": \"YYYY-MM-DD\", \"times\": [\"HH:MM\"], \"snoozeMinutes\": 0, \"hasAlarm\": true, \"repeat\": \"once|daily|weekdays|custom\", \"weekdays\": [1,3,5], \"cat\": \"...\", \"tone\": \"chime|bell|pulse|urgent\", \"sendToWatch\": true, \"autoDelete\": false, \"autoDeleteAfterMin\": -1},\n"
+                + "    {\"type\": \"EDIT_PLAN\", \"target\": \"mevcut plan id, başlık veya toplu filtre\", \"matchDate\": \"YYYY-MM-DD\", \"scope\": \"match|last_added|latest|all|today|tomorrow|date|category\", \"catFilter\": \"\", \"allMatches\": false, \"newTitle\": \"...\", \"note\": \"...\", \"appendNote\": \"...\", \"clearNote\": false, \"date\": \"YYYY-MM-DD\", \"times\": [\"HH:MM\"], \"snoozeMinutes\": 0, \"hasAlarm\": true, \"repeat\": \"once|daily|weekdays|custom\", \"weekdays\": [1,3,5], \"cat\": \"...\", \"tone\": \"chime|bell|pulse|urgent\", \"sendToWatch\": true, \"autoDelete\": false, \"autoDeleteAfterMin\": -1},\n"
                 + "    {\"type\": \"RESCHEDULE_PLAN\", \"target\": \"mevcut plan id veya başlık\", \"matchDate\": \"YYYY-MM-DD\", \"scope\": \"match|last_added|latest\", \"date\": \"YYYY-MM-DD\", \"times\": [\"HH:MM\"], \"snoozeMinutes\": 0},\n"
                 + "    {\"type\": \"COMPLETE_PLAN\", \"target\": \"id veya başlık\", \"scope\": \"last_added|latest|match|today_all\", \"done\": true},\n"
                 + "    {\"type\": \"DELETE_PLAN\", \"target\": \"id veya başlık\", \"scope\": \"last_added|latest|match\", \"allMatches\": false},\n"
@@ -632,7 +632,7 @@ public class M11AssistantEngine {
                 + "  ]\n"
                 + "}\n\n"
                 + "ALTIN ZEKÂ VE KONTROL KURALLARI:\n"
-                + "1. BAĞLAM, ZAMİR VE MEVCUT HATIRLATMA DÜZENLEME (ASLA KOPYA EKLEME, ASLA İSİM SORMA!): Kullanıcı zaten var olan bir hatırlatmayı düzeltmek, değiştirmek, adını/saatini/tarihini/notunu/tekrarını/kategorisini/alarmını güncellemek isterse ('Melih hatırlatmasını akşam 8 yap', 'Melih in adını Ahmet yap', 'dişçiyi 10 Ocak a al', '6 Ocak taki hatırlatmayı 8 Ocak a taşı', 'toplantıya not ekle: zoom', 'Melih i her gün yap', 'Melih i saatsiz yap', 'az önce eklediğimizi 20 dk ertele', 'onu sil') ASLA yeni ADD_PLAN ekleme! Mevcut planlar listesinden doğru planın exact `id` veya başlığını bulup doğrudan `EDIT_PLAN` (yalnızca değişen alanlarla!) veya `DELETE_PLAN` üret. Aynı cümlede hem isim hem tarih hem saat değişiyorsa hepsini tek `EDIT_PLAN` içine koy!\n"
+                + "1. BAĞLAM, ZAMİR VE MEVCUT HATIRLATMA DÜZENLEME (TEKLİ & TOPLU — ASLA KOPYA EKLEME, ASLA İSİM SORMA!): Kullanıcı zaten var olan bir veya birden fazla hatırlatmayı düzeltmek, değiştirmek, adını/saatini/tarihini/notunu/tekrarını/kategorisini/alarmını/otomatik silmesini güncellemek isterse ('Melih hatırlatmasını akşam 8 yap', 'Melih in adını Ahmet yap', 'dişçiyi 10 Ocak a al', '6 Ocak taki hatırlatmayı 8 Ocak a taşı', 'tüm hatırlatmaları süresi geçince sil yap', 'hepsini geçtikten 2 saat sonra sil yap', 'Beşiktaş maçlarının hepsini 3 saat sonra sil yap', 'bugünkü hatırlatmaları geçince sil') ASLA yeni ADD_PLAN ekleme! Tekil düzenlemede exact `id`/başlık ile, TOPLU düzenlemede `scope:'all'|'today'|'tomorrow'|'date'|'category'` veya `allMatches:true` ile doğrudan `EDIT_PLAN` üret!\n"
                 + "2. EKSİK BİLGİYLE ANINDA HATIRLATMA EKLEME (ASLA SAAT/TARİH/İSİM SORMA!): Kullanıcı hatırlatma, plan veya alarm eklemek istediğinde saat, tarih veya isim vermese bile — hatta sadece 'hatırlatma ekle' dese bile — ASLA 'Saat kaçta olsun?', 'Hangi tarih?', 'İsmi ne olsun?' diye soru sorma ve ASLA `OPEN_COMPOSER` döndürme! (`OPEN_COMPOSER`'ı SADECE kullanıcı açıkça 'ekleme ekranını/formunu aç' derse kullan.) Eksik bilgileri varsayılanlarla doldurup DERHAL `ADD_PLAN` üret: başlık yoksa title:'Hatırlatma', tarih yoksa date:'" + defTodayIso + "', saat yoksa bugün için times:['" + defTodayHm + "'] veya başka bir gün için times:['09:00'] (sadece kullanıcı 'saatsiz/alarmsız' derse times:[]). Örnek: 'hatırlatma ekle' -> ADD_PLAN(title:'Hatırlatma', date:'" + defTodayIso + "', times:['" + defTodayHm + "']); 'Melih hatırlatma ekle' -> ADD_PLAN(title:'Melih', date:'" + defTodayIso + "', times:['" + defTodayHm + "']); '6 Ocak toplantı' -> ADD_PLAN(title:'Toplantı', date:'" + todayIso.substring(0, 4) + "-01-06', times:['09:00']).\n"
                 + "3. TAM UYGULAMA KONTROLÜ: Kullanıcının uygulamada elle yapabildiği HER ŞEYİ tek mesajda yap (plan ekle/düzenle/ertele/tamamla/sil/temizle/geri al, e-posta oku/ara/okundu yap/sil/süre ayarla, akıllı saat durumu/bağla/test, tema/renk/ses/titreşim/sesli yanıt/çeviri ayarları, takvim tarihine git, sekmelere geç, görevleri duraklat/tara/sil, bildirim kasası, güncelleme, yedekleme). Aynı mesajda birden fazla şey istenirse HEPSİNİ actions dizisine koy!\n"
                 + "4. TEMİZ BAŞLIK, SESLİ DOLGU & SABAH/AKŞAM SAAT KURALI (ÇOK ÖNEMLİ!): ADD_PLAN/EDIT_PLAN oluştururken `title` alanına SADECE saf görev/başlık adını yaz! ASLA 'eee', 'aaa', 'ııı', 'hmm', 'şey', 'yani', 'işte', 'm11', 'adında', 'isminde', 'diye', 'başlıklı', 'tarihinde', 'o tarihte', 'sabah', 'akşam', 'gece', 'yarın', '15 Ocak', 'saat 18:00', 'hatırlatma' gibi sesli dolgu veya ekleri `title` içine koyma! Saatlerde sabah=01:00-11:59, öğlen=12:00-13:59, öğleden sonra/ikindi=13:00-18:59, akşam=17:00-23:59 (örn. 'akşam 8' -> '20:00', 'akşam 8:30' -> '20:30'), gece ('gece 11' -> '23:00', 'gece 12' -> '00:00', 'gece 2' -> '02:00') olarak kesin çevir! Örnek: 'eee yarın akşam saat 8 buçukta aaa Melih adında hatırlatma ekle' -> title:'Melih', date:'" + tomIso + "', times:['20:30']. Sil/temizle/kaldır/iptal isteğinde ASLA ADD_PLAN kullanma!\n"
@@ -1084,6 +1084,9 @@ public class M11AssistantEngine {
 
         boolean hasRemNoun = REMINDER_NOUN_PAT.matcher(low).find();
         boolean hasAddVerb = ADD_VERB_PAT.matcher(low).find() || low.contains("not al") || low.contains("not ekle");
+        boolean hasExplicitAddVerb = Pattern.compile("(?:^|[^a-z])(ekle\\w*|kur\\w*|olustur\\w*|koy\\w*|kaydet\\w*)").matcher(low).find() || low.contains("not al") || low.contains("not ekle");
+        // Pure auto-delete rule on existing reminder(s) ("tüm hatırlatmaları süresi geçince sil", "hepsini 2 saat sonra sil") is an EDIT, NOT adding a new reminder!
+        if (extractAutoDeleteAfterMinutes(msg) != -1 && !hasExplicitAddVerb) return false;
         if (hasRemNoun && (hasAddVerb || low.contains("hatirlat") || low.contains("hatilr") || low.contains("hatirla") || low.contains("unutma"))) {
             return true;
         }
@@ -1470,6 +1473,35 @@ public class M11AssistantEngine {
         return null;
     }
 
+    private static boolean isBulkPlanScopeCue(String low) {
+        if (low == null || low.isEmpty()) return false;
+        return low.contains("tum ") || low.contains("tumu") || low.contains("butun")
+                || low.contains("hepsi") || low.contains("toplu") || low.contains("her bir")
+                || low.contains("hatirlatmalari") || low.contains("hatirlatmlari")
+                || low.contains("planlari") || low.contains("alarmlari")
+                || low.contains("maclari") || low.contains("maclarini") || low.contains("maclarin");
+    }
+
+    private static String extractBulkTargetKeyword(String msg) {
+        if (msg == null) return "";
+        String s = stripAutoDeletePhrase(msg);
+        s = s.replaceAll("(?i)\\b(toplu\\s*olarak|topluca|toplu|hepsi[a-zçğıöşü]*|t[üu]m[a-zçğıöşü]*|b[üu]t[üu]n|s[üu]resi|ge[çc]ince|ge[çc]tikten|bitince|sonra|otomatik|olarak|silinsin|silinecek|[şs]ekilde|ayarla\\w*|de[ğg]i[şs]tir\\w*|d[üu]zelt\\w*|d[üu]zenle\\w*|g[üu]ncelle\\w*|kapat\\w*|a[çc]\\w*|her\\s*bir\\w*|mevcut|olan|bug[üu]nk[üu]|bug[üu]n|yar[ıi]nk[ıi]|yar[ıi]n|ma[çc]lar[a-zçğıöşü]*|ma[çc][ıi]?|acil|i[şs]|market|ki[şs]isel|al[ıi][şs]kanl[ıi]k)\\b", " ");
+        s = cleanPlanDeleteTarget(s);
+        s = s.replaceAll("(?i)['’](?:n[ıiuü]n|[ıiuü]n|y[ıiuü]|y[ae]|d[ae]|t[ae]|[ıiuü])\\b", "");
+        s = s.replaceAll("\\s+", " ").trim();
+        return s.length() < 2 ? "" : s;
+    }
+
+    private static String detectBulkCategoryFilter(String low) {
+        if (low == null) return "";
+        if ((low.contains("acil ") || low.contains("acil hatirlat")) && !low.contains("acil yap") && !low.contains("acil olsun")) return "urgent";
+        if ((low.contains("is hatirlat") || low.contains("is plan")) && !low.contains("is plani yap")) return "work";
+        if ((low.contains("market ") || low.contains("alisveris ")) && !low.contains("market kategori")) return "shop";
+        if ((low.contains("aliskanlik ") || low.contains("rutin ")) && !low.contains("aliskanlik yap") && !low.contains("rutin yap")) return "habit";
+        if (low.contains("kisisel ") && !low.contains("kisisel yap")) return "personal";
+        return "";
+    }
+
     private static boolean isPlanEditIntent(String msg, String low, JSONArray plansList) {
         if (low == null || low.isEmpty()) return false;
         if (mentionsEmailIntent(low) || wantsExplicitComposerUi(low)) return false;
@@ -1510,9 +1542,14 @@ public class M11AssistantEngine {
                 || low.contains("yap") || low.contains("olsun") || low.contains("al") || low.contains("cek") || low.contains("kapat") || low.contains("ac"))) {
             return true;
         }
-        // Existing reminder modified with natural Turkish ("Melih'i akşam 8 yap", "Dişçiyi 10 Ocak'a al", "Melih'i her gün yap", "Melih'i saatsiz yap", "Melih'i Ahmet yap")
-        boolean hasExplicitAddOnly = Pattern.compile("(?:^|[^a-z])ekle\\w*").matcher(low).find() && !low.contains("notuna") && !low.contains("not ekle");
-        if (!hasExplicitAddOnly && (existingMatch != null || hasAccusativePlan || isContextualPlanRef(low))) {
+        // Existing reminder modified with natural Turkish ("Melih'i akşam 8 yap", "Dişçiyi 10 Ocak'a al", "Melih'i her gün yap", "Melih'i saatsiz yap", "Melih'i Ahmet yap", "tüm hatırlatmaları süresi geçince sil")
+        boolean hasExplicitAddOnly = Pattern.compile("(?:^|[^a-z])(ekle\\w*|kur\\w*|olustur\\w*)").matcher(low).find() && !low.contains("notuna") && !low.contains("not ekle");
+        int autoDelCue = extractAutoDeleteAfterMinutes(msg);
+        boolean wantsBulk = isBulkPlanScopeCue(low);
+        if (autoDelCue != -1 && !hasExplicitAddOnly) {
+            return true;
+        }
+        if (!hasExplicitAddOnly && (existingMatch != null || hasAccusativePlan || isContextualPlanRef(low) || wantsBulk)) {
             boolean hasModCue = low.contains("yap") || low.contains("olsun") || low.contains("al") || low.contains("cek")
                     || low.contains("yerine") || low.contains("saatsiz") || low.contains("alarmsiz")
                     || low.contains("her gun") || low.contains("hafta ici") || low.contains("acil")
@@ -1539,11 +1576,38 @@ public class M11AssistantEngine {
                 else newDate = dates.get(0).iso;
             }
 
-            // 2) Resolve target reminder: matched existing plan OR contextual last_added OR extracted target phrase
+            // 2) Resolve target reminder(s): BULK scope (all / today / tomorrow / date / category / allMatches by keyword) OR single existing plan / contextual last_added
+            boolean wantsBulk = isBulkPlanScopeCue(low);
             JSONObject matchedPlan = findExistingPlanInMessage(msg, plansList, sourceDate);
             JSONObject act = new JSONObject().put("type", "EDIT_PLAN");
             String matchedOldTitle = "";
-            if (matchedPlan != null) {
+
+            if (wantsBulk) {
+                act.put("allMatches", true);
+                String bulkKw = extractBulkTargetKeyword(msg);
+                String bulkCat = detectBulkCategoryFilter(low);
+                if (!bulkKw.isEmpty()) {
+                    act.put("scope", "match");
+                    act.put("target", bulkKw);
+                } else if (low.contains("bugunku") || (low.contains("bugun") && sourceDate.equals(fmtDate(Calendar.getInstance())))) {
+                    act.put("scope", "today");
+                    act.put("target", "");
+                } else if (low.contains("yarinki")) {
+                    act.put("scope", "tomorrow");
+                    act.put("target", "");
+                } else if (!sourceDate.isEmpty()) {
+                    act.put("scope", "date");
+                    act.put("target", "");
+                    act.put("matchDate", sourceDate);
+                } else if (!bulkCat.isEmpty()) {
+                    act.put("scope", "category");
+                    act.put("catFilter", bulkCat);
+                    act.put("target", "");
+                } else {
+                    act.put("scope", "all");
+                    act.put("target", "");
+                }
+            } else if (matchedPlan != null) {
                 act.put("scope", "match");
                 act.put("target", matchedPlan.optString("id", matchedPlan.optString("title", "")));
                 matchedOldTitle = matchedPlan.optString("title", "");
@@ -2160,7 +2224,7 @@ public class M11AssistantEngine {
                 }
             }
             if (!isDeleteIntent && (low.contains("mac") || low.contains("fikstur")) && !low.contains("gundem")
-                    && !hasActionType(actions, "TRACK_TEAM", "REMOVE_MISSION", "DELETE_PLAN", "CLEAR_PLANS")) {
+                    && !hasActionType(actions, "TRACK_TEAM", "EDIT_PLAN", "RESCHEDULE_PLAN", "REMOVE_MISSION", "DELETE_PLAN", "CLEAR_PLANS")) {
                 String tm = extractTeamFromTurkish(msg);
                 if (!tm.isEmpty()) {
                     actions.put(new JSONObject()
@@ -4434,10 +4498,27 @@ public class M11AssistantEngine {
                 else act.remove("matchDate");
             }
 
-            // 2) Validate & clean target / scope using plansList + contextual refs
+            // 2) Validate & clean target / scope using plansList + bulk cues + contextual refs
             String scope = optCleanStr(act, "scope").toLowerCase(Locale.ROOT);
             String tLow = foldTr(target);
-            if ("last_added".equals(scope) || isContextualPlanRef(tLow)) {
+            boolean msgBulk = originalUserMsg != null && isBulkPlanScopeCue(msgLow);
+            if ("all".equals(scope) || "all".equals(tLow) || "hepsi".equals(tLow) || "tumu".equals(tLow) || "tum".equals(tLow) || "butun".equals(tLow) || "*".equals(tLow)) {
+                act.put("scope", "all");
+                act.put("target", "");
+                act.put("allMatches", true);
+            } else if (msgBulk) {
+                act.put("allMatches", true);
+                String bulkKw = extractBulkTargetKeyword(originalUserMsg);
+                if ("today".equals(scope) || "tomorrow".equals(scope) || "date".equals(scope) || "category".equals(scope)) {
+                    // Keep LLM's specific bulk scope
+                } else if (!bulkKw.isEmpty()) {
+                    act.put("scope", "match");
+                    act.put("target", bulkKw);
+                } else if (target.isEmpty() || target.startsWith("pl_") || isContextualPlanRef(tLow)) {
+                    act.put("scope", "all");
+                    act.put("target", "");
+                }
+            } else if ("last_added".equals(scope) || isContextualPlanRef(tLow)) {
                 act.put("scope", "last_added");
                 act.put("target", "");
             } else if (target.isEmpty() && originalUserMsg != null) {

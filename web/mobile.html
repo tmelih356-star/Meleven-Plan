@@ -964,8 +964,8 @@
   <!-- NATIVE APK AUTO-UPDATE BANNER -->
   <div id="apkUpgradeBanner" class="banner hidden">
     <div class="banner-txt">
-      <div id="apkBannerTitle">⚡ Yeni v39.0 Güncellemesi Hazır!</div>
-      <span id="apkBannerSub">Düzenlemede Saat Değiştirme Tamamen Düzeltildi (saati/saatini, .00, boşluklu saat &amp; 2 adımlı sohbet)!</span>
+      <div id="apkBannerTitle">⚡ Yeni v40.0 Güncellemesi Hazır!</div>
+      <span id="apkBannerSub">Toplu Otomatik Silme &amp; Toplu Düzenleme (Hem AI Hem Manuel ⏳ Toplu Oto Sil)!</span>
       <div id="apkProgTrack" class="upd-prog-track hidden"><div id="apkProgFill" class="upd-prog-fill"></div></div>
     </div>
     <button id="apkBannerBtn" class="btn primary" style="padding:7px 11px;font-size:11px;white-space:nowrap;" onclick="installNativeApk()">⬆ Yükle</button>
@@ -1037,7 +1037,10 @@
     <div class="card">
       <div class="kicker">
         <span>📋 TÜM PLANLAR, EKSİKLER &amp; NOTLAR</span>
-        <button id="btnOpenTrash" class="btn hidden" style="padding:4px 9px;font-size:10.5px;" onclick="openTrashModal()">♻️ Silinenler (0)</button>
+        <div style="display:flex;gap:5px;">
+          <button id="btnBulkAutoDel" class="btn" style="padding:4px 8px;font-size:10.5px;" onclick="openBulkAutoDelModal()">⏳ Toplu Oto Sil</button>
+          <button id="btnOpenTrash" class="btn hidden" style="padding:4px 9px;font-size:10.5px;" onclick="openTrashModal()">♻️ Silinenler (0)</button>
+        </div>
       </div>
       <input id="inpSearch" class="inp" type="search" placeholder="Plan, eksikler veya not ara..." oninput="renderAll()" style="margin-bottom:9px;" />
       <div class="chip-bar" id="filterChips">
@@ -1693,6 +1696,37 @@
   <div id="undoBar" class="undo-bar hidden">
     <span id="undoBarTxt" class="undo-bar-txt">🗑 Plan silindi</span>
     <button class="btn primary" style="padding:6px 12px;font-size:11.5px;white-space:nowrap;" onclick="undoLastDelete()">↩ Geri Al</button>
+  </div>
+
+  <!-- CENTERED BULK AUTO-DELETE MODAL (FOR ALL OR FILTERED PLANS) -->
+  <div id="bulkAutoDelBg" class="center-modal-bg hidden" onclick="if(event.target===this)closeBulkAutoDelModal()">
+    <div class="center-modal">
+      <div style="font-size:15px;font-weight:900;color:var(--text);margin-bottom:4px;text-align:center;">⏳ Toplu Otomatik Silme</div>
+      <div id="bulkAutoDelSub" style="font-size:11.5px;color:var(--sec);margin-bottom:10px;text-align:center;">Tüm tek seferlik hatırlatmalara uygula</div>
+      <div class="chip-bar" id="bulkAutoDelChips" style="justify-content:center;margin-bottom:8px;">
+        <button class="chip active" type="button" data-bad="0" onclick="pickBulkAutoDelMode('0')">Geçince Anında</button>
+        <button class="chip" type="button" data-bad="60" onclick="pickBulkAutoDelMode('60')">+1 sa</button>
+        <button class="chip" type="button" data-bad="180" onclick="pickBulkAutoDelMode('180')">+3 sa</button>
+        <button class="chip" type="button" data-bad="1440" onclick="pickBulkAutoDelMode('1440')">+1 gün</button>
+        <button class="chip" type="button" data-bad="4320" onclick="pickBulkAutoDelMode('4320')">+3 gün</button>
+        <button class="chip" type="button" data-bad="custom" onclick="pickBulkAutoDelMode('custom')">Özel</button>
+        <button class="chip" type="button" data-bad="off" onclick="pickBulkAutoDelMode('off')">Kapat</button>
+      </div>
+      <div id="bulkAutoDelCustomWrap" class="auto-del-custom hidden" style="justify-content:center;margin-bottom:10px;">
+        <input id="fBulkAdVal" type="number" min="1" max="999" value="2" style="width:68px;" oninput="syncBulkAutoDelCustom()" />
+        <select id="fBulkAdUnit" onchange="syncBulkAutoDelCustom()">
+          <option value="1">Dakika</option>
+          <option value="60" selected>Saat</option>
+          <option value="1440">Gün</option>
+        </select>
+        <span style="font-size:11px;color:var(--sec);">sonra sil</span>
+      </div>
+      <div id="bulkAutoDelPreview" style="font-size:11px;color:var(--amber);font-weight:800;text-align:center;margin-bottom:12px;">Seçim: Geçince anında</div>
+      <div class="grid2">
+        <button class="btn" type="button" onclick="closeBulkAutoDelModal()">Vazgeç</button>
+        <button class="btn primary" type="button" onclick="applyBulkAutoDelModal()">✓ Hepsine Uygula</button>
+      </div>
+    </div>
   </div>
 
   <!-- CENTERED 1-TIME DELETE CONFIRMATION MODAL -->
@@ -4004,6 +4038,77 @@
       updateMoreOptsSummary();
     }
 
+    let bulkAutoDelChoiceMin = 0;
+
+    function getFilteredAllPlansForBulk() {
+      const q = ($("inpSearch")?.value || "").trim().toLowerCase();
+      return plans.filter(p => {
+        if (q && !p.title.toLowerCase().includes(q) && !(p.note || "").toLowerCase().includes(q)) return false;
+        if (activeFilter === "timed") return !!p.hasAlarm && !p.done;
+        if (activeFilter === "urgent") return p.cat === "urgent" && !p.done;
+        if (activeFilter === "work") return p.cat === "work" && !p.done;
+        if (activeFilter === "shop") return p.cat === "shop";
+        if (activeFilter === "habit") return p.cat === "habit";
+        if (activeFilter === "note") return !p.hasAlarm || p.cat === "note";
+        if (activeFilter === "done") return !!p.done;
+        return true;
+      });
+    }
+
+    function openBulkAutoDelModal() {
+      const list = getFilteredAllPlansForBulk();
+      if (!list.length) { say("Uygulanacak hatırlatma yok!"); return; }
+      const q = ($("inpSearch")?.value || "").trim();
+      const scopeDesc = (q || activeFilter !== "all")
+        ? `Listedeki ${list.length} filtrelenmiş hatırlatmaya uygulanacak`
+        : `Toplam ${list.length} hatırlatmanın hepsine uygulanacak`;
+      if ($("bulkAutoDelSub")) $("bulkAutoDelSub").textContent = scopeDesc;
+      pickBulkAutoDelMode("0");
+      $("bulkAutoDelBg")?.classList.remove("hidden");
+    }
+
+    function closeBulkAutoDelModal() {
+      $("bulkAutoDelBg")?.classList.add("hidden");
+    }
+
+    function pickBulkAutoDelMode(mode) {
+      document.querySelectorAll("#bulkAutoDelChips .chip").forEach(c => c.classList.toggle("active", c.dataset.bad === mode));
+      $("bulkAutoDelCustomWrap")?.classList.toggle("hidden", mode !== "custom");
+      if (mode === "off") bulkAutoDelChoiceMin = -1;
+      else if (mode === "custom") { syncBulkAutoDelCustom(); return; }
+      else bulkAutoDelChoiceMin = Math.max(0, Number(mode) || 0);
+      if ($("bulkAutoDelPreview")) $("bulkAutoDelPreview").textContent = `Seçim: ${formatAutoDeleteLabel(bulkAutoDelChoiceMin)}`;
+    }
+
+    function syncBulkAutoDelCustom() {
+      const v = Math.max(1, Math.min(999, parseInt($("fBulkAdVal")?.value || "1", 10) || 1));
+      const u = parseInt($("fBulkAdUnit")?.value || "60", 10) || 60;
+      bulkAutoDelChoiceMin = v * u;
+      if ($("bulkAutoDelPreview")) $("bulkAutoDelPreview").textContent = `Seçim: ${formatAutoDeleteLabel(bulkAutoDelChoiceMin)}`;
+    }
+
+    function applyBulkAutoDelModal() {
+      const targets = getFilteredAllPlansForBulk();
+      let cnt = 0;
+      targets.forEach(p => {
+        if (bulkAutoDelChoiceMin < 0) {
+          p.autoDelete = false;
+          p.autoDeleteAfterMin = -1;
+        } else {
+          p.autoDelete = true;
+          p.autoDeleteAfterMin = bulkAutoDelChoiceMin;
+        }
+        cnt++;
+      });
+      closeBulkAutoDelModal();
+      persist();
+      purgeExpiredAutoDeletePlans();
+      renderEverything();
+      say(bulkAutoDelChoiceMin < 0
+        ? `✓ ${cnt} hatırlatmada otomatik silme kapatıldı!`
+        : `⏳ ${cnt} hatırlatma (${formatAutoDeleteLabel(bulkAutoDelChoiceMin)}) olarak ayarlandı!`);
+    }
+
     function updateMoreOptsSummary() {
       const lbl = $("moreOptsSummary");
       if (!lbl) return;
@@ -4881,7 +4986,28 @@
       const scope = String(act.scope || "match").toLowerCase();
       const rawTarget = String(act.target || act.query || "").trim();
       const matchDate = String(act.matchDate || "").trim();
+      const catFilter = String(act.catFilter || "").trim();
       const fTarget = foldTrJs(rawTarget);
+      if (scope === "all" || fTarget === "all" || fTarget === "hepsi" || fTarget === "tumu" || fTarget === "tum" || fTarget === "butun" || rawTarget === "*") {
+        return [...plans];
+      }
+      if (scope === "today") {
+        const tIso = todayIso();
+        const exact = plans.filter(p => p.date === tIso);
+        return exact.length ? exact : plans.filter(p => planOccursOn(p, tIso));
+      }
+      if (scope === "tomorrow") {
+        const tmIso = tomorrowIso();
+        const exact = plans.filter(p => p.date === tmIso);
+        return exact.length ? exact : plans.filter(p => planOccursOn(p, tmIso));
+      }
+      if (scope === "date" && matchDate) {
+        const exact = plans.filter(p => p.date === matchDate);
+        return exact.length ? exact : plans.filter(p => planOccursOn(p, matchDate));
+      }
+      if (scope === "category" && catFilter) {
+        return plans.filter(p => p.cat === catFilter);
+      }
       if (scope === "last_added" || fTarget === "last_added" || fTarget === "az once" || fTarget === "onu" || fTarget === "bunu" || fTarget === "onlari") {
         return resolveLastAddedPlans();
       }
@@ -4959,115 +5085,140 @@
           });
         } else if (t === "EDIT_PLAN" || t === "RESCHEDULE_PLAN") {
           result.hadEditAction = true;
-          const targets = resolveContextualTargets(act, false);
+          const editScope = String(act.scope || "match").toLowerCase();
+          const isBulkEdit = act.allMatches === true || ["all", "today", "tomorrow", "date", "category"].includes(editScope);
+          const targets = resolveContextualTargets(act, isBulkEdit);
           if (targets.length) {
-            const p = targets[0];
-            const prevTitle = p.title;
-            const changes = [];
-            if (act.newTitle && String(act.newTitle).trim()) {
-              p.title = String(act.newTitle).trim();
-              if (p.title !== prevTitle) changes.push(`Ad: ${p.title}`);
-            }
-            if (act.clearNote === true) {
-              p.note = "";
-              changes.push("Not temizlendi");
-            } else if (typeof act.appendNote === "string" && act.appendNote.trim()) {
-              const addN = act.appendNote.trim();
-              p.note = p.note ? `${p.note} · ${addN}` : addN;
-              changes.push(`Not: ${addN}`);
-            } else if (typeof act.note === "string" && act.note.trim()) {
-              p.note = act.note.trim();
-              changes.push(`Not: ${p.note}`);
-            }
-            const snooze = Number(act.snoozeMinutes) || 0;
-            if (snooze > 0) {
-              const d = new Date(Date.now() + snooze * 60000);
-              p.date = isoOf(d);
-              p.times = [`${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`];
-              p.hasAlarm = true;
-              p.done = false;
-              changes.push(`+${snooze} dk ertelendi → ${p.times[0]}`);
-            }
-            if (typeof act.date === "string" && /^20\d{2}-\d{2}-\d{2}$/.test(act.date.trim())) {
-              p.date = act.date.trim();
-              p.done = false;
-              changes.push(`Tarih: ${p.date}`);
-            }
-            if (act.hasAlarm === false) {
-              p.hasAlarm = false;
-              p.times = [];
-              changes.push("Saatsiz (Alarm kapalı)");
-            } else {
-              let nextTimes = Array.isArray(act.times) ? act.times.filter(Boolean) : [];
-              if (!nextTimes.length && typeof act.time === "string" && act.time.trim()) {
-                const rawT = act.time.trim().replace(".", ":");
-                if (/^([01]?\d|2[0-3]):[0-5]\d$/.test(rawT)) {
-                  const [hh, mm] = rawT.split(":");
-                  nextTimes = [`${hh.padStart(2, "0")}:${mm}`];
-                } else if (/^([01]?\d|2[0-3])$/.test(rawT)) {
-                  nextTimes = [`${rawT.padStart(2, "0")}:00`];
-                }
+            const listToEdit = isBulkEdit ? targets : [targets[0]];
+            let updatedInAct = 0;
+            let lastChanges = [];
+            let lastSingleDetail = "";
+            let lastSingleBadge = "";
+            const updatedIds = [];
+
+            for (const p of listToEdit) {
+              const prevTitle = p.title;
+              const changes = [];
+              if (!isBulkEdit && act.newTitle && String(act.newTitle).trim()) {
+                p.title = String(act.newTitle).trim();
+                if (p.title !== prevTitle) changes.push(`Ad: ${p.title}`);
               }
-              if (nextTimes.length) {
-                p.times = nextTimes;
+              if (act.clearNote === true) {
+                p.note = "";
+                changes.push("Not temizlendi");
+              } else if (typeof act.appendNote === "string" && act.appendNote.trim()) {
+                const addN = act.appendNote.trim();
+                p.note = p.note ? `${p.note} · ${addN}` : addN;
+                changes.push(`Not: ${addN}`);
+              } else if (typeof act.note === "string" && act.note.trim()) {
+                p.note = act.note.trim();
+                changes.push(`Not: ${p.note}`);
+              }
+              const snooze = Number(act.snoozeMinutes) || 0;
+              if (snooze > 0) {
+                const d = new Date(Date.now() + snooze * 60000);
+                p.date = isoOf(d);
+                p.times = [`${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`];
                 p.hasAlarm = true;
                 p.done = false;
-                changes.push(`Saat: ${p.times.join(", ")}`);
+                changes.push(`+${snooze} dk ertelendi → ${p.times[0]}`);
               }
-            }
-            if (act.repeat && ["once", "daily", "weekdays", "custom"].includes(act.repeat)) {
-              p.repeat = act.repeat;
-              const repLbl = act.repeat === "daily" ? "Her gün" : (act.repeat === "weekdays" ? "Hafta içi" : (act.repeat === "once" ? "Tek sefer" : "Özel"));
-              changes.push(`Tekrar: ${repLbl}`);
-            }
-            if (Array.isArray(act.weekdays)) p.weekdays = act.weekdays;
-            if (act.cat && CAT_META[act.cat]) {
-              p.cat = act.cat;
-              changes.push(`Kategori: ${CAT_META[act.cat].label || act.cat}`);
-            }
-            if (act.tone && ["chime", "bell", "pulse", "urgent"].includes(act.tone)) p.tone = act.tone;
-            if (typeof act.sendToWatch === "boolean") {
-              p.sendToWatch = act.sendToWatch;
-              changes.push(act.sendToWatch ? "Saate gönderim açık" : "Saate gönderim kapalı");
-            }
-            if (typeof act.autoDelete === "boolean") {
-              p.autoDelete = act.autoDelete;
-              if (!act.autoDelete) {
-                p.autoDeleteAfterMin = -1;
-                changes.push("Oto silme kapalı");
+              if (typeof act.date === "string" && /^20\d{2}-\d{2}-\d{2}$/.test(act.date.trim())) {
+                p.date = act.date.trim();
+                p.done = false;
+                changes.push(`Tarih: ${p.date}`);
+              }
+              if (act.hasAlarm === false) {
+                p.hasAlarm = false;
+                p.times = [];
+                changes.push("Saatsiz (Alarm kapalı)");
               } else {
-                const adM = typeof act.autoDeleteAfterMin === "number" && act.autoDeleteAfterMin >= 0 ? act.autoDeleteAfterMin : 0;
-                p.autoDeleteAfterMin = adM;
-                changes.push(`Oto sil: ${formatAutoDeleteLabel(adM)}`);
+                let nextTimes = Array.isArray(act.times) ? act.times.filter(Boolean) : [];
+                if (!nextTimes.length && typeof act.time === "string" && act.time.trim()) {
+                  const rawT = act.time.trim().replace(".", ":");
+                  if (/^([01]?\d|2[0-3]):[0-5]\d$/.test(rawT)) {
+                    const [hh, mm] = rawT.split(":");
+                    nextTimes = [`${hh.padStart(2, "0")}:${mm}`];
+                  } else if (/^([01]?\d|2[0-3])$/.test(rawT)) {
+                    nextTimes = [`${rawT.padStart(2, "0")}:00`];
+                  }
+                }
+                if (nextTimes.length) {
+                  p.times = nextTimes;
+                  p.hasAlarm = true;
+                  p.done = false;
+                  changes.push(`Saat: ${p.times.join(", ")}`);
+                }
               }
-            } else if (typeof act.autoDeleteAfterMin === "number") {
-              if (act.autoDeleteAfterMin >= 0) {
-                p.autoDelete = true;
-                p.autoDeleteAfterMin = act.autoDeleteAfterMin;
-                changes.push(`Oto sil: ${formatAutoDeleteLabel(act.autoDeleteAfterMin)}`);
-              } else {
-                p.autoDelete = false;
-                p.autoDeleteAfterMin = -1;
-                changes.push("Oto silme kapalı");
+              if (act.repeat && ["once", "daily", "weekdays", "custom"].includes(act.repeat)) {
+                p.repeat = act.repeat;
+                const repLbl = act.repeat === "daily" ? "Her gün" : (act.repeat === "weekdays" ? "Hafta içi" : (act.repeat === "once" ? "Tek sefer" : "Özel"));
+                changes.push(`Tekrar: ${repLbl}`);
+              }
+              if (Array.isArray(act.weekdays)) p.weekdays = act.weekdays;
+              if (act.cat && CAT_META[act.cat]) {
+                p.cat = act.cat;
+                changes.push(`Kategori: ${CAT_META[act.cat].label || act.cat}`);
+              }
+              if (act.tone && ["chime", "bell", "pulse", "urgent"].includes(act.tone)) p.tone = act.tone;
+              if (typeof act.sendToWatch === "boolean") {
+                p.sendToWatch = act.sendToWatch;
+                changes.push(act.sendToWatch ? "Saate gönderim açık" : "Saate gönderim kapalı");
+              }
+              if (typeof act.autoDelete === "boolean") {
+                p.autoDelete = act.autoDelete;
+                if (!act.autoDelete) {
+                  p.autoDeleteAfterMin = -1;
+                  changes.push("Oto silme kapalı");
+                } else {
+                  const adM = typeof act.autoDeleteAfterMin === "number" && act.autoDeleteAfterMin >= 0 ? act.autoDeleteAfterMin : 0;
+                  p.autoDeleteAfterMin = adM;
+                  changes.push(`Oto sil: ${formatAutoDeleteLabel(adM)}`);
+                }
+              } else if (typeof act.autoDeleteAfterMin === "number") {
+                if (act.autoDeleteAfterMin >= 0) {
+                  p.autoDelete = true;
+                  p.autoDeleteAfterMin = act.autoDeleteAfterMin;
+                  changes.push(`Oto sil: ${formatAutoDeleteLabel(act.autoDeleteAfterMin)}`);
+                } else {
+                  p.autoDelete = false;
+                  p.autoDeleteAfterMin = -1;
+                  changes.push("Oto silme kapalı");
+                }
+              }
+              if (typeof act.done === "boolean") {
+                p.done = act.done;
+                changes.push(act.done ? "Tamamlandı" : "Yeniden açıldı");
+              }
+
+              if (changes.length > 0) {
+                syncNativeAlarm(p);
+                updatedIds.push(p.id);
+                updatedInAct++;
+                lastChanges = changes;
+                const whenStr = p.hasAlarm && p.times && p.times.length ? `${p.date} · ${p.times.join(",")}` : `${p.date} · Saatsiz`;
+                lastSingleDetail = prevTitle !== p.title
+                  ? `✏️ "${prevTitle}" → "${p.title}" olarak güncellendi (${whenStr} · ${changes.join(", ")}).`
+                  : `✏️ "${p.title}" hatırlatması güncellendi (${whenStr} · ${changes.join(", ")}).`;
+                lastSingleBadge = `✏️ ${p.title} · ${whenStr}`;
               }
             }
-            if (typeof act.done === "boolean") {
-              p.done = act.done;
-              changes.push(act.done ? "Tamamlandı" : "Yeniden açıldı");
-            }
-            rememberLastAddedPlans([p.id]);
-            if (changes.length === 0) {
-              result.needMoreEditInfo.push(`⏰ "${p.title}" hatırlatmasının yeni saatini kaç yapayım? (Örn: "18:00" veya "akşam 8" yazabilir/söyleyebilirsin!)`);
+
+            if (updatedInAct === 0) {
+              rememberLastAddedPlans([listToEdit[0].id]);
+              result.needMoreEditInfo.push(`⏰ "${listToEdit[0].title}" hatırlatmasının yeni saatini kaç yapayım? (Örn: "18:00" veya "akşam 8" yazabilir/söyleyebilirsin!)`);
             } else {
-              syncNativeAlarm(p);
+              rememberLastAddedPlans(updatedIds);
               changed = true;
-              result.editedCount++;
-              const whenStr = p.hasAlarm && p.times && p.times.length ? `${p.date} · ${p.times.join(",")}` : `${p.date} · Saatsiz`;
-              const detailLine = prevTitle !== p.title
-                ? `✏️ "${prevTitle}" → "${p.title}" olarak güncellendi (${whenStr} · ${changes.join(", ")}).`
-                : `✏️ "${p.title}" hatırlatması güncellendi (${whenStr} · ${changes.join(", ")}).`;
-              result.editedDetails.push(detailLine);
-              result.badges.push(`✏️ ${p.title} · ${whenStr}`);
+              result.editedCount += updatedInAct;
+              if (updatedInAct === 1) {
+                result.editedDetails.push(lastSingleDetail);
+                result.badges.push(lastSingleBadge);
+              } else {
+                const chTxt = lastChanges.join(", ");
+                result.editedDetails.push(`✏️ ${updatedInAct} hatırlatma toplu güncellendi (${chTxt}).`);
+                result.badges.push(`✏️ ${updatedInAct} hatırlatma · ${chTxt}`);
+              }
             }
           } else {
             result.failedEdits.push(String(act.target || act.matchDate || "hatırlatma").trim());
@@ -5297,6 +5448,7 @@
       }
       if (changed) {
         persist();
+        purgeExpiredAutoDeletePlans();
         renderEverything();
         if (undoBatch.length) {
           const lbl = undoBatch.length === 1
