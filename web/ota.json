@@ -1,8 +1,8 @@
 {
-  "uiVersion": "41.0.0",
-  "minApkCode": 410,
-  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v41.0/MelevenPlan-v41.apk",
-  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v41.0",
+  "uiVersion": "42.0.0",
+  "minApkCode": 420,
+  "apkUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/download/v42.0/MelevenPlan-v42.apk",
+  "releaseUrl": "https://github.com/tmelih356-star/Meleven-Plan/releases/tag/v42.0",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-Plan/main/web/mobile.html",
-  "notes": "Meleven Plan v41.0: Eski komutlara dokunmadan 10+ yeni M11 AI komutu eklendi! Günlük/haftalık brifing, plan arama, istatistik, plan kopyalama, gecikenleri bugüne taşıma, çöp kutusu listeleme, canlı hava durumu, canlı döviz/kripto, hızlı sayaç/pomodoro ve hesaplama/birim/karar araçları."
+  "notes": "Meleven Plan v42.0: 'Hatırlatmaları bana söyle', 'hatırlatmalarımı oku/say', '6 Ocak taki hatırlatmaları söyle' artık asla yeni hatırlatma eklemez; doğrudan mevcut hatırlatmalarınızı listeler ve sesli okur!"
 }

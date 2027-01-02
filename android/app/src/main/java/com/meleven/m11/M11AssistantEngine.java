@@ -1123,8 +1123,24 @@ public class M11AssistantEngine {
         return low != null && (low.contains("ekran") || low.contains("form") || low.contains("pencere") || low.contains("sayfa"));
     }
 
+    private static boolean isReminderListOrQueryIntent(String low) {
+        if (low == null || low.isEmpty()) return false;
+        if (isDeleteOrClearVerb(low) || mentionsEmailIntent(low)) return false;
+        boolean hasExplicitAddOrEdit = Pattern.compile("(?:^|[^a-z])(ekle\\w*|kur\\w*|olustur\\w*|koy\\w*|kaydet\\w*|degistir\\w*|deistir\\w*|duzelt\\w*|duzenle\\w*|guncelle\\w*|ertele\\w*|tasi\\w*|kopyala\\w*|cogalt\\w*)").matcher(low).find();
+        if (hasExplicitAddOrEdit) return false;
+        if (low.contains("takip") || low.contains("youtube") || low.contains("kanal") || low.contains("gundem") || low.contains("haber") || low.contains("mac")) return false;
+
+        boolean mentionsPlanOrRem = Pattern.compile("(?:^|[^a-z])(hat[ilr]{1,5}at\\w*|plan\\w*|alarm\\w*)").matcher(low).find();
+        if (!mentionsPlanOrRem) return false;
+
+        boolean hasListVerb = Pattern.compile("(?:^|[^a-z])(soyle\\w*|say\\w*|oku\\w*|goster\\w*|listele\\w*|anlat\\w*|ozetle\\w*|bak\\w*|kontrol\\s+et\\w*|neler\\w*|ne\\s+var|var\\s*mi|hangi\\b|kac\\s+tane)").matcher(low).find();
+        boolean isBarePluralQuery = low.matches("^(?:bugunku|yarinki|tum|butun|mevcut|aktif|acil|biten|geciken|benim|\\s)*(?:hat[ilr]{1,5}atmalar[a-z]*|planlar[a-z]*|alarmlar[a-z]*)[?!.\\s]*$");
+        return hasListVerb || isBarePluralQuery;
+    }
+
     private static boolean isReminderAddIntent(String msg, String low) {
         if (low == null || low.isEmpty()) return false;
+        if (isReminderListOrQueryIntent(low)) return false;
         if (isDeleteOrClearVerb(low) && !low.contains("ekle") && !low.contains("yerine")) return false;
         if (mentionsEmailIntent(low) || wantsExplicitComposerUi(low)) return false;
         if (low.contains("takip") || low.contains("youtube") || low.contains("kanal") || low.contains("gundem")
@@ -2304,6 +2320,23 @@ public class M11AssistantEngine {
                             .put("competitionFilter", detectCompetitionFilter(msg))
                             .put("minutesBefore", extractMinutesBeforeFromTurkish(msg))
                             .put("autoDeleteAfterMin", extractAutoDeleteAfterMinutes(msg)));
+                }
+            }
+
+            // CRITICAL GUARD 2d: Reminder listing/telling ("hatırlatmaları bana söyle", "hatırlatmalarımı oku", "6 Ocak'taki hatırlatmaları söyle") -> NEVER add a reminder!
+            if (isReminderListOrQueryIntent(low)) {
+                JSONArray cleaned = new JSONArray();
+                for (int i = 0; i < actions.length(); i++) {
+                    JSONObject a = actions.optJSONObject(i);
+                    if (a == null) continue;
+                    String at = a.optString("type", "").toUpperCase(Locale.ROOT);
+                    if ("ADD_PLAN".equals(at) || "WEB_SEARCH".equals(at) || "OPEN_COMPOSER".equals(at)) continue;
+                    cleaned.put(a);
+                }
+                actions = cleaned;
+                if (!hasActionType(actions, "SEARCH_PLANS", "DAILY_BRIEFING", "PLAN_STATS", "LIST_TRASH", "LIST_MISSIONS")) {
+                    JSONObject listCmd = inferNewUtilityCommand(msg, low, plansList);
+                    if (listCmd != null) actions.put(listCmd);
                 }
             }
 
@@ -4713,7 +4746,10 @@ public class M11AssistantEngine {
     private static JSONObject parseTurkishDirectReminder(String msg, boolean forceAdd) {
         try {
             String low = foldTr(msg);
-            // NEVER create a new reminder when the user is asking to delete, clear, cancel, or list reminders!
+            // NEVER create a new reminder when the user is asking to delete, clear, cancel, or list/tell reminders!
+            if (!forceAdd && isReminderListOrQueryIntent(low)) {
+                return null;
+            }
             if (!forceAdd && isDeleteOrClearVerb(low) && !low.contains("ekle") && !low.contains("yerine")) {
                 return null;
             }
@@ -4876,11 +4912,15 @@ public class M11AssistantEngine {
                 String q = msg.replaceAll("(?i)(planlar[ıi]mda|hat[ıi]rlatmalar[ıi]mda|ara|bul|var\\s*m[ıi]|g[öo]ster|listele)", " ").replaceAll("[?!.,\"'’]+", " ").replaceAll("\\s+", " ").trim();
                 return new JSONObject().put("type", "SEARCH_PLANS").put("filter", "all").put("query", q);
             }
-            if ((low.contains("neler var") || low.contains("ne planim var") || low.contains("hatirlatmalarim neler") || low.contains("planlarimi goster") || low.contains("planlarimi listele"))
-                    && !low.contains("gundem") && !low.contains("haber") && !low.contains("mail")) {
+            if (isReminderListOrQueryIntent(low)
+                    || ((low.contains("neler var") || low.contains("ne planim var") || low.contains("hatirlatmalarim neler") || low.contains("planlarimi goster") || low.contains("planlarimi listele"))
+                    && !low.contains("gundem") && !low.contains("haber") && !low.contains("mail"))) {
                 Calendar dCal = Calendar.getInstance();
                 String iso = extractTurkishExplicitDate(msg, dCal) ? fmtDate(dCal) : (low.contains("bugun") ? fmtDate(Calendar.getInstance()) : "");
-                String flt = low.contains("acil") ? "urgent" : (low.contains("tamamlanmamis") || low.contains("bitmeyen") ? "pending" : (low.contains("biten") || low.contains("tamamlanan") ? "done" : "all"));
+                String flt = low.contains("acil") ? "urgent"
+                        : (low.contains("geciken") || low.contains("gecikmis") ? "overdue"
+                        : (low.contains("tamamlanmamis") || low.contains("bitmeyen") ? "pending"
+                        : (low.contains("biten") || low.contains("tamamlanan") ? "done" : "all")));
                 return new JSONObject().put("type", "SEARCH_PLANS").put("date", iso).put("filter", flt).put("query", "");
             }
 

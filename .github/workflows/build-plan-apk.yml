@@ -56,32 +56,28 @@ jobs:
       - name: Prepare Release Files
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v41.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist/MelevenPlan-v42.apk
           cp android/app/build/outputs/apk/release/app-release.apk dist/Meleven-Plan.apk
-          (cd dist && zip -9 MelevenPlan-v41-APK.zip MelevenPlan-v41.apk)
+          (cd dist && zip -9 MelevenPlan-v42-APK.zip MelevenPlan-v42.apk)
           ls -lh dist/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Meleven-Plan-v41.0-APK
+          name: Meleven-Plan-v42.0-APK
           path: dist/
 
-      - name: Publish Clean v41.0 GitHub Release
+      - name: Publish Clean v42.0 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v41.0
-          name: Meleven Plan v41.0 — Android APK (10+ Yeni M11 AI Komutu)
+          tag_name: v42.0
+          name: Meleven Plan v42.0 — Android APK ("Hatırlatmaları Söyle" Düzeltmesi)
           body: |
-            ## Meleven Plan v41.0 — 10+ Yeni M11 AI Komutu (Eski Komutlar %100 Korundu!)
-            - **☀️ Günlük & Haftalık Brifing:** *"Güne başla"*, *"Günlük özet"*, *"Yarınki programım"*, *"Haftalık özet"*
-            - **🔍 Plan Arama & 📊 İstatistikler:** *"Planlarımda doktor ara"*, *"Geciken planlarım neler?"*, *"6 Ocak'ta neler var?"*, *"İstatistiklerimi göster"*
-            - **📋 Plan Kopyalama & Gecikenleri Taşıma:** *"Melih'i yarına kopyala"*, *"Bugünkü planları yarına çoğalt"*, *"Gecikenleri bugüne taşı"*, *"Bugünkü tüm planları tamamlandı yap"*, *"Çöp kutusunda ne var?"*
-            - **⏱️ Hızlı Sayaç & Pomodoro:** *"5 dk sayaç kur"*, *"Pomodoro başlat"* (süresi bitince otomatik silinen alarm!)
-            - **🌤️ Canlı Hava Durumu & 💱 Canlı Döviz/Kripto:** *"İstanbul hava durumu"*, *"Dolar, Euro, Bitcoin kaç TL?"*
-            - **🧮 Hızlı Araçlar & Rehber:** *"1250'nin %18'i kaç?"*, *"5 km kaç mil?"*, *"Yazı tura"*, *"Zar at"*, *"Pizza mı burger mi karar ver"*, *"Komutlarını göster"*
+            ## Meleven Plan v42.0 — Hatırlatmaları Söyleme / Okuma Düzeltmesi
+            - **Yanlış Ekleme Tamamen Önlemlendi:** *"Hatırlatmaları bana söyle"*, *"hatırlatmalarımı say"*, *"planlarımı oku"*, *"bugünkü hatırlatmaları söyle"*, *"6 Ocak'taki hatırlatmaları söyle"* veya sadece *"hatırlatmalarım"* dediğinizde M11 artık asla yeni bir hatırlatma eklemez; doğrudan mevcut hatırlatmalarınızı listeler ve sesli okur!
+            - **Ekleme Komutları Aynen Korundu:** *"Anneme söyle hatırlatma ekle"*, *"Melih hatırlatma ekle"*, *"hatırlatma ekle"* gibi gerçek ekleme komutları sorunsuz çalışmaya devam eder.
           files: |
-            dist/MelevenPlan-v41.apk
-            dist/MelevenPlan-v41-APK.zip
+            dist/MelevenPlan-v42.apk
+            dist/MelevenPlan-v42-APK.zip
             dist/Meleven-Plan.apk
           make_latest: true
